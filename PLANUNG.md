@@ -1,30 +1,31 @@
-# Planung: Ich-Ansicht und Team-/Gesamtplanung
+# Planung: persönliche Ansicht und Team-/Gesamtplanung
 
-Stand: 12.12.2026
+Warum der Planer so aufgebaut ist, wie er ist, und wohin er sich entwickeln könnte. Stand: Dezember 2026.
 
 ## Ausgangslage
-- Der Saisonplaner ist **dein persönliches Werkzeug**: Termine, Honorare, Hotel, Material, Rechnung. Das bleibt unverändert die Hauptansicht.
-- Neu dazu kommt die Arbeit **mit Teams**:
-  - Als Delegate schreibst du die Officialmail.
-  - Als Jurypräsident oder Lehrgangsleiter schreibst du deinem Team per WhatsApp oder Mail, wer was macht und wann es losgeht.
-- Später sollen vielleicht andere den Planer nutzen, und es könnte eine übergeordnete Event-Verwaltung geben.
+- Der Saisonplaner ist ein **persönliches Werkzeug für eine Person**: Termine, Honorare, Hotel, Material, Rechnung. Das ist die Hauptansicht.
+- Jede Installation läuft im eigenen Cloudflare-Konto (siehe [INSTALL.md](INSTALL.md)). Daten werden zwischen Installationen nie geteilt.
+- Dazu kommt die Arbeit **mit Teams**:
+  - Als Delegate schreibt man die Officialmail.
+  - Als Jurypräsident oder Lehrgangsleiter schreibt man dem Team per WhatsApp oder Mail, wer was macht und wann es losgeht.
+- Denkbar ist später eine übergeordnete Event-Verwaltung, an der mehrere Personen mitarbeiten.
 
 ## Optionen
 
-| | A: Alles in einer Mehrbenutzer-App | B: Team-Reiter im Saisonplaner (nur du) | C: Eigene Gesamtplanungs-App, getrennt |
+| | A: Alles in einer Mehrbenutzer-App | B: Team-Reiter im Saisonplaner (eine Person) | C: Eigene Gesamtplanungs-App, getrennt |
 |---|---|---|---|
 | Aufwand | sehr hoch | gering | hoch |
-| Datenschutz | riskant: Preise und private Daten liegen neben fremden Zugängen, ein Rechtefehler legt alles offen | sehr gut: nichts verlässt deinen Zugang | gut: eigene Datenbank, eigener Zugang, keine Preise |
+| Datenschutz | riskant: Preise und private Daten liegen neben fremden Zugängen, ein Rechtefehler legt alles offen | sehr gut: nichts verlässt den eigenen Zugang | gut: eigene Datenbank, eigener Zugang, keine Preise |
 | Bedienung | wird schnell überladen | bleibt schlank, ein Reiter mehr | jede App bleibt einfach |
 | Cloudflare kostenlos | Access bis 50 Personen, D1 und Worker reichen, aber Rechteprüfung pro Anfrage nötig | unverändert | zweiter Worker und zweite D1, beides kostenlos |
 
 ## Entscheidung
-**Jetzt B, später bei Bedarf C. Nie A.**
+**Umgesetzt ist B. C nur bei echtem Bedarf. Nie A.**
 
-1. **Stufe 1 (jetzt gebaut): Team-Reiter im Saisonplaner**, nur für dich hinter Cloudflare Access.
-   - **Personen:** dein privates Verzeichnis mit Name, übliche Position, E-Mail, Telefon und Notiz.
-     - Es füllt sich automatisch aus deinen Teams.
-     - Es erscheint in keinem Export außer deiner eigenen Sicherung.
+1. **Stufe 1 (umgesetzt): Team-Reiter im Saisonplaner**, nur für die eine Person hinter Cloudflare Access.
+   - **Personen:** privates Verzeichnis mit Name, übliche Position, E-Mail, Telefon und Notiz.
+     - Es füllt sich automatisch aus den eigenen Teams.
+     - Es erscheint in keinem Export außer der eigenen Sicherung.
    - **Anstehende Teams:** alle kommenden Einsätze mit Teamstand: wer fehlt, wer hat noch keine Aufgabe, wo fehlen Zimmer.
    - **Pro Event „Team & Nachrichten“** mit drei Bereichen:
      1. **Team:** Position, Name, Aufgabe, E-Mail, Zimmer mit An- und Abreise.
@@ -34,7 +35,7 @@ Stand: 12.12.2026
      - Team-Briefing
      - Vorstellungsrunde
      - Ablauf-Update
-   - **Zum Versenden** kopierst du den fertigen Text und fügst ihn selbst in WhatsApp oder Outlook ein.
+   - **Zum Versenden** kopiert man den fertigen Text und fügt ihn selbst in WhatsApp oder Outlook ein.
      - Der Planer verschickt nichts und gibt keine Daten an Dritte weiter.
      - Es gibt keinen WhatsApp-Link mit Text in der Adresse.
 
@@ -43,13 +44,13 @@ Stand: 12.12.2026
    - **Inhalt:** Event, Zeitplan, Team, Aufgaben, Zimmer. Bewusst **ohne Honorare und ohne private Notizen**.
    - **Rollen:** Organisator (bearbeiten) und Teammitglied (nur das eigene Event lesen).
    - **Verbindung zum Saisonplaner:** nur in eine Richtung und nur auf Knopfdruck.
-     - Der Saisonplaner kann „meinen Einsatz“ (Datum, Rolle, Zeiten) aus der Eventplanung übernehmen.
+     - Der Saisonplaner kann den eigenen Einsatz (Datum, Rolle, Zeiten) aus der Eventplanung übernehmen.
      - Umgekehrt fließt nie etwas automatisch.
    - **Vorteil:** Stufe 1 hat die Datenfelder (team, plan, Vorlagen) schon so angelegt, dass sie sich später 1:1 übertragen lassen.
-   - **Wann:** erst, wenn wirklich andere mitarbeiten sollen. Bis dahin ist das Kopieren in WhatsApp schneller und sicherer.
+   - **Wann:** erst, wenn wirklich mehrere Personen an denselben Events mitarbeiten sollen. Bis dahin ist das Kopieren in WhatsApp schneller und sicherer.
 
 ## Cloudflare-Grenzen (kostenloser Plan) und was das heißt
-- **Workers:** 100.000 Anfragen pro Tag. Du brauchst wenige Hundert.
+- **Workers:** 100.000 Anfragen pro Tag. Eine Person braucht wenige Hundert.
 - **D1:** 5 GB Speicher, 5 Mio. Lesezugriffe pro Tag, 2 MB pro Datensatz.
   - Ein Event mit 80 Personen und Ablauf hat etwa 30 KB.
   - Das Personenverzeichnis (max. 500 Personen) hat etwa 150 KB.
@@ -63,8 +64,8 @@ Stand: 12.12.2026
   - Google-Kalender und Google-Aufgaben
   - Kalenderdatei
   - Excel/CSV
-- Sie erscheinen nur in deiner eigenen Sicherung, der verschlüsselten Mail-Sicherung und im Datenexport.
-- Telefonnummern und E-Mails werden nur im Planer gespeichert und nur auf deinen Klick kopiert.
+- Sie erscheinen nur in der eigenen Sicherung, der verschlüsselten Mail-Sicherung und im Datenexport.
+- Telefonnummern und E-Mails werden nur im Planer gespeichert und nur auf Klick kopiert.
 
 ## Bewusst weggelassen (gegen Überladung)
 - automatischer Versand aus dem Planer
