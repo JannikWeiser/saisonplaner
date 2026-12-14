@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Saisonplaner – Installationsanleitung</title>
+<style>
+  @page { size: A4; margin: 18mm 18mm 20mm 18mm;
+    @bottom-left { content: "Saisonplaner – Installationsanleitung"; font: 8pt -apple-system, "Helvetica Neue", Arial, sans-serif; color: #646b75; }
+    @bottom-right { content: "Seite " counter(page) " von " counter(pages); font: 8pt -apple-system, "Helvetica Neue", Arial, sans-serif; color: #646b75; }
+  }
+  @page :first { @bottom-left { content: none; } @bottom-right { content: none; } }
+  :root { --accent: #0f766e; --accent-soft: #e3f3f1; --text: #16191d; --muted: #646b75; --border: #e1e4e8; --surface-2: #f0f2f5; --warn: #b45309; --warn-soft: #fef3c7; }
+  * { box-sizing: border-box; }
+  body { font: 10.5pt/1.5 -apple-system, "Helvetica Neue", Arial, sans-serif; color: var(--text); margin: 0; }
+  h1 { font-size: 26pt; line-height: 1.15; margin: 0 0 6mm; letter-spacing: -0.5px; }
+  h2 { font-size: 16pt; color: var(--accent); margin: 0 0 3mm; padding-bottom: 2mm; border-bottom: 2px solid var(--accent); break-after: avoid; }
+  h3 { font-size: 12pt; margin: 6mm 0 2mm; break-after: avoid; }
+  p { margin: 0 0 2.5mm; }
+  section { break-before: page; }
+  ol, ul { margin: 0 0 3mm; padding-left: 6mm; }
+  li { margin: 0 0 1.5mm; }
+  li > ul, li > ol { margin-top: 1.5mm; }
+  code, .k { font: 9.5pt/1.4 "SF Mono", Menlo, Consolas, monospace; background: var(--surface-2); border: 1px solid var(--border); border-radius: 3px; padding: 0 3px; }
+  pre { font: 10pt/1.45 "SF Mono", Menlo, Consolas, monospace; background: #16191d; color: #f4f5f7; padding: 3mm 4mm; border-radius: 4px; margin: 0 0 3mm; white-space: pre-wrap; break-inside: avoid; }
+  .ui { font-weight: 600; color: var(--accent); }
+  .box { border-radius: 4px; padding: 3mm 4mm; margin: 0 0 4mm; break-inside: avoid; }
+  .info { background: var(--accent-soft); border-left: 4px solid var(--accent); }
+  .warn { background: var(--warn-soft); border-left: 4px solid var(--warn); }
+  .box b:first-child { display: block; margin-bottom: 1mm; }
+  table { width: 100%; border-collapse: collapse; margin: 0 0 4mm; font-size: 9.5pt; break-inside: auto; }
+  th { text-align: left; background: var(--surface-2); color: var(--muted); font-weight: 600; }
+  th, td { border: 1px solid var(--border); padding: 1.8mm 2.5mm; vertical-align: top; }
+  tr { break-inside: avoid; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; }
+  .two > div { border: 1px solid var(--border); border-radius: 4px; padding: 3mm 4mm; break-inside: avoid; }
+  .two h4 { margin: 0 0 2mm; font-size: 10.5pt; }
+  .muted { color: var(--muted); }
+  /* Titelseite */
+  .cover { height: 255mm; display: flex; flex-direction: column; }
+  .cover .band { background: var(--accent); color: #fff; padding: 12mm 10mm; border-radius: 6px; margin-bottom: 8mm; }
+  .cover .band h1 { color: #fff; margin-bottom: 3mm; }
+  .cover .band p { font-size: 12pt; margin: 0; opacity: .95; }
+  .facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4mm; margin-bottom: 8mm; }
+  .facts div { border: 1px solid var(--border); border-radius: 4px; padding: 3mm 4mm; }
+  .facts b { display: block; font-size: 15pt; color: var(--accent); }
+  .steps { counter-reset: s; list-style: none; padding: 0; }
+  .steps li { counter-increment: s; display: grid; grid-template-columns: 9mm 1fr; align-items: baseline; padding: 2mm 0; border-bottom: 1px solid var(--border); margin: 0; }
+  .steps li::before { content: counter(s); font-weight: 700; color: #fff; background: var(--accent); border-radius: 50%; width: 6.5mm; height: 6.5mm; display: inline-flex; align-items: center; justify-content: center; font-size: 9pt; }
+  .steps .p { color: var(--muted); font-size: 9pt; }
+  .fill td:last-child { height: 9mm; width: 60%; }
+  .check { list-style: none; padding-left: 0; }
+  .check li::before { content: "☐  "; color: var(--accent); font-size: 11pt; }
+</style>
+</head>
+<body>
+
+<!-- ============ Titelseite ============ -->
+<div class="cover">
+  <div class="band">
+    <h1>Saisonplaner<br>Installationsanleitung</h1>
+    <p>Den eigenen Saisonplaner in einem eigenen, kostenlosen Cloudflare-Konto einrichten. Schritt für Schritt, ohne Vorkenntnisse.</p>
+  </div>
+  <div class="facts">
+    <div><b>ca. 30 Min.</b>beim ersten Mal</div>
+    <div><b>0 €</b>nur kostenlose Tarife</div>
+    <div><b>nur du</b>hast Zugriff auf deine Daten</div>
+  </div>
+  <h3 style="margin-top:0">Die Schritte im Überblick</h3>
+  <ol class="steps">
+    <li><span>Node.js installieren <span class="p">– Seite 2</span></span></li>
+    <li><span>Code herunterladen und Terminal öffnen <span class="p">– Seite 3</span></span></li>
+    <li><span>Cloudflare-Konto anlegen und workers.dev-Adresse festlegen <span class="p">– Seite 4</span></span></li>
+    <li><span>Zero Trust (Zugangsschutz) einschalten <span class="p">– Seite 5</span></span></li>
+    <li><span>API-Token für das Setup anlegen <span class="p">– Seite 6</span></span></li>
+    <li><span>Setup starten und Fragen beantworten <span class="p">– Seite 7–8</span></span></li>
+    <li><span>Planer öffnen und anmelden <span class="p">– Seite 9</span></span></li>
+    <li><span>Optional: Google Kalender und Sicherung per Mail <span class="p">– Seite 11</span></span></li>
+  </ol>
+  <div class="box info" style="margin-top:auto">
+    <b>So ist der Planer geschützt</b>
+    Der Planer ist ohne Anmeldung komplett gesperrt, auch für jemanden, der die Adresse kennt. Hinein kommt nur deine E-Mail-Adresse, mit einem Einmal-Code, den Cloudflare dir per Mail schickt. Preise, Notizen und Kontakte erscheinen nie auf geteilten Seiten oder im Kalender-Abo.
+  </div>
+</div>
+
+<!-- ============ Teil 1 + 2 ============ -->
+<section>
+  <h2>1 · Node.js installieren</h2>
+  <p>Node.js ist ein kostenloses Programm, mit dem das Setup läuft. Du brauchst es nur zum Einrichten und für spätere Updates, nicht für die tägliche Nutzung.</p>
+  <ol>
+    <li>Im Browser <b>nodejs.org</b> öffnen.</li>
+    <li>Die Version mit der Aufschrift <span class="ui">LTS</span> herunterladen (Version 20 oder neuer).</li>
+    <li>Die heruntergeladene Datei öffnen und das Installationsprogramm mit den vorgeschlagenen Einstellungen durchklicken.</li>
+  </ol>
+  <p class="muted">Ist Node.js schon installiert? Das prüfst du in Schritt 2 mit <code>node -v</code>. Steht dort <code>v20…</code> oder eine höhere Zahl, passt es.</p>
+
+  </section>
+<section>
+  <h2>2 · Code herunterladen und Terminal öffnen</h2>
+  <h3>Code herunterladen</h3>
+  <ol>
+    <li>Die Projektseite öffnen. Den Link bekommst du von der Person, die dir diese Anleitung gegeben hat.</li>
+    <li>Auf den grünen Knopf <span class="ui">Code</span> klicken, dann auf <span class="ui">Download ZIP</span>.</li>
+    <li>Die ZIP-Datei entpacken (Doppelklick) und den Ordner an einen festen Platz legen, z. B. in <b>Dokumente</b>. Der Ordner heißt etwa <code>saisonplaner-main</code>.</li>
+  </ol>
+  <div class="box warn"><b>Ordner nicht löschen</b>Bewahre den Ordner auf. Nach dem Setup liegen darin deine Zugangswerte (Dateien <code>worker/wrangler.jsonc</code> und <code>worker/wrangler.teilen.jsonc</code>). Du brauchst sie für Updates. Gib diese beiden Dateien nicht weiter.</div>
+
+  <h3>Terminal im Ordner öffnen</h3>
+  <p>Das Terminal ist ein Fenster, in das man Befehle tippt. Du brauchst nur wenige Befehle, die du aus dieser Anleitung abtippst oder kopierst. Jeden Befehl mit der Eingabetaste (⏎) abschicken.</p>
+  <div class="two">
+    <div>
+      <h4>Mac</h4>
+      <ol>
+        <li>Programm <b>Terminal</b> öffnen (⌘ + Leertaste, „Terminal“ tippen, ⏎).</li>
+        <li><code>cd</code> und ein Leerzeichen tippen.</li>
+        <li>Den Ordner <code>saisonplaner-main</code> aus dem Finder in das Terminal-Fenster ziehen. Der Pfad erscheint.</li>
+        <li>⏎ drücken.</li>
+      </ol>
+    </div>
+    <div>
+      <h4>Windows</h4>
+      <ol>
+        <li>Den Ordner <code>saisonplaner-main</code> im Explorer öffnen.</li>
+        <li>Mit der rechten Maustaste in eine freie Stelle im Ordner klicken.</li>
+        <li><span class="ui">Im Terminal öffnen</span> wählen (ältere Windows-Versionen: in die Adresszeile <code>cmd</code> tippen und ⏎).</li>
+      </ol>
+    </div>
+  </div>
+  <p style="margin-top:4mm">Zum Prüfen diesen Befehl eingeben:</p>
+  <pre>node -v</pre>
+  <p>Erscheint eine Versionsnummer wie <code>v22.11.0</code>, ist alles bereit. Erscheint „command not found“ oder „nicht erkannt“: Node.js (Schritt 1) installieren, das Terminal schließen und neu öffnen.</p>
+  <p>Lass das Terminal offen. Du brauchst es in Schritt 6 wieder.</p>
+</section>
+
+<!-- ============ Teil 3 ============ -->
+<section>
+  <h2>3 · Cloudflare-Konto und workers.dev-Adresse</h2>
+  <p>Cloudflare betreibt den Planer im Internet: Programm (Worker), Datenbank (D1) und Zugangsschutz (Zero Trust). Für eine Person reichen die kostenlosen Tarife bei Weitem.</p>
+  <h3>Konto anlegen</h3>
+  <ol>
+    <li><b>dash.cloudflare.com/sign-up</b> öffnen.</li>
+    <li>E-Mail-Adresse und ein sicheres Passwort eingeben, <span class="ui">Sign up</span> klicken.</li>
+    <li>Die Bestätigungsmail von Cloudflare öffnen und den Link darin anklicken.</li>
+    <li>Fragen zum Einstieg („Was möchtest du tun?“) kannst du überspringen.</li>
+  </ol>
+  <div class="box info"><b>Tipp: Zwei-Faktor-Anmeldung</b>Unter <span class="ui">Profil → Authentifizierung</span> lässt sich eine zweite Sicherheitsstufe (App-Code) für das Cloudflare-Konto einschalten. Empfohlen, weil das Konto deine Daten enthält.</div>
+
+  <h3>workers.dev-Adresse (Subdomain) festlegen</h3>
+  <ol>
+    <li>Im Dashboard links im Menü <span class="ui">Workers &amp; Pages</span> öffnen (zu finden unter <span class="ui">Compute (Workers)</span>).</li>
+    <li>Beim ersten Mal fragt Cloudflare nach einer <b>Subdomain</b>. Wähle einen kurzen Namen, z. B. <code>anna-schmidt</code>, und bestätige.</li>
+    <li>Gibt es schon eine: Sie steht auf der Übersichtsseite rechts unter <span class="ui">Subdomain</span>, z. B. <code>anna-schmidt.workers.dev</code>.</li>
+  </ol>
+  <p>Daraus ergeben sich deine Adressen:</p>
+  <table>
+    <tr><th style="width:30%">Was</th><th>Adresse (Beispiel)</th></tr>
+    <tr><td>Planer</td><td><code>https://saisonplaner.anna-schmidt.workers.dev</code></td></tr>
+    <tr><td>Teilen-Seite (geteilte Checklisten, Kalender-Abo)</td><td><code>https://saisonplaner-teilen.anna-schmidt.workers.dev</code></td></tr>
+  </table>
+  <p class="muted">Trage deine Subdomain gleich auf der letzten Seite unter „Meine Werte“ ein.</p>
+  <div class="box warn"><b>Hinweis zu den Menünamen</b>Cloudflare ändert sein Dashboard ab und zu. Wenn ein Menüpunkt anders heißt, hilft die Suche oben im Dashboard (z. B. „Workers“, „Zero Trust“, „API Tokens“). Das Dashboard lässt sich unter <span class="ui">Profil → Präferenzen → Sprache</span> auch auf Deutsch stellen; diese Anleitung nennt meist die englischen Bezeichnungen.</div>
+</section>
+
+<!-- ============ Teil 4 ============ -->
+<section>
+  <h2>4 · Zero Trust (Zugangsschutz) einschalten</h2>
+  <p>Zero Trust sorgt dafür, dass vor dem Planer eine Anmeldeseite steht. Das musst du pro Konto einmal einschalten.</p>
+  <ol>
+    <li>Im Dashboard links <span class="ui">Zero Trust</span> öffnen.</li>
+    <li>Einen <b>Team-Namen</b> wählen, z. B. <code>anna-schmidt</code>. Daraus wird deine Team-Domain <code>anna-schmidt.cloudflareaccess.com</code>. Trage sie auf der letzten Seite ein.</li>
+    <li>Den Tarif <span class="ui">Free</span> wählen (kostenlos bis 50 Personen).</li>
+    <li>Cloudflare fragt dabei unter Umständen nach einer Zahlungsmethode (Kreditkarte oder PayPal). Im Free-Tarif wird nichts abgebucht.</li>
+    <li>Den Vorgang abschließen. Du landest im Zero-Trust-Bereich.</li>
+  </ol>
+  <h3>Anmeldeverfahren prüfen</h3>
+  <ol>
+    <li>In Zero Trust: <span class="ui">Settings</span> → <span class="ui">Authentication</span> (bzw. <span class="ui">Integrations → Identity providers</span>).</li>
+    <li>Dort sollte <span class="ui">One-time PIN</span> stehen. Das ist der Einmal-Code per Mail. Mehr brauchst du nicht.</li>
+    <li>Steht dort nichts: <span class="ui">Add new</span> → <span class="ui">One-time PIN</span> → speichern.</li>
+  </ol>
+  <div class="box info"><b>Was das Setup gleich in Zero Trust anlegt</b>
+    <ul style="margin:0">
+      <li>eine <b>Anwendung</b> „Saisonplaner“ für die Adresse <code>saisonplaner.&lt;subdomain&gt;.workers.dev</code></li>
+      <li>eine <b>Richtlinie</b> „Saisonplaner – nur ich“: erlaubt nur deine E-Mail-Adresse, Anmeldung gilt 24 Stunden</li>
+    </ul>
+    Die Teilen-Seite bekommt absichtlich keinen Zugangsschutz durch Zero Trust. Sie hat eigene Links mit Passwort und zeigt nur, was du ausdrücklich teilst.
+  </div>
+</section>
+
+<!-- ============ Teil 5 ============ -->
+<section>
+  <h2>5 · API-Token für das Setup anlegen</h2>
+  <p>Ein API-Token ist ein Schlüssel, mit dem das Setup in deinem Namen den Zugangsschutz einrichtet. Du legst ihn selbst an, er darf nur das Nötigste und wird vom Setup nicht gespeichert.</p>
+  <ol>
+    <li>Im Cloudflare-Dashboard rechts oben auf das Personen-Symbol klicken → <span class="ui">Profile</span> (Profil).</li>
+    <li>Links <span class="ui">API Tokens</span> → <span class="ui">Create Token</span>.</li>
+    <li>Ganz unten bei <span class="ui">Custom token</span> auf <span class="ui">Get started</span> klicken.</li>
+    <li><b>Token name:</b> <code>Saisonplaner Setup</code></li>
+    <li><b>Permissions</b>: drei Zeilen anlegen (weitere Zeile mit <span class="ui">+ Add more</span>):
+      <table style="margin-top:2mm">
+        <tr><th>1. Feld</th><th>2. Feld</th><th>3. Feld</th></tr>
+        <tr><td>Account</td><td>Access: Apps and Policies</td><td>Edit</td></tr>
+        <tr><td>Account</td><td>Access: Organizations, Identity Providers, and Groups</td><td>Read</td></tr>
+        <tr><td>Account</td><td>Workers Scripts</td><td>Read</td></tr>
+      </table>
+    </li>
+    <li><b>Account Resources:</b> <span class="ui">Include</span> → dein Konto.</li>
+    <li><b>TTL</b> (Gültigkeit): Ende auf morgen setzen. Dann läuft der Schlüssel von selbst ab.</li>
+    <li><span class="ui">Continue to summary</span> → <span class="ui">Create Token</span>.</li>
+    <li>Den angezeigten Token mit <span class="ui">Copy</span> kopieren. Er wird nur dieses eine Mal angezeigt. Lass die Seite offen, bis das Setup durchgelaufen ist.</li>
+  </ol>
+  <div class="box warn"><b>Token wie ein Passwort behandeln</b>Nicht per Mail oder Chat verschicken und nirgends abspeichern. Nach dem Setup kannst du ihn unter <span class="ui">API Tokens</span> mit <span class="ui">Delete</span> löschen. Der Planer braucht ihn danach nicht mehr.</div>
+  <p class="muted">Du möchtest keinen Token anlegen? Dann richtest du den Zugangsschutz von Hand ein: siehe Seite 10, „Zugangsschutz von Hand“.</p>
+</section>
+
+<!-- ============ Teil 6 ============ -->
+<section>
+  <h2>6 · Setup starten</h2>
+  <p>Zurück im Terminal (es muss im Ordner <code>saisonplaner-main</code> geöffnet sein, siehe Schritt 2). Diesen Befehl eingeben:</p>
+  <pre>npm run setup</pre>
+  <p>Zuerst werden die nötigen Programmteile geladen (dauert 1–2 Minuten, es erscheinen viele Zeilen). Danach stellt das Setup Fragen. Eine vorgeschlagene Antwort steht in eckigen Klammern, z. B. <code>[j]</code>. Mit ⏎ übernimmst du sie.</p>
+
+  <table>
+    <tr><th style="width:42%">Das Setup zeigt oder fragt</th><th>Was du tust</th></tr>
+    <tr><td><b>1. Bei Cloudflare anmelden</b><br>Der Browser öffnet sich.</td><td>Im Browser bei Cloudflare anmelden (falls nötig) und <span class="ui">Allow</span> klicken. Dann zurück ins Terminal.</td></tr>
+    <tr><td>Welches Konto?</td><td>Erscheint nur bei mehreren Konten: Nummer eintippen, ⏎.</td></tr>
+    <tr><td><b>2. Wer darf den Planer öffnen?</b><br>E-Mail-Adresse</td><td>Die Adresse, mit der du dich später anmelden willst. Vorgeschlagen wird die deines Cloudflare-Kontos. Es ist genau eine Adresse möglich.</td></tr>
+    <tr><td><b>3. Zugangsschutz</b><br>Automatisch einrichten? (j/n)</td><td>⏎ für <b>j</b> (ja).</td></tr>
+    <tr><td>API-Token einfügen</td><td>Token einfügen (Mac: ⌘ + V, Windows: Strg + V oder Rechtsklick) und ⏎. <b>Es erscheint dabei nichts auf dem Bildschirm</b> – das ist Absicht.</td></tr>
+    <tr><td>Deine workers.dev-Subdomain</td><td>Erscheint nur, wenn das Setup sie nicht selbst findet: deine Subdomain aus Schritt 3 eintippen, z. B. <code>anna-schmidt</code>.</td></tr>
+    <tr><td><b>4. Sicherung per Mail</b><br>Einrichten? (j/n)</td><td>⏎ für <b>n</b> (nein). Das geht nur mit eigener Domain und lässt sich später nachholen (Seite 11).</td></tr>
+    <tr><td><b>5. Datenbank</b><br>Daten nur in der EU speichern? (j/n)</td><td>⏎ für <b>j</b> (empfohlen).</td></tr>
+    <tr><td><b>6. Konfiguration schreiben</b></td><td>Nichts zu tun.</td></tr>
+    <tr><td><b>7. Tabellen anlegen</b><br>„Ok to proceed?“</td><td><b>y</b> tippen (oder nur ⏎).</td></tr>
+    <tr><td><b>8. Tests und Veröffentlichen</b></td><td>Nichts zu tun. Es laufen etwa 20 Prüfungen, jede mit ✓. Danach werden beide Teile hochgeladen.</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2>6 · Setup: Ergebnis</h2>
+  <p>Am Ende steht im Terminal etwa:</p>
+  <pre>✓ Fertig.
+  Planer:  https://saisonplaner.anna-schmidt.workers.dev
+  Teilen:  https://saisonplaner-teilen.anna-schmidt.workers.dev</pre>
+  <p>Damit ist der Planer online. Weiter mit Schritt 7.</p>
+
+  <h3>Wenn etwas schiefgeht</h3>
+  <p>Das Setup bricht bei einem Fehler mit einer roten Meldung ab, die mit ✗ beginnt. Es verändert dabei nichts Bestehendes. Die häufigsten Fälle:</p>
+  <table>
+    <tr><th style="width:42%">Meldung</th><th>Lösung</th></tr>
+    <tr><td><code>npm: command not found</code> / „nicht erkannt“</td><td>Node.js ist nicht installiert oder das Terminal war schon vorher offen. Schritt 1, dann Terminal neu öffnen.</td></tr>
+    <tr><td>„Zero Trust ist noch nicht aktiv …“</td><td>Schritt 4 nicht abgeschlossen, oder dem Token fehlt die zweite Berechtigung (Organizations … Read). Prüfen, neuen Token anlegen, Setup neu starten.</td></tr>
+    <tr><td>„Authentication error“ / „10000“</td><td>Token falsch kopiert oder ohne die Berechtigung „Access: Apps and Policies – Edit“. Neuen Token anlegen.</td></tr>
+    <tr><td>„Unter … antwortet kein Cloudflare Access“</td><td>Team-Domain stimmt nicht. In Zero Trust unter <span class="ui">Settings</span> nachsehen.</td></tr>
+    <tr><td>„Es gibt schon eine Konfiguration …“</td><td>Das Setup lief schon einmal durch. Für Updates: Seite 12. Ganz neu einrichten: im Ordner <code>worker</code> die Dateien <code>wrangler.jsonc</code> und <code>wrangler.teilen.jsonc</code> löschen, dann <code>npm run setup</code> erneut.</td></tr>
+    <tr><td>Abbruch bei „Tests oder Deploy fehlgeschlagen“</td><td>Meist eine Netzwerkstörung. Im Terminal eingeben: <code>cd worker</code>, ⏎, dann <code>npm run deploy</code>, ⏎.</td></tr>
+    <tr><td>Abbruch mitten im Setup (Fenster geschlossen, Internet weg)</td><td>Kam das Setup noch nicht bis „6. Konfiguration schreiben“: einfach <code>npm run setup</code> neu starten. Datenbank und Zugangsschutz, die schon angelegt sind, werden wiederverwendet. Kam es weiter: <code>cd worker</code>, dann <code>npm run migrate</code>, dann <code>npm run deploy</code>.</td></tr>
+  </table>
+</section>
+
+<!-- ============ Teil 7 ============ -->
+<section>
+  <h2>7 · Planer öffnen und anmelden</h2>
+  <ol>
+    <li>Die Planer-Adresse öffnen: <code>https://saisonplaner.&lt;subdomain&gt;.workers.dev</code></li>
+    <li>Es erscheint die Anmeldeseite von Cloudflare. Deine E-Mail-Adresse eingeben → <span class="ui">Send me a code</span>.</li>
+    <li>Den 6-stelligen Code aus der Mail eintippen. Die Mail kommt von Cloudflare und kann im Spam-Ordner landen.</li>
+    <li>Der Planer öffnet sich. Die Anmeldung gilt 24 Stunden pro Gerät.</li>
+  </ol>
+  <h3>Als Erstes einstellen</h3>
+  <ul class="check">
+    <li>Einstellungen → <b>Deine Angaben</b>: Name und Heimatadresse (für Fahrtstrecken und Officialmail)</li>
+    <li>Einstellungen → <b>Pauschalen</b>: Reisekosten-Sätze prüfen</li>
+    <li>Einstellungen → <b>Checklisten-Vorlagen</b>: eigene Punkte pro Rolle</li>
+    <li>Am Handy: Adresse öffnen und zum Home-Bildschirm hinzufügen (Teilen-Menü des Browsers)</li>
+  </ul>
+
+  <h3>Wenn statt des Planers „Kein Zugang“ erscheint</h3>
+  <ul>
+    <li>Mit einer anderen E-Mail-Adresse angemeldet? Es geht nur die Adresse aus dem Setup. Ausloggen: Adresse <code>https://saisonplaner.&lt;subdomain&gt;.workers.dev/cdn-cgi/access/logout</code> öffnen.</li>
+    <li>„Der Zugang ist noch nicht eingerichtet“: Das Setup ist nicht vollständig durchgelaufen. Erneut starten (siehe Seite 8).</li>
+    <li>Gar keine Anmeldeseite, sondern sofort „Kein Zugang“: Die Zero-Trust-Anwendung fehlt oder hat eine andere Adresse. In Zero Trust unter <span class="ui">Access → Applications</span> prüfen.</li>
+  </ul>
+  <div class="box info"><b>Das ist gewollt</b>Der Planer prüft jede Anfrage zusätzlich selbst: richtige Anwendung, gültige Signatur, nicht abgelaufen, richtige E-Mail. Fehlt etwas davon, bleibt er gesperrt. Lieber einmal zu streng als einmal offen.</div>
+</section>
+
+<!-- ============ Alternative von Hand ============ -->
+<section>
+  <h2>Zugangsschutz von Hand (statt API-Token)</h2>
+  <p>Nur nötig, wenn du in Schritt 5 keinen Token anlegen möchtest. Beantworte im Setup die Frage „Automatisch einrichten?“ mit <b>n</b>. Das Setup fragt dann nach deiner Subdomain, zeigt die Adresse an, die du schützen musst, und wartet. In einem Browserfenster:</p>
+  <ol>
+    <li><span class="ui">Zero Trust</span> → <span class="ui">Access</span> → <span class="ui">Applications</span> → <span class="ui">Add an application</span> → <span class="ui">Self-hosted</span>.</li>
+    <li><b>Application name:</b> <code>Saisonplaner</code>, <b>Session Duration:</b> <code>24 hours</code>.</li>
+    <li><b>Public hostname / Domain:</b> Subdomain <code>saisonplaner</code>, Domain <code>&lt;deine-subdomain&gt;.workers.dev</code> (zusammen also <code>saisonplaner.anna-schmidt.workers.dev</code>).</li>
+    <li>Richtlinie (<span class="ui">Policy</span>) anlegen: Name <code>nur ich</code>, Action <span class="ui">Allow</span>, <span class="ui">Include</span> → <span class="ui">Emails</span> → deine E-Mail-Adresse. Keine weiteren Regeln.</li>
+    <li>Bei den Anmeldeverfahren <span class="ui">One-time PIN</span> angehakt lassen. Speichern.</li>
+    <li>Die Anwendung in der Liste öffnen → <span class="ui">Overview</span> bzw. <span class="ui">Basic information</span>: den Wert <b>Application Audience (AUD) Tag</b> kopieren (64 Zeichen aus 0–9 und a–f).</li>
+    <li>Im Setup zuerst die <b>Team-Domain</b> (z. B. <code>anna-schmidt.cloudflareaccess.com</code>) und dann den <b>AUD-Wert</b> einfügen.</li>
+  </ol>
+  <div class="box warn"><b>Wichtig</b>Lege für die Teilen-Adresse <code>saisonplaner-teilen…</code> <b>keine</b> Anwendung an, sonst können Gäste geteilte Checklisten und das Kalender-Abo nicht mehr öffnen.</div>
+</section>
+
+<!-- ============ Optional ============ -->
+<section>
+  <h2>8 · Optional: Google Kalender</h2>
+  <p>Damit stehen deine Einsätze automatisch in deinem Google Kalender (ohne Preise und Notizen). Du brauchst dafür einen eigenen, kostenlosen Google-Zugang („OAuth-Client“).</p>
+  <ol>
+    <li><b>console.cloud.google.com</b> öffnen, mit deinem Google-Konto anmelden, oben ein <b>neues Projekt</b> anlegen (Name z. B. „Saisonplaner“).</li>
+    <li><span class="ui">APIs &amp; Dienste → Bibliothek</span>: <b>Google Calendar API</b> suchen und aktivieren. Für To-dos als Google Aufgaben zusätzlich <b>Google Tasks API</b>.</li>
+    <li><span class="ui">OAuth-Zustimmungsbildschirm</span>: Typ <b>Extern</b>, App-Name „Saisonplaner“, deine E-Mail als Support- und Kontaktadresse. Unter <span class="ui">Testnutzer</span> deine eigene Google-Adresse eintragen.</li>
+    <li><span class="ui">Anmeldedaten → Anmeldedaten erstellen → OAuth-Client-ID</span>, Typ <b>Webanwendung</b>.</li>
+    <li>Unter <b>Autorisierte Weiterleitungs-URIs</b> eintragen:<br><code>https://saisonplaner.&lt;subdomain&gt;.workers.dev/oauth/callback</code></li>
+    <li>Erstellen. <b>Client-ID</b> und <b>Clientschlüssel (Secret)</b> kopieren.</li>
+    <li>Im Planer: <span class="ui">Einstellungen → Google</span> → beide Werte eintragen → speichern → <span class="ui">Verbinden</span> und bei Google zustimmen. Die Warnung „Google hat diese App nicht überprüft“ ist bei eigenen Apps normal: <span class="ui">Weiter</span>.</li>
+  </ol>
+
+  <h2 style="margin-top:8mm">Optional: Wöchentliche Sicherung per Mail</h2>
+  <p>Der Planer kann einmal pro Woche eine verschlüsselte Sicherung an dich schicken. Das geht nur mit einer <b>eigenen Domain</b> (z. B. <code>anna-schmidt.de</code>), die bei Cloudflare verwaltet wird. Ohne eigene Domain: in den Einstellungen regelmäßig <span class="ui">Sicherung herunterladen</span> nutzen.</p>
+  <ol>
+    <li>Im Cloudflare-Dashboard die Domain öffnen → <span class="ui">Email</span> → <span class="ui">Email Routing</span> einschalten (die vorgeschlagenen DNS-Einträge übernehmen).</li>
+    <li>Unter <span class="ui">Destination addresses</span> die Adresse eintragen, an die die Sicherung gehen soll, und den Link in der Bestätigungsmail anklicken.</li>
+    <li>Im Ordner <code>worker</code> die Dateien <code>wrangler.jsonc</code> und <code>wrangler.teilen.jsonc</code> löschen und <code>npm run setup</code> erneut starten. Jetzt „Sicherung einrichten?“ mit <b>j</b> beantworten. Absender: eine Adresse auf deiner Domain (z. B. <code>planer@anna-schmidt.de</code>), Empfänger: die bestätigte Adresse. Den API-Token brauchst du dafür neu (Schritt 5) oder du antwortest bei „Automatisch einrichten?“ mit <b>n</b> und fügst Team-Domain und AUD von Hand ein (Seite 10). Datenbank und Zugangsschutz werden wiederverwendet, deine Daten bleiben erhalten.</li>
+    <li>Im Planer: <span class="ui">Einstellungen → Daten → Backup-Passwort</span> setzen. Ohne dieses Passwort lässt sich die Sicherung nicht öffnen – gut aufbewahren.</li>
+  </ol>
+</section>
+
+<!-- ============ Danach ============ -->
+<section>
+  <h2>Updates, Kosten, Deinstallieren</h2>
+  <h3>Neue Version einspielen</h3>
+  <ol>
+    <li>Neue ZIP-Datei herunterladen und entpacken.</li>
+    <li>Aus dem <b>alten</b> Ordner die Dateien <code>worker/wrangler.jsonc</code> und <code>worker/wrangler.teilen.jsonc</code> in den Ordner <code>worker</code> des <b>neuen</b> Ordners kopieren.</li>
+    <li>Terminal im neuen Ordner öffnen (Schritt 2) und nacheinander eingeben:</li>
+  </ol>
+  <pre>cd worker
+npm install
+npm run migrate
+npm run deploy</pre>
+  <p>Vor dem Hochladen laufen alle Prüfungen. Schlägt eine fehl, wird nichts veröffentlicht und der alte Stand bleibt online. Deine Daten liegen in der Datenbank bei Cloudflare und bleiben bei Updates erhalten.</p>
+
+  <h3>Kosten</h3>
+  <table>
+    <tr><th>Dienst</th><th>Kostenlos bis</th><th>Bedarf des Planers</th></tr>
+    <tr><td>Workers (Programm)</td><td>100.000 Aufrufe pro Tag</td><td>wenige Hundert</td></tr>
+    <tr><td>D1 (Datenbank)</td><td>5 GB Speicher</td><td>wenige MB</td></tr>
+    <tr><td>Zero Trust (Zugangsschutz)</td><td>50 Personen</td><td>1 Person</td></tr>
+    <tr><td>Email Routing (optional)</td><td>kostenlos</td><td>1 Mail pro Woche</td></tr>
+  </table>
+  <p>Wird ein Limit überschritten, schaltet Cloudflare im Free-Tarif nur für den Rest des Tages ab. Es entstehen keine Kosten.</p>
+
+  <h3>Deinstallieren</h3>
+  <ol>
+    <li>Vorher im Planer <span class="ui">Einstellungen → Daten → Sicherung herunterladen</span>, falls du die Daten behalten willst.</li>
+    <li><span class="ui">Workers &amp; Pages</span>: die Worker <code>saisonplaner</code> und <code>saisonplaner-teilen</code> löschen (<span class="ui">Settings → Delete</span>).</li>
+    <li><span class="ui">Storage &amp; Databases → D1</span>: die Datenbank <code>saisonplaner</code> löschen.</li>
+    <li><span class="ui">Zero Trust → Access</span>: die Anwendung „Saisonplaner“ und die Richtlinie „Saisonplaner – nur ich“ löschen.</li>
+  </ol>
+</section>
+
+<section>
+  <h2>Meine Werte</h2>
+  <p>Zum Ausfüllen. Diese Seite enthält keine Geheimnisse, trotzdem nicht offen herumliegen lassen. <b>Passwörter und den API-Token hier nicht eintragen.</b></p>
+  <table class="fill">
+    <tr><td>workers.dev-Subdomain</td><td></td></tr>
+    <tr><td>Adresse des Planers</td><td><span class="muted">https://saisonplaner.</span></td></tr>
+    <tr><td>Adresse der Teilen-Seite</td><td><span class="muted">https://saisonplaner-teilen.</span></td></tr>
+    <tr><td>Zero-Trust-Team-Domain</td><td><span class="muted">https://&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;.cloudflareaccess.com</span></td></tr>
+    <tr><td>Freigegebene E-Mail-Adresse</td><td></td></tr>
+    <tr><td>E-Mail des Cloudflare-Kontos</td><td></td></tr>
+    <tr><td>Ordner mit dem Code (für Updates)</td><td></td></tr>
+    <tr><td>Datum der Einrichtung</td><td></td></tr>
+    <tr><td>Optional: Absender der Sicherung</td><td></td></tr>
+    <tr><td>Optional: Google-Projekt</td><td></td></tr>
+  </table>
+
+  <h3>Wo finde ich was?</h3>
+  <table>
+    <tr><th style="width:42%">Was</th><th>Wo</th></tr>
+    <tr><td>Planer-Programm, Aufrufe, Fehlerprotokoll</td><td>Cloudflare → Workers &amp; Pages → saisonplaner</td></tr>
+    <tr><td>Datenbank, Wiederherstellung (Time Travel)</td><td>Cloudflare → Storage &amp; Databases → D1 → saisonplaner</td></tr>
+    <tr><td>Wer sich angemeldet hat</td><td>Zero Trust → Logs → Access</td></tr>
+    <tr><td>Freigegebene E-Mail ändern</td><td>Zero Trust → Access → Policies <b>und</b> <code>ALLOWED_EMAILS</code> in <code>worker/wrangler.jsonc</code>, danach <code>npm run deploy</code> im Ordner <code>worker</code></td></tr>
+    <tr><td>Ausführliche Beschreibung aller Funktionen</td><td>Datei <code>README.md</code> im Code-Ordner</td></tr>
+  </table>
+</section>
+
+</body>
+</html>
