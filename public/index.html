@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script src="/theme.js"></script>
+  <title>Saisonplaner</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="/icon.svg" alt="" width="28" height="28">
+      <span>Saisonplaner</span>
+    </div>
+    <div class="year-switch" aria-label="Jahr wählen">
+      <button class="icon-btn" id="year-prev" title="Vorjahr" aria-label="Vorjahr">‹</button>
+      <strong id="year-label">2027</strong>
+      <button class="icon-btn" id="year-next" title="Nächstes Jahr" aria-label="Nächstes Jahr">›</button>
+    </div>
+    <nav class="tabs" aria-label="Ansicht">
+      <a href="#woche" data-view="woche"><i class="nav-ico" aria-hidden="true">◷</i>Woche<span class="nav-badge" id="week-badge" hidden></span></a>
+      <a href="#jahr" data-view="jahr"><i class="nav-ico" aria-hidden="true">▦</i>Jahr</a>
+      <a href="#liste" data-view="liste"><i class="nav-ico" aria-hidden="true">≡</i>Liste</a>
+      <a href="#todos" data-view="todos"><i class="nav-ico" aria-hidden="true">✓</i>To-dos<span class="nav-badge" id="todo-badge" hidden></span></a>
+      <a href="#team" data-view="team" class="nav-desk">Team</a>
+      <a href="#finanzen" data-view="finanzen" class="nav-desk">Finanzen</a>
+      <a href="#einstellungen" data-view="einstellungen" class="nav-desk">Einstellungen</a>
+      <a href="#mehr" data-view="mehr" class="nav-mob"><i class="nav-ico" aria-hidden="true">☰</i>Mehr</a>
+    </nav>
+    <div class="top-actions">
+      <button class="pill" id="google-pill" title="Google-Kalender">Google</button>
+      <div class="menu-wrap">
+        <button class="btn ghost" id="export-btn" aria-haspopup="true">Export ▾</button>
+        <div class="menu" id="export-menu" hidden>
+          <button data-export="pdf1"><b>PDF mit Preisen</b><small>Jahresübersicht und Liste, für dich</small></button>
+          <button data-export="pdf0"><b>PDF zum Teilen</b><small>ohne Preise, Notizen und Blocker-Gründe</small></button>
+          <button data-export="csv"><b>CSV</b><small>alle Felder, für Excel</small></button>
+          <button data-export="ics"><b>Kalenderdatei ausführlich (.ics)</b><small>ohne Preise, ohne Duplikate beim Import</small></button>
+          <button data-export="icsk"><b>Kalenderdatei nur Name &amp; Ort</b><small>ein Eintrag je Event, sonst nichts</small></button>
+          <button class="travel-only" data-export="taxpdf"><b>Reisekosten PDF</b><small>Verpflegung und Fahrtkosten fürs Jahr</small></button>
+          <button class="travel-only" data-export="taxxlsx"><b>Reisekosten Excel</b><small>mit Tagesliste und Summenformeln</small></button>
+        </div>
+      </div>
+      <button class="btn ghost" id="new-blocker">+ Blocker</button>
+      <button class="btn primary" id="new-event"><span class="lbl-long">+ Event</span><span class="lbl-short" aria-label="Neues Event">+</span></button>
+    </div>
+  </header>
+
+  <main>
+    <section class="stats" id="stats"></section>
+    <section class="warnings" id="warnings"></section>
+
+    <section class="view" id="view-woche" hidden>
+      <div id="week-body"></div>
+    </section>
+
+    <section class="view" id="view-tag" hidden>
+      <div id="day-body"></div>
+    </section>
+
+    <section class="view" id="view-jahr">
+      <div class="legend">
+        <span class="lg zusage">Zusage</span>
+        <span class="lg angefragt">Angefragt</span>
+        <span class="lg info">Kalenderinfo</span>
+        <span class="lg blocker">Blocker</span>
+        <span class="lg soft">Evtl. belegt</span>
+        <span class="lg aufbau">Aufbautag</span>
+        <span class="lg free">Frei halten</span>
+        <span class="hint">Tag anklicken, um ein Event anzulegen oder den Tag zu blocken.</span>
+      </div>
+      <div class="year-wrap"><table class="year" id="year-grid"></table></div>
+      <div class="year-agenda" id="year-agenda"></div>
+    </section>
+
+    <section class="view" id="view-liste" hidden>
+      <div class="toolbar">
+        <div class="seg" id="list-filter">
+          <button data-f="all" class="on">Alle</button>
+          <button data-f="zusage">Zusagen</button>
+          <button data-f="angefragt">Angefragt</button>
+          <button data-f="info">Kalenderinfo</button>
+          <button data-f="warn">Mit Warnung</button>
+          <button data-f="todo">Offene Punkte</button>
+        </div>
+        <input type="search" id="list-search" placeholder="Suchen: Event, Ort, Ansprechpartner …">
+      </div>
+      <div class="card table-card"><table class="list" id="event-table"></table></div>
+      <h2 class="section-title">Blocker</h2>
+      <div class="card table-card"><table class="list" id="blocker-table"></table></div>
+    </section>
+
+    <section class="view" id="view-todos" hidden>
+      <div class="toolbar">
+        <select id="todo-event" class="todo-select" aria-label="Event wählen"></select>
+        <label class="check"><input type="checkbox" id="todo-done"> Erledigte anzeigen</label>
+      </div>
+      <p class="muted small" id="todo-hint"></p>
+      <div id="todo-body"></div>
+    </section>
+
+    <section class="view" id="view-finanzen" hidden>
+      <div class="card table-card"><table class="list money" id="money-table"></table></div>
+      <p class="muted small" id="money-note"></p>
+      <div class="travel-only">
+      <div class="team-head tax-head">
+        <h2 class="section-title" id="tax-title">Reisekosten</h2>
+        <div class="btn-row" id="tax-export"><button type="button" class="btn ghost sm" id="tax-routes">Fehlende Strecken berechnen</button><button type="button" class="btn ghost sm" id="tax-reset">Berechnete km zurücksetzen</button><button type="button" class="btn ghost sm" data-export="taxpdf">PDF</button><button type="button" class="btn ghost sm" data-export="taxxlsx">Excel</button></div>
+      </div>
+      <div class="card table-card"><table class="list tax" id="tax-table"></table></div>
+      <p class="muted small" id="tax-note"></p>
+      </div>
+      <h2 class="section-title">Saisonvergleich</h2>
+      <div class="card table-card"><table class="list season" id="season-table"></table></div>
+      <p class="muted small">Nur Zusagen. Einsatztage inkl. Aufbau; ein Wochenende zählt als belegt, sobald Samstag oder Sonntag ein Einsatz ist.</p>
+    </section>
+
+    <section class="view" id="view-team" hidden>
+      <div class="team-head">
+        <h2 class="section-title">Anstehende Einsätze</h2>
+        <div class="seg" id="team-filter"><button type="button" data-f="all" class="on">Alle</button><button type="button" data-f="team">Mit Team</button></div>
+      </div>
+      <div class="card" id="team-events"></div>
+      <div class="team-head">
+        <h2 class="section-title">Personen</h2>
+        <input type="search" id="people-q" placeholder="Suchen …" aria-label="Personen suchen">
+        <button type="button" class="btn ghost sm" id="people-add">+ Person</button>
+      </div>
+      <p class="muted small">Dein privates Verzeichnis. Es füllt sich aus deinen Teams und dient nur als Vorschlag beim Eintragen. Es erscheint weder im Teilen-Link noch im Kalender, Ausdruck oder Excel.</p>
+      <div class="card table-card"><table class="list people" id="people-table"></table></div>
+      <div class="team-head">
+        <h2 class="section-title">Nachrichten-Vorlagen</h2>
+        <button type="button" class="btn ghost sm" id="msgtpl-add">+ Vorlage</button>
+      </div>
+      <p class="muted small">Für WhatsApp oder Mail. Platzhalter wie {aufgaben} oder {ablauf} füllt der Planer pro Event; *Sternchen* werden in WhatsApp fett. Die Textbausteine der Officialmail stehen in den <a href="#einstellungen">Einstellungen</a>.</p>
+      <div id="msg-tpls"></div>
+    </section>
+
+    <section class="view" id="view-mehr" hidden>
+      <nav class="mehr-list card" aria-label="Weitere Bereiche">
+        <a href="#team"><i aria-hidden="true">☺</i><span><b>Team &amp; Nachrichten</b><small>Personen, Vorlagen für WhatsApp und Mail</small></span></a>
+        <a href="#finanzen"><i aria-hidden="true">€</i><span><b>Finanzen</b><small>Einnahmen, Rechnungen, Saisonvergleich</small></span></a>
+        <a href="#einstellungen"><i aria-hidden="true">⚙</i><span><b>Einstellungen</b><small>Preise, Kalender, Vorlagen, Sicherung</small></span></a>
+        <button type="button" id="mehr-blocker"><i aria-hidden="true">⊘</i><span><b>Blocker eintragen</b><small>Tage, an denen du nicht kannst</small></span></button>
+      </nav>
+      <h2 class="section-title">Exportieren</h2>
+      <div class="mehr-list card" id="mehr-exports">
+        <button class="travel-only" type="button" data-export="taxpdf"><i aria-hidden="true">⎙</i><span><b>Reisekosten als PDF</b><small>Verpflegung und Fahrtkosten des Jahres</small></span></button>
+        <button class="travel-only" type="button" data-export="taxxlsx"><i aria-hidden="true">▤</i><span><b>Reisekosten als Excel</b><small>mit Tagesliste und Summen</small></span></button>
+        <button type="button" data-export="pdf1"><i aria-hidden="true">⎙</i><span><b>Jahresplan mit Preisen</b><small>PDF, für dich</small></span></button>
+        <button type="button" data-export="pdf0"><i aria-hidden="true">⎙</i><span><b>Jahresplan zum Teilen</b><small>PDF ohne Preise und Notizen</small></span></button>
+        <button type="button" data-export="icsk"><i aria-hidden="true">◷</i><span><b>Kalenderdatei nur Name &amp; Ort</b><small>einmalig importieren</small></span></button>
+        <button type="button" data-export="ics"><i aria-hidden="true">◷</i><span><b>Kalenderdatei ausführlich</b><small>einmalig importieren – oder in den Einstellungen abonnieren</small></span></button>
+      </div>
+    </section>
+
+    <section class="view" id="view-einstellungen" hidden>
+      <div class="settings-grid">
+        <div class="card pad" id="me-card">
+          <h2>Deine Angaben</h2>
+          <p class="muted small">Name für die Zimmerübersicht der Officialmail, Heimatadresse als Start für die Fahrtstrecken (km-Pauschale).</p>
+          <label class="field"><span>Dein Name</span><input id="set-myname" maxlength="120" autocomplete="name"></label>
+          <label class="field"><span>Heimatadresse</span><input id="set-home" maxlength="300" autocomplete="street-address" placeholder="Straße Nr, PLZ Ort"></label>
+          <label class="field"><span>Zeitzone für „heute“</span><select id="set-tz"></select></label>
+          <p class="muted small" id="tz-hint">Bestimmt, ab wann ein neuer Tag beginnt (Fälligkeiten, To-dos, Erinnerungen). Termine selbst bleiben in deutscher Zeit.</p>
+        </div>
+
+        <div class="card pad">
+          <h2>Darstellung &amp; Bereiche</h2>
+          <p class="muted small">Gilt für dieses Gerät.</p>
+          <div class="seg" id="theme-seg"><button type="button" data-theme-v="auto">Automatisch</button><button type="button" data-theme-v="light">Hell</button><button type="button" data-theme-v="dark">Dunkel</button></div>
+          <h3 class="sub-title">Bereiche</h3>
+          <p class="muted small">Ausgeblendete Bereiche behalten ihre Daten und werden sofort gespeichert.</p>
+          <label class="check"><input type="checkbox" id="feat-travel"> Fahrt &amp; Reisekosten (Steuer-Liste)</label>
+          <label class="check"><input type="checkbox" id="feat-material"> Material &amp; Verleih</label>
+        </div>
+
+        <div class="card pad">
+          <h2>Preistabelle</h2>
+          <p class="muted small">Standardsätze pro Tag. Bei jedem Event lassen sie sich einzeln überschreiben.</p>
+          <table class="price-table" id="price-table"></table>
+          <label class="field inline-field">
+            <span>Pauschale „Anreise am Vortag“</span>
+            <span class="euro-input"><input type="number" min="0" step="1" id="set-anreise"><i>€</i></span>
+          </label>
+        </div>
+
+        <div class="card pad travel-only" id="rates-card">
+          <h2>Pauschalen (Reisekosten)</h2>
+          <p class="muted small">Ändert sich ein Satz, eine neue Zeile mit „gültig ab“ anlegen und die alten stehen lassen: Jeder Reisetag und jede Fahrt wird mit dem Satz berechnet, der an diesem Datum gilt. Kürzungen in Prozent der vollen Tagespauschale.</p>
+          <div class="rate-wrap"><table class="price-table rate-table" id="rate-table"></table></div>
+          <button type="button" class="btn ghost sm" id="rate-add">+ Neuer Satz</button>
+        </div>
+
+        <div class="card pad">
+          <h2>Kalender</h2>
+          <label class="field">
+            <span>Feiertage für</span>
+            <select id="set-state"></select>
+          </label>
+          <p class="muted small">Was soll in den Kalender (Google, Apple, Kalenderdatei)? Zusagen sind immer dabei. Preise, Notizen und Namen anderer Personen (Ansprechpartner, Team) nie. Es gibt zwei Versionen: <b>ausführlich</b> (jeder Tag mit Uhrzeit, Halle, Hotel) und <b>nur Name &amp; Ort</b> (ein Eintrag je Event).</p>
+          <label class="check"><input type="checkbox" id="set-cal-angefragt"> Angefragte Events (als „[Angefragt]“)</label>
+          <label class="check"><input type="checkbox" id="set-cal-info"> Kalenderinfos (als „[Info]“)</label>
+          <label class="check"><input type="checkbox" id="set-cal-blocker"> Blocker</label>
+          <div class="time-defaults">
+            <span>Einsatztage</span><input type="time" id="set-cal-dayFrom"><span>–</span><input type="time" id="set-cal-dayTo">
+            <span>Anreise am Vortag</span><input type="time" id="set-cal-arrFrom"><span>–</span><input type="time" id="set-cal-arrTo">
+          </div>
+          <p class="muted small">Standardzeiten für den Kalender; im Event pro Tag änderbar.</p>
+          <div id="feed-box"></div>
+          <label class="field" id="exportdir-wrap">
+            <span>Exportordner (Kopie jeder Exportdatei)</span>
+            <input type="text" id="set-exportdir" placeholder="leer = Ordner „exports“ im Programmordner">
+          </label>
+          <p class="muted small" id="exportdir-hint"></p>
+        </div>
+
+        <div class="card pad" id="google-card">
+          <h2>Google Kalender</h2>
+          <div id="google-body"></div>
+        </div>
+
+        <div class="card pad span-all material-only" id="mat-card">
+          <h2>Material &amp; Technik</h2>
+          <p class="muted small">Was du besitzt und wie oft. Im Event wählst du aus, was mitkommt. Der Planer warnt, wenn etwas an mehreren Events oder Verleihen gleichzeitig verplant ist. Änderungen hier werden sofort gespeichert.</p>
+          <table class="mat-table" id="mat-table"></table>
+          <div class="btn-row"><button type="button" class="btn ghost" id="mat-add">+ Material</button>
+            <label class="inline-check">Transportpuffer <input type="number" min="0" max="7" step="1" id="mat-buffer"> Tag(e) vor und nach dem Event</label></div>
+          <h3 class="sub-title">Verliehen (ohne dich)</h3>
+          <table class="mat-table" id="loan-table"></table>
+          <div class="btn-row"><button type="button" class="btn ghost" id="loan-add">+ Verleih</button></div>
+        </div>
+
+        <div class="card pad span-all" id="tpl-card">
+          <h2>Checklisten-Vorlagen</h2>
+          <p class="muted small">Jedes Event (Zusage oder Anfrage) bekommt automatisch die Liste seiner Rolle; Rollen ohne Punkte bekommen keine. Fristen sind Spätestens-Termine ab dem ersten Wettkampftag (WK) oder dem Meldeschluss und wandern mit, wenn sich das Event verschiebt. Änderungen gelten für alle Checklisten, die du noch nicht angefasst hast. Termine (z. B. Briefing) kommen erst mit festem Datum in den Kalender.</p>
+          <div class="seg" id="tpl-seg">
+            <button type="button" data-t="delegate" class="on">Event Delegate</button>
+            <button type="button" data-t="jury">Jurypräsident</button>
+            <button type="button" data-t="dav">DAV-Schiedsrichter</button>
+            <button type="button" data-t="var">VAR/Technik</button>
+            <button type="button" data-t="live">Livestream</button>
+            <button type="button" data-t="other">Sonstiges</button>
+          </div>
+          <p class="muted small" id="tpl-empty" hidden>Noch keine Punkte für diese Rolle. Mit „+ Punkt“ anlegen, z. B. „Fahrkarte buchen – 21 Tage vor dem Wettkampf“.</p>
+          <table class="tpl-table" id="tpl-table"></table>
+          <div class="btn-row">
+            <button type="button" class="btn ghost" id="tpl-add">+ Punkt</button>
+            <button type="button" class="btn ghost" id="tpl-reset">Diese Vorlage auf Standard zurücksetzen</button>
+          </div>
+        </div>
+
+        <div class="card pad" id="mailtpl-card">
+          <h2>Officialmail – Textbausteine</h2>
+          <p class="muted small">Gelten für alle Officialmails. Platzhalter: {jahr}, {event}, {ort}, {datum} im Betreff, {tage} bei der Verpflegung.</p>
+          <label class="field"><span>Betreff-Muster</span><input id="set-mail-subject" maxlength="300"></label>
+          <label class="field"><span>Regelwerk-Links (eine Zeile pro Link: Disziplin | Bezeichnung | https-Link; Disziplin „alle“ oder z. B. „B“, „L,S“)</span><textarea id="set-mail-rules" rows="3" maxlength="4000"></textarea></label>
+          <label class="field"><span>Meldelisten</span><textarea id="set-mail-startlists" rows="2" maxlength="2000"></textarea></label>
+          <label class="field"><span>Verpflegung</span><textarea id="set-mail-food" rows="2" maxlength="2000"></textarea></label>
+          <label class="field"><span>Gruß und Signatur</span><textarea id="set-mail-closing" rows="4" maxlength="3000"></textarea></label>
+          <button type="button" class="btn ghost sm" id="mailtpl-reset">Standardtexte einsetzen</button>
+        </div>
+
+        <div class="card pad">
+          <h2>Daten</h2>
+          <p class="muted small" id="data-hint"></p>
+          <label class="field"><span>Link zur Einsatzübersicht (Excel in OneDrive)</span><input type="url" id="set-reportlink" placeholder="https://onedrive.live.com/…"></label>
+          <div class="btn-row" id="export-row">
+            <button type="button" class="btn ghost sm" data-export="pdf1">PDF mit Preisen</button>
+            <button type="button" class="btn ghost sm" data-export="pdf0">PDF zum Teilen</button>
+            <button type="button" class="btn ghost sm" data-export="csv">CSV</button>
+            <button type="button" class="btn ghost sm" data-export="ics">Kalender ausführlich</button>
+            <button type="button" class="btn ghost sm" data-export="icsk">Kalender nur Name &amp; Ort</button>
+          </div>
+          <div class="btn-row">
+            <a class="btn ghost" href="/export/backup">Sicherung herunterladen</a>
+            <button class="btn ghost" id="import-btn">Sicherung einspielen …</button>
+            <input type="file" id="import-file" accept=".json,application/json" hidden>
+          </div>
+          <div id="backup-box" hidden>
+            <h3 class="sub-title">Wöchentliche Sicherung per Mail</h3>
+            <p class="muted small">Einmal pro Woche kommt eine verschlüsselte Sicherung als Mail-Anhang. Das Backup-Passwort wird nur in deinem Browser verwendet und nirgends gespeichert. <b>Gut aufbewahren</b> (z. B. im Passwortmanager): ohne Passwort lässt sich die Sicherung nicht öffnen.</p>
+            <p class="small" id="backup-status"></p>
+            <form id="backup-form" class="backup-form" autocomplete="off">
+              <label class="field"><span>Backup-Passwort (mind. 12 Zeichen)</span><input type="password" id="bk-pw1" minlength="12" autocomplete="new-password"></label>
+              <label class="field"><span>Wiederholen</span><input type="password" id="bk-pw2" minlength="12" autocomplete="new-password"></label>
+              <div class="btn-row"><button class="btn ghost" id="bk-set" type="submit">Passwort setzen</button>
+              <button class="btn ghost" id="bk-send" type="button">Jetzt Sicherung senden</button></div>
+            </form>
+          </div>
+          <p class="muted small" id="user-line"></p>
+        </div>
+      </div>
+      <div class="actions-row" id="settings-bar"><span class="dirty-note">Ungespeicherte Änderungen</span><button class="btn ghost" id="settings-discard" type="button">Verwerfen</button><button class="btn primary" id="save-settings">Einstellungen speichern</button></div>
+    </section>
+  </main>
+
+  <!-- Event-Dialog -->
+  <dialog id="dlg-event" class="dlg">
+    <form method="dialog" id="event-form" autocomplete="off" novalidate>
+      <header class="dlg-head">
+        <h2 id="event-title">Neues Event</h2>
+        <button type="button" class="icon-btn" data-close aria-label="Schließen">✕</button>
+      </header>
+      <div class="dlg-body">
+        <div class="seg status-seg" id="ev-status">
+          <button type="button" data-v="zusage">Zusage</button>
+          <button type="button" data-v="angefragt">Angefragt</button>
+          <button type="button" data-v="info">Nur Kalenderinfo</button>
+        </div>
+
+        <div class="grid2">
+          <label class="field span2"><span>Name des Events *</span><input name="name" required maxlength="200" placeholder="z. B. DM Lead Hamburg"></label>
+          <div class="field span2"><label for="ev-venue-q">Halle suchen</label>
+            <div class="venue-search"><div class="link-input"><input id="ev-venue-q" type="search" autocomplete="off" placeholder="z. B. Kletterzentrum Augsburg – oder Google-Maps-Link einfügen"><button type="button" class="btn ghost" id="ev-venue-go">Suchen</button></div>
+            <ul class="venue-res" id="ev-venue-res" hidden></ul></div></div>
+          <label class="field"><span>Halle</span><input name="venue.name" maxlength="200" placeholder="Name der Halle"></label>
+          <label class="field"><span>Adresse</span><input name="venue.address" maxlength="300" placeholder="Straße, PLZ Ort"></label>
+          <input type="hidden" name="venue.mapsUrl">
+          <label class="field"><span>Ort (Stadt)</span><input name="location" maxlength="200" placeholder="z. B. Augsburg"></label>
+          <div class="field venue-links"><span>&nbsp;</span><div class="btn-row"><a class="btn ghost" id="ev-venue-map" target="_blank" rel="noopener noreferrer">Karte ↗</a><button type="button" class="link-btn" id="ev-venue-clear">Halle entfernen</button></div></div>
+          <div class="field span2"><label for="ev-vl">Vertical Life</label>
+            <div class="link-input"><input id="ev-vl" name="vlLink" type="url" maxlength="1000" placeholder="https://… (Link zum Wettkampf)"><a class="btn ghost" id="ev-vl-open" target="_blank" rel="noopener noreferrer">Öffnen ↗</a></div></div>
+          <label class="field"><span>Von *</span><input type="date" name="start" required></label>
+          <label class="field"><span>Bis</span><input type="date" name="end"></label>
+          <label class="field"><span>Meldeschluss</span><input type="date" name="meldeschluss"></label>
+        </div>
+
+        <p class="streak-note" id="ev-streak" hidden></p>
+          <div class="conf-box" id="ev-conflicts" hidden></div>
+
+        <fieldset class="block" id="fs-checklist" data-fold>
+          <legend>Checkliste</legend>
+          <div id="ev-cl"></div>
+          <div id="ev-share"></div>
+        </fieldset>
+
+        <fieldset class="block" id="fs-role">
+          <legend>Rolle &amp; Vergütung</legend>
+          <div class="grid2">
+            <label class="field"><span>Rolle</span><select name="role" id="ev-role"></select></label>
+            <label class="field" id="role-other-wrap" hidden><span>Welche Rolle?</span><input name="roleOther" maxlength="100"></label>
+          </div>
+          <div class="pay-grid">
+            <div class="pay-row">
+              <span class="pay-label">Tagessatz <small id="pay-days"></small></span>
+              <span class="euro-input"><input type="number" min="0" step="1" name="dayRate" id="ev-dayRate"><i>€</i></span>
+              <button type="button" class="link-btn" data-reset="dayRate">Standard</button>
+            </div>
+            <div class="pay-row">
+              <span class="pay-label">Aufbautage <small>vor dem ersten Wettkampftag</small></span>
+              <input type="number" min="0" max="10" step="1" name="aufbauDays" class="small-num">
+              <span></span>
+            </div>
+            <div class="pay-row" id="aufbau-rate-row">
+              <span class="pay-label">Aufbau-Tagessatz</span>
+              <span class="euro-input"><input type="number" min="0" step="1" name="aufbauRate" id="ev-aufbauRate"><i>€</i></span>
+              <button type="button" class="link-btn" data-reset="aufbauRate">Standard</button>
+            </div>
+            <div class="pay-row">
+              <label class="check"><input type="checkbox" name="anreise"> Anreise am Vortag</label>
+              <span class="euro-input"><input type="number" min="0" step="1" name="anreiseFee" id="ev-anreiseFee"><i>€</i></span>
+              <button type="button" class="link-btn" data-reset="anreiseFee">Standard</button>
+            </div>
+          </div>
+          <div class="pay-total"><span id="pay-formula"></span><strong id="pay-total"></strong></div>
+        </fieldset>
+
+        <fieldset class="block" id="fs-hotel" data-fold>
+          <legend>Hotel</legend>
+          <div class="seg hotel-seg" id="ev-hotel">
+            <button type="button" data-v="none">Nicht nötig</button>
+            <button type="button" data-v="open">Offen</button>
+            <button type="button" data-v="organizer">Veranstalter bucht</button>
+            <button type="button" data-v="self">Selbst gebucht</button>
+          </div>
+          <div class="grid2" id="hotel-fields">
+            <label class="field"><span>Hotel</span><input name="hotel.name" maxlength="200"></label>
+            <label class="field"><span>Adresse</span><input name="hotel.address" maxlength="300"></label>
+            <label class="field span2"><span>Link (Buchung / Website)</span><input name="hotel.link" type="url" maxlength="1000" placeholder="https://…"></label>
+          </div>
+          <div class="grid3" id="hotel-me">
+            <label class="field"><span>Mein Zimmer</span><select name="hotel.room"><option value="">kein Zimmer</option><option>EZ</option><option>DZ</option></select></label>
+            <label class="field"><span>Check-in</span><input type="date" name="hotel.from"></label>
+            <label class="field"><span>Check-out</span><input type="date" name="hotel.to"></label>
+          </div>
+          <p class="muted small" id="hotel-me-note" hidden></p>
+        </fieldset>
+
+        <fieldset class="block" id="fs-contact" data-fold>
+          <legend>Ansprechpartner</legend>
+          <div class="grid3">
+            <label class="field"><span>Name</span><input name="contact.name" maxlength="200"></label>
+            <label class="field"><span>Telefon</span><input name="contact.phone" type="tel" maxlength="100"></label>
+            <label class="field"><span>E-Mail</span><input name="contact.email" type="email" maxlength="200"></label>
+          </div>
+        </fieldset>
+
+        <fieldset class="block" id="fs-invoice">
+          <legend>Rechnung</legend>
+          <div class="seg" id="ev-invoice">
+            <button type="button" data-v="offen">Offen</button>
+            <button type="button" data-v="gestellt">Gestellt</button>
+            <button type="button" data-v="bezahlt">Bezahlt</button>
+          </div>
+        </fieldset>
+
+        <fieldset class="block travel-only" id="fs-travel" data-fold>
+          <legend>Fahrt &amp; Steuer</legend>
+          <p class="muted small">Für die Reisekosten-Liste (Finanzen). Mit Hotel zählt die Reise von Check-in bis Check-out; ohne Hotel ist jeder Einsatztag eine eigene Tagesreise (14 € bei über 8 Std., je Tag eine Fahrt). „Berechnen“ nimmt die kürzeste Autostrecke ab deiner Heimatadresse, hin und zurück. Ein Bahn- oder Flugticket ersetzt die km-Pauschale; Tickets und Sonstiges stehen nur nachrichtlich in der Liste (sie liegen als Ausgaben im Buchhaltungstool).</p>
+          <p class="small" id="travel-route-note" hidden></p>
+          <div class="grid3 travel-grid">
+            <label class="field"><span>Pkw: km hin + zurück</span><span class="km-input"><input name="travel.km" type="number" min="0" step="1" inputmode="numeric"><button type="button" class="btn ghost sm" id="ev-route">Berechnen</button></span><input type="hidden" name="travel.kmAuto"></label>
+            <label class="field"><span>Bahntickets <small class="muted">nachrichtlich</small></span><span class="euro-input"><input name="travel.bahn" type="number" min="0" step="0.01" inputmode="decimal"><i>€</i></span></label>
+            <label class="field"><span>Flüge <small class="muted">nachrichtlich</small></span><span class="euro-input"><input name="travel.flug" type="number" min="0" step="0.01" inputmode="decimal"><i>€</i></span></label>
+            <label class="field"><span>Taxi, ÖPNV, Parken <small class="muted">nachrichtlich</small></span><span class="euro-input"><input name="travel.other" type="number" min="0" step="0.01" inputmode="decimal"><i>€</i></span></label>
+            <label class="field"><span>Davon erstattet</span><span class="euro-input"><input name="travel.refund" type="number" min="0" step="0.01" inputmode="decimal"><i>€</i></span></label>
+          </div>
+          <div class="grid2 travel-dates">
+            <label class="field"><span>Abfahrt <small class="muted" id="travel-def-from"></small></span><input type="date" name="travel.from"></label>
+            <label class="field"><span>Rückkehr <small class="muted" id="travel-def-to"></small></span><input type="date" name="travel.to"></label>
+          </div>
+          <div class="check-line"><span class="small">Mahlzeiten gestellt:</span>
+            <label class="check"><input type="checkbox" name="travel.breakfast"> Frühstück</label>
+            <label class="check"><input type="checkbox" name="travel.lunch"> Mittag</label>
+            <label class="check"><input type="checkbox" name="travel.dinner"> Abend</label></div>
+          <label class="field inline-field"><span>Verpflegung: eigener Betrag <small class="muted">(z. B. Ausland, sonst leer)</small></span><span class="euro-input"><input name="travel.vma" type="number" min="0" step="0.01" inputmode="decimal" id="ev-vma"><i>€</i></span></label>
+          <div class="pay-total"><span id="travel-formula"></span><strong id="travel-total"></strong></div>
+          <label class="check" id="travel-under8"><input type="checkbox" name="travel.under8"> Tagesreisen unter 8 Std. – keine Verpflegungspauschale</label>
+          <label class="check"><input type="checkbox" name="travel.skip"> Nicht in die Reisekosten-Liste</label>
+        </fieldset>
+
+        <fieldset class="block" id="fs-docs" data-fold>
+          <legend>Dokumente &amp; Ordner</legend>
+          <p class="muted small">Links zu OneDrive, Google Drive oder Webseiten. Die Dateien bleiben dort – der Planer speichert nur den Link (nur https).</p>
+          <label class="field"><span>Ordner</span>
+            <span class="link-input"><input name="docs.folder" type="url" maxlength="2000" placeholder="https://… OneDrive- oder Google-Drive-Ordner"><a class="btn ghost" id="ev-folder-open" target="_blank" rel="noopener noreferrer">Öffnen ↗</a></span></label>
+          <label class="field"><span>Zweiter Ordner <small class="muted">(optional)</small></span>
+            <span class="link-input"><input name="docs.folder2" type="url" maxlength="2000" placeholder="https://…"><a class="btn ghost" id="ev-folder2-open" target="_blank" rel="noopener noreferrer">Öffnen ↗</a></span></label>
+          <div id="ev-docs"></div>
+          <div class="btn-row"><button type="button" class="btn ghost sm" id="ev-doc-add">+ Dokument</button></div>
+          <datalist id="dl-docs"><option value="Ausschreibung"><option value="Zeitplan"><option value="Startliste"><option value="Ergebnisse"><option value="Regelwerk"><option value="Hotelbuchung"><option value="Vertrag"><option value="Protokoll"></datalist>
+        </fieldset>
+
+        <fieldset class="block" id="fs-feedback" data-fold>
+          <legend>Rückblick</legend>
+          <p class="muted small">Nach dem Event kurz festhalten. „Fürs nächste Jahr“ übernimmt „Besser machen“ in die Notizen.</p>
+          <div class="rating" id="ev-rating" role="radiogroup" aria-label="Bewertung"><button type="button" data-r="1" aria-label="1 von 5">★</button><button type="button" data-r="2" aria-label="2 von 5">★</button><button type="button" data-r="3" aria-label="3 von 5">★</button><button type="button" data-r="4" aria-label="4 von 5">★</button><button type="button" data-r="5" aria-label="5 von 5">★</button></div>
+          <label class="field"><span>Lief gut</span><textarea name="feedback.good" rows="2" maxlength="3000"></textarea></label>
+          <label class="field"><span>Besser machen</span><textarea name="feedback.better" rows="2" maxlength="3000" placeholder="z. B. früher anreisen, Funkgeräte selbst mitbringen"></textarea></label>
+        </fieldset>
+
+        <fieldset class="block" id="fs-mail">
+          <legend>Team &amp; Nachrichten</legend>
+          <p class="small" id="ev-mail-sum"></p>
+          <div class="btn-row"><button type="button" class="btn ghost" id="ev-mail-open">Team &amp; Nachrichten …</button></div>
+        </fieldset>
+
+        <fieldset class="block material-only" id="fs-material" data-fold>
+          <legend>Material &amp; Packliste</legend>
+          <div id="ev-material"></div>
+        </fieldset>
+
+        <fieldset class="block" id="fs-times" data-fold>
+          <legend>Im Kalender</legend>
+          <p class="muted small">Jeder Tag kommt als eigener Termin in den Kalender. Zeiten hier ändern – Änderungen direkt in Google werden beim nächsten Abgleich überschrieben.</p>
+          <div id="ev-times"></div>
+        </fieldset>
+
+        <fieldset class="block" id="fs-report" data-fold>
+          <legend>Einsatzübersicht</legend>
+          <p class="muted small">Für die Schiedsrichter-Liste in Excel. Leere Felder nehmen den grauen Vorschlag.</p>
+          <div class="grid3">
+            <label class="field"><span>Ebene</span><input name="report.level" list="dl-level" maxlength="50"></label>
+            <label class="field"><span>Disziplin</span><input name="report.discipline" list="dl-disc" maxlength="20"></label>
+            <label class="field"><span>Dauer (Tage)</span><input name="report.days" type="number" min="0" max="60" step="1"></label>
+            <label class="field"><span>Land / Ort</span><input name="report.place" maxlength="200"></label>
+            <label class="field"><span>Rolle</span><input name="report.role" maxlength="100"></label>
+            <label class="field"><span>Kommentar</span><input name="report.comment" maxlength="500"></label>
+          </div>
+          <datalist id="dl-level"><option value="Land"><option value="Regional"><option value="National"><option value="Continental"><option value="International"><option value="Promotional Event"></datalist>
+          <datalist id="dl-disc"><option value="B"><option value="L"><option value="S"><option value="Para"></datalist>
+          <div class="report-preview" id="ev-report-preview"></div>
+          <div class="btn-row">
+            <button type="button" class="btn ghost" id="ev-report-copy">Zeile kopieren</button>
+            <a class="btn ghost" id="ev-report-open" target="_blank" rel="noopener noreferrer">Einsatzübersicht öffnen ↗</a>
+          </div>
+          <label class="check"><input type="checkbox" name="report.done"> In die Einsatzübersicht eingetragen (oder nicht nötig)</label>
+        </fieldset>
+
+        <label class="field"><span>Notizen</span><textarea name="notes" rows="3" maxlength="10000" placeholder="z. B. Rechnungsnummer, Absprachen …"></textarea></label>
+      </div>
+      <footer class="dlg-foot">
+        <button type="button" class="btn danger-ghost" id="ev-delete">Löschen</button>
+        <button type="button" class="btn ghost" id="ev-duplicate">Duplizieren</button>
+        <button type="button" class="btn ghost" id="ev-nextyear" title="Gleicher Wochentag im nächsten Jahr, als Anfrage">Fürs nächste Jahr</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn ghost" data-close>Abbrechen</button>
+        <button type="submit" class="btn primary">Speichern</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- Blocker-Dialog -->
+  <datalist id="dl-pos"></datalist><datalist id="dl-people"></datalist><datalist id="dl-plan"></datalist>
+  <dialog id="dlg-mail" class="dlg wide">
+    <div class="mail-wrap">
+      <header class="dlg-head">
+        <h2 id="mail-title">Team &amp; Nachrichten</h2>
+        <span class="mail-saved muted small" id="mail-saved"></span>
+        <button type="button" class="icon-btn" id="mail-close" aria-label="Schließen">✕</button>
+      </header>
+      <div class="seg mail-tabs" id="mail-tabs">
+        <button type="button" data-tab="team" class="on">Team</button>
+        <button type="button" data-tab="plan">Ablauf</button>
+        <button type="button" data-tab="content">Nachricht</button>
+        <button type="button" data-tab="preview" class="only-mobile">Vorschau</button>
+      </div>
+      <div class="mail-body">
+        <section class="mail-edit">
+          <div id="mail-team-pane">
+            <div id="mail-team"></div>
+            <div class="btn-row"><button type="button" class="btn ghost sm" id="mail-add">+ Person</button>
+              <select id="mail-copyteam" class="sm-select"><option value="">Team aus anderem Event übernehmen …</option></select></div>
+            <p class="muted small">Aufgabe = was die Person konkret macht (z. B. „Herren-Quali, Boulder 1–3“). Bei Zimmer EZ/DZ An- und Abreise eintragen; die Nächte rechnet der Planer.</p>
+          </div>
+          <div id="mail-plan-pane" hidden>
+            <label class="field"><span>Treffpunkt</span><input id="plan-meet" maxlength="300" placeholder="z. B. 08:15 Haupteingang, Teambriefing im Jury-Raum"></label>
+            <div id="plan-list"></div>
+            <div class="btn-row"><button type="button" class="btn ghost sm" id="plan-add">+ Zeit</button></div>
+            <p class="muted small">Zeitplan für dein Team, nach Tagen sortiert. Er landet über {ablauf} in WhatsApp und Mails.</p>
+          </div>
+          <div id="mail-content-pane" hidden>
+            <label class="field"><span>Nachricht</span><select id="msg-type"></select></label>
+            <div id="msg-official">
+              <label class="field"><span>Betreff</span><input id="mail-subject" maxlength="300"></label>
+              <ul class="mail-sections" id="mail-sections"></ul>
+            </div>
+            <p id="msg-hotel" class="muted small" hidden>Die Zimmerliste kommt aus „Team“: alle Personen mit EZ/DZ und An- und Abreise, dazu die Zimmer pro Nacht.</p>
+            <div id="msg-custom" hidden>
+              <label class="field"><span>Text für dieses Event</span><textarea id="msg-body" rows="14" maxlength="8000"></textarea></label>
+              <div class="msg-vars" id="msg-vars"></div>
+              <button type="button" class="btn ghost sm" id="msg-reset">Vorlagentext wiederherstellen</button>
+            </div>
+          </div>
+        </section>
+        <section class="mail-side">
+          <p class="muted small mail-side-type" id="mail-side-type"></p>
+          <ul class="mail-warn" id="mail-warn"></ul>
+          <p class="mail-subj small" id="mail-subj-preview"></p>
+          <div class="mail-preview" id="mail-preview"></div>
+        </section>
+      </div>
+      <footer class="dlg-foot mail-foot">
+        <button type="button" class="btn primary" id="mail-copy">Mail kopieren</button>
+        <button type="button" class="btn ghost" id="mail-copy-subj">Betreff kopieren</button>
+        <button type="button" class="btn ghost" id="mail-copy-to">Empfänger kopieren</button>
+        <a class="btn ghost" id="mail-open" href="#">Im Mailprogramm öffnen</a>
+      </footer>
+    </div>
+  </dialog>
+
+  <dialog id="dlg-person" class="dlg small">
+    <form method="dialog" id="person-form">
+      <header class="dlg-head"><h2 id="person-title">Person</h2><button type="button" class="icon-btn" data-close aria-label="Schließen">✕</button></header>
+      <div class="dlg-body">
+        <label class="field"><span>Name</span><input name="name" required maxlength="120"></label>
+        <label class="field"><span>Übliche Position</span><input name="pos" list="dl-pos" maxlength="80"></label>
+        <label class="field"><span>E-Mail</span><input name="email" type="email" maxlength="200"></label>
+        <label class="field"><span>Telefon</span><input name="phone" type="tel" maxlength="40"></label>
+        <label class="field"><span>Notiz</span><textarea name="note" rows="2" maxlength="500"></textarea></label>
+        <p class="muted small" id="person-events"></p>
+      </div>
+      <footer class="dlg-foot"><button type="button" class="btn danger-ghost" id="person-delete">Löschen</button><span class="spacer"></span><button type="button" class="btn ghost" data-close>Abbrechen</button><button type="submit" class="btn primary">Speichern</button></footer>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-pw" class="dlg small">
+    <form id="pw-form" method="dialog">
+      <header class="dlg-head"><h2>Sicherung entschlüsseln</h2></header>
+      <div class="dlg-body">
+        <p class="small" id="pw-file"></p>
+        <label class="field"><span>Backup-Passwort</span><input type="password" id="pw-input" autocomplete="current-password" required></label>
+      </div>
+      <footer class="dlg-foot"><span class="spacer"></span><button type="button" class="btn ghost" id="pw-cancel">Abbrechen</button><button type="submit" class="btn primary">Öffnen</button></footer>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-blocker" class="dlg small">
+    <form method="dialog" id="blocker-form" autocomplete="off">
+      <header class="dlg-head">
+        <h2 id="blocker-title">Tag blocken</h2>
+        <button type="button" class="icon-btn" data-close aria-label="Schließen">✕</button>
+      </header>
+      <div class="dlg-body">
+        <label class="field"><span>Grund</span><input name="reason" maxlength="200" placeholder="z. B. Hochzeit, Urlaub"></label>
+        <div class="grid2">
+          <label class="field"><span>Von *</span><input type="date" name="start" required></label>
+          <label class="field"><span>Bis</span><input type="date" name="end"></label>
+        </div>
+        <div class="field"><span>Art</span>
+          <div class="seg" id="bl-kind">
+            <button type="button" data-v="hard" class="on">Geblockt</button>
+            <button type="button" data-v="soft">Unsicher</button>
+            <button type="button" data-v="free">Frei halten</button>
+          </div></div>
+        <p class="muted small" id="bl-kind-hint"></p>
+      </div>
+      <footer class="dlg-foot">
+        <button type="button" class="btn danger-ghost" id="bl-delete">Löschen</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn ghost" data-close>Abbrechen</button>
+        <button type="submit" class="btn primary">Speichern</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <div class="popover" id="day-pop" hidden>
+    <div class="pop-title" id="day-pop-title"></div>
+    <button data-act="event">+ Event an diesem Tag</button>
+    <button data-act="blocker">Tag blocken</button>
+    <button data-act="free" id="pop-free">Wochenende frei halten</button>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="/lib.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,39 @@
+// Vorlage für den Planer-Worker. Nicht direkt benutzen:
+// "npm run setup" erzeugt daraus wrangler.jsonc mit deinen Werten (diese Datei wird nicht veröffentlicht).
+// Platzhalter in __GROSSBUCHSTABEN__ füllt das Setup. Kommentare nur als ganze Zeilen.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "saisonplaner",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  // Oberfläche aus ../public, jede Anfrage läuft zuerst durch den Worker (Zugangsprüfung)
+  "assets": {
+    "directory": "../public",
+    "binding": "ASSETS",
+    "run_worker_first": true,
+    "html_handling": "none"
+  },
+  "d1_databases": [{ "binding": "DB", "database_name": "saisonplaner", "database_id": "__D1_ID__", "migrations_dir": "migrations" }],
+  // Google-Abgleich nachholen, falls einer unterbrochen wurde oder länger keiner lief
+  "triggers": { "crons": ["*/20 * * * *"] },
+  "vars": {
+    // Aus Cloudflare Access (Zero Trust → Access → Applications → Saisonplaner)
+    "ACCESS_TEAM_DOMAIN": "__ACCESS_TEAM_DOMAIN__",
+    "ACCESS_AUD": "__ACCESS_AUD__",
+    // zusätzliche Sperre: nur diese eine E-Mail-Adresse
+    "ALLOWED_EMAILS": "__ALLOWED_EMAIL__",
+    // Adresse des öffentlichen Teilen-Workers (wrangler.teilen.jsonc)
+    "SHARE_ORIGIN": "__SHARE_ORIGIN__"
+  },
+  "observability": { "enabled": true },
+  // Nur für lokales Testen: npm run dev (ohne Access, simulierte Datenbank)
+  "env": {
+    "local": {
+      "vars": { "DEV_BYPASS_ACCESS": "1", "ACCESS_TEAM_DOMAIN": "", "ACCESS_AUD": "", "ALLOWED_EMAILS": "" },
+      "d1_databases": [{ "binding": "DB", "database_name": "saisonplaner", "database_id": "local-db", "migrations_dir": "migrations" }],
+      "triggers": { "crons": [] }
+    }
+  }
+}

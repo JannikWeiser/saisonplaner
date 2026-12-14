@@ -1,0 +1,89 @@
+/*
+ * Erzeugt wrangler.jsonc und wrangler.teilen.jsonc aus den Vorlagen (wrangler*.template.jsonc).
+ * Reine Funktionen ohne Netz und ohne Dateizugriff auf die echte Konfiguration, damit tests/setup.test.js
+ * genau diesen Code prüfen kann. Werte werden geprüft und als JSON eingesetzt (kein Text-Ersetzen).
+ */
+export const TEMPLATE_MAIN = 'wrangler.template.jsonc';
+export const TEMPLATE_SHARE = 'wrangler.teilen.template.jsonc';
+export const MAIN_NAME = 'saisonplaner';
+export const SHARE_NAME = 'saisonplaner-teilen';
+
+export const RX = {
+  email: /^[^\s@,;"'<>]+@[^\s@,;"'<>]+\.[^\s@,;"'<>]+$/,
+  aud: /^[0-9a-f]{64}$/,
+  team: /^https:\/\/[a-z0-9][a-z0-9-]*\.cloudflareaccess\.com$/,
+  d1: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
+  subdomain: /^[a-z0-9][a-z0-9-]*$/,
+};
+
+/** "team", "team.cloudflareaccess.com" oder "https://team.cloudflareaccess.com/" → "https://team.cloudflareaccess.com" */
+export function normTeamDomain(s) {
+  let t = String(s || '').trim().toLowerCase().replace(/\/+$/, '').replace(/^https?:\/\//, '');
+  if (t && !t.includes('.')) t += '.cloudflareaccess.com';
+  return t ? 'https://' + t : '';
+}
+
+/** "name", "name.workers.dev" oder eine Worker-Adresse → "name" */
+export function normSubdomain(s) {
+  const t = String(s || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+  const m = t.match(/^(?:[a-z0-9-]+\.)?([a-z0-9-]+)\.workers\.dev$/);
+  return m ? m[1] : t;
+}
+
+export const hosts = (subdomain) => ({
+  main: `${MAIN_NAME}.${subdomain}.workers.dev`,
+  share: `${SHARE_NAME}.${subdomain}.workers.dev`,
+});
+
+/** Nur ganze Kommentarzeilen (// …) sind in den Vorlagen erlaubt. */
+export function parseTemplate(text) {
+  return JSON.parse(text.split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n'));
+}
+
+function check(v) {
+  const err = [];
+  if (!RX.email.test(v.email || '')) err.push('E-Mail-Adresse ungültig (genau eine Adresse)');
+  if (!RX.aud.test(v.aud || '')) err.push('Access-AUD muss 64 Zeichen 0-9/a-f lang sein');
+  if (!RX.team.test(v.teamDomain || '')) err.push('Team-Domain muss https://<team>.cloudflareaccess.com sein');
+  if (!RX.d1.test(v.d1Id || '')) err.push('D1-Datenbank-ID ungültig');
+  if (!RX.subdomain.test(v.subdomain || '')) err.push('workers.dev-Subdomain ungültig');
+  if (v.backup) {
+    if (!RX.email.test(v.backup.from || '')) err.push('Absender der Sicherung ungültig');
+    if (!RX.email.test(v.backup.to || '')) err.push('Empfänger der Sicherung ungültig');
+  }
+  if (err.length) throw new Error(err.join('; '));
+}
+
+const header = (tpl) => `// Erzeugt von "npm run setup" aus ${tpl}. Enthält deine persönlichen Werte: nicht veröffentlichen (steht in .gitignore).\n`;
+
+/**
+ * values: { email, teamDomain, aud, d1Id, subdomain, backup?: { from, to } }
+ * → { main, share } als Text (JSON mit Kopfkommentar)
+ */
+export function renderConfigs(mainTemplate, shareTemplate, values) {
+  const v = { ...values, teamDomain: normTeamDomain(values.teamDomain), email: String(values.email || '').trim().toLowerCase(), subdomain: normSubdomain(values.subdomain) };
+  check(v);
+  const h = hosts(v.subdomain);
+
+  const main = parseTemplate(mainTemplate);
+  main.d1_databases[0].database_id = v.d1Id;
+  Object.assign(main.vars, { ACCESS_TEAM_DOMAIN: v.teamDomain, ACCESS_AUD: v.aud, ALLOWED_EMAILS: v.email, SHARE_ORIGIN: 'https://' + h.share });
+  let out = main;
+  if (v.backup) {
+    main.vars.BACKUP_FROM = v.backup.from;
+    main.vars.BACKUP_TO = v.backup.to;
+    // send_email vor "env" einsortieren, damit die Live-Werte zusammenstehen
+    out = {};
+    for (const [k, val] of Object.entries(main)) {
+      if (k === 'env') out.send_email = [{ name: 'MAIL', destination_address: v.backup.to }];
+      out[k] = val;
+    }
+  }
+  const share = parseTemplate(shareTemplate);
+  share.d1_databases[0].database_id = v.d1Id;
+
+  const mainText = header(TEMPLATE_MAIN) + JSON.stringify(out, null, 2) + '\n';
+  const shareText = header(TEMPLATE_SHARE) + JSON.stringify(share, null, 2) + '\n';
+  for (const t of [mainText, shareText]) if (/__[A-Z0-9_]+__/.test(t)) throw new Error('Platzhalter in der Vorlage nicht ausgefüllt');
+  return { main: mainText, share: shareText, hosts: h };
+}

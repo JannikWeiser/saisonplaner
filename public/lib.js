@@ -1,0 +1,976 @@
+/* Gemeinsame Logik für Browser, Druckansicht und Server:
+   Datumsfunktionen, Feiertage, Vergütung, Kollisionen. */
+(function (root) {
+  'use strict';
+
+  const DEFAULT_ROLES = [
+    { id: 'dav', name: 'DAV-Schiedsrichter', rate: 200, aufbauRate: 200 },
+    { id: 'jury', name: 'Jurypräsident', rate: 200, aufbauRate: 200 },
+    { id: 'delegate', name: 'Event Delegate', rate: 200, aufbauRate: 200 },
+    { id: 'var', name: 'VAR/Technik', rate: 200, aufbauRate: 200 },
+    { id: 'live', name: 'Livestream', rate: 200, aufbauRate: 200 },
+    { id: 'other', name: 'Sonstiges', rate: 0, aufbauRate: 0 },
+  ];
+
+  const STATUS = {
+    zusage: { label: 'Zusage', short: 'Zusage' },
+    angefragt: { label: 'Angefragt', short: 'Anfrage' },
+    info: { label: 'Kalenderinfo', short: 'Info' },
+  };
+
+  const HOTEL = {
+    none: 'Kein Hotel nötig',
+    open: 'Hotel nötig – offen',
+    organizer: 'Vom Veranstalter gebucht',
+    self: 'Selbst gebucht',
+  };
+
+  const INVOICE = { offen: 'Rechnung offen', gestellt: 'Rechnung gestellt', bezahlt: 'Bezahlt' };
+
+  const STATES = {
+    BW: 'Baden-Württemberg', BY: 'Bayern', BE: 'Berlin', BB: 'Brandenburg', HB: 'Bremen',
+    HH: 'Hamburg', HE: 'Hessen', MV: 'Mecklenburg-Vorpommern', NI: 'Niedersachsen',
+    NW: 'Nordrhein-Westfalen', RP: 'Rheinland-Pfalz', SL: 'Saarland', SN: 'Sachsen',
+    ST: 'Sachsen-Anhalt', SH: 'Schleswig-Holstein', TH: 'Thüringen',
+  };
+
+  const MONTHS = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August',
+    'September', 'Oktober', 'November', 'Dezember'];
+  const WD = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+
+  // ---------- Datum (immer ISO-Strings YYYY-MM-DD, gerechnet in UTC) ----------
+  const pad = (n) => String(n).padStart(2, '0');
+  const toDate = (iso) => new Date(iso + 'T00:00:00Z');
+  const toIso = (d) => d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate());
+  const iso = (y, m, d) => y + '-' + pad(m) + '-' + pad(d); // m: 1..12
+  const addDays = (s, n) => { const d = toDate(s); d.setUTCDate(d.getUTCDate() + n); return toIso(d); };
+  const diffDays = (a, b) => Math.round((toDate(b) - toDate(a)) / 86400000);
+  const dow = (s) => toDate(s).getUTCDay();
+  const isValidIso = (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && toIso(toDate(s)) === s;
+  const daysInMonth = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate();
+  // „Heute“: in der eingestellten Zeitzone, ohne Einstellung die Systemzeit des Geräts.
+  // Auf dem Server (Cloudflare läuft in UTC) setzt core.js die Zone aus den Einstellungen bzw. der zuletzt gemeldeten Gerätezone.
+  let ZONE = null; // Intl.DateTimeFormat der gewählten Zone oder null = Systemzeit
+  const validZone = (tz) => {
+    if (typeof tz !== 'string' || !/^[A-Za-z][A-Za-z0-9_+\-]*(\/[A-Za-z0-9_+\-]+){0,2}$/.test(tz) || tz.length > 64) return false;
+    try { new Intl.DateTimeFormat('en-CA', { timeZone: tz }); return true; } catch { return false; }
+  };
+  function setTimeZone(tz) {
+    ZONE = validZone(tz) ? new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }) : null;
+  }
+  const deviceTimeZone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch { return ''; } };
+  const todayIso = () => {
+    if (ZONE) { const p = Object.fromEntries(ZONE.formatToParts(new Date()).map((x) => [x.type, x.value])); if (p.year && p.month && p.day) return `${p.year}-${p.month}-${p.day}`; }
+    const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  };
+
+  function isoWeek(s) {
+    const d = toDate(s);
+    const day = (d.getUTCDay() + 6) % 7;
+    d.setUTCDate(d.getUTCDate() - day + 3);
+    const firstThu = new Date(Date.UTC(d.getUTCFullYear(), 0, 4));
+    return 1 + Math.round(((d - firstThu) / 86400000 - 3 + ((firstThu.getUTCDay() + 6) % 7)) / 7);
+  }
+
+  function rangeDays(a, b) {
+    const out = [];
+    if (!a) return out;
+    const end = b && b >= a ? b : a;
+    for (let d = a; d <= end; d = addDays(d, 1)) out.push(d);
+    return out;
+  }
+
+  const fmt = (s) => { const d = toDate(s); return pad(d.getUTCDate()) + '.' + pad(d.getUTCMonth() + 1) + '.'; };
+  const fmtY = (s) => fmt(s) + toDate(s).getUTCFullYear();
+  const fmtWd = (s) => WD[dow(s)] + ' ' + fmt(s);
+  function fmtRange(a, b) {
+    if (!b || a === b) return fmtWd(a);
+    return fmtWd(a) + ' – ' + fmtWd(b);
+  }
+
+  // ---------- Feiertage ----------
+  function easter(y) {
+    const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4;
+    const f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3);
+    const h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4;
+    const l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+    const month = Math.floor((h + l - 7 * m + 114) / 31), day = ((h + l - 7 * m + 114) % 31) + 1;
+    return iso(y, month, day);
+  }
+
+  const holidayCache = {};
+  /** Liefert { 'YYYY-MM-DD': { name, official } } – official=false sind nur Hinweistage. */
+  function holidays(y, state) {
+    const key = y + state;
+    if (holidayCache[key]) return holidayCache[key];
+    const e = easter(y);
+    const h = {};
+    const add = (d, name, official = true) => { if (!h[d] || official) h[d] = { name, official }; };
+    const has = (list) => list.includes(state);
+
+    add(iso(y, 1, 1), 'Neujahr');
+    if (has(['BW', 'BY', 'ST'])) add(iso(y, 1, 6), 'Heilige Drei Könige');
+    if (has(['BE', 'MV'])) add(iso(y, 3, 8), 'Frauentag');
+    add(addDays(e, -48), 'Rosenmontag', false);
+    add(addDays(e, -2), 'Karfreitag');
+    add(e, 'Ostersonntag', has(['BB']));
+    add(addDays(e, 1), 'Ostermontag');
+    add(iso(y, 5, 1), 'Tag der Arbeit');
+    add(addDays(e, 39), 'Christi Himmelfahrt');
+    // Muttertag: 2. Sonntag im Mai
+    let mt = iso(y, 5, 1); while (dow(mt) !== 0) mt = addDays(mt, 1);
+    add(addDays(mt, 7), 'Muttertag', false);
+    add(addDays(e, 49), 'Pfingstsonntag', has(['BB']));
+    add(addDays(e, 50), 'Pfingstmontag');
+    if (has(['BW', 'BY', 'HE', 'NW', 'RP', 'SL'])) add(addDays(e, 60), 'Fronleichnam');
+    if (has(['BY', 'SL'])) add(iso(y, 8, 15), 'Mariä Himmelfahrt');
+    if (has(['TH'])) add(iso(y, 9, 20), 'Weltkindertag');
+    add(iso(y, 10, 3), 'Tag der Deutschen Einheit');
+    if (has(['BB', 'HB', 'HH', 'MV', 'NI', 'SN', 'ST', 'SH', 'TH'])) add(iso(y, 10, 31), 'Reformationstag');
+    if (has(['BW', 'BY', 'NW', 'RP', 'SL'])) add(iso(y, 11, 1), 'Allerheiligen');
+    if (has(['SN'])) { let bb = iso(y, 11, 22); while (dow(bb) !== 3) bb = addDays(bb, -1); add(bb, 'Buß- und Bettag'); }
+    // 1. Advent: 4. Sonntag vor dem 25.12.
+    let adv = iso(y, 12, 24); while (dow(adv) !== 0) adv = addDays(adv, -1);
+    add(addDays(adv, -21), '1. Advent', false);
+    add(iso(y, 12, 24), 'Heiligabend', false);
+    add(iso(y, 12, 25), '1. Weihnachtstag');
+    add(iso(y, 12, 26), '2. Weihnachtstag');
+    add(iso(y, 12, 31), 'Silvester', false);
+    holidayCache[key] = h;
+    return h;
+  }
+
+  // ---------- Events ----------
+  const isActive = (ev) => ev.status === 'zusage' || ev.status === 'angefragt';
+  const firstDay = (ev) => addDays(ev.start, -(Number(ev.aufbauDays) || 0));
+  const lastDay = (ev) => ev.end && ev.end >= ev.start ? ev.end : ev.start;
+
+  /** Alle Tage eines Events inkl. Aufbau: [{date, kind:'aufbau'|'event'}] */
+  function eventDays(ev) {
+    const out = [];
+    const ab = Number(ev.aufbauDays) || 0;
+    for (let i = ab; i >= 1; i--) out.push({ date: addDays(ev.start, -i), kind: 'aufbau' });
+    for (const d of rangeDays(ev.start, lastDay(ev))) out.push({ date: d, kind: 'event' });
+    return out;
+  }
+
+  const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+  const CAL_DEFAULTS = { dayFrom: '08:00', dayTo: '20:00', arrFrom: '16:00', arrTo: '20:00' };
+  /** Kalendertage eines Events mit Uhrzeit: Anreise (Vortag), Aufbau, Wettkampftage. Eigene Zeiten im Event gehen vor. */
+  function calendarDays(ev, settings) {
+    const c = { ...CAL_DEFAULTS, ...((settings && settings.calendar) || {}) }, t = ev.times || {};
+    const days = eventDays(ev);
+    const out = [];
+    if (ev.anreise) out.push({ key: 'anreise', date: addDays(days[0].date, -1), kind: 'anreise', defFrom: c.arrFrom, defTo: c.arrTo });
+    const nEv = days.filter((d) => d.kind === 'event').length;
+    let i = 0;
+    for (const d of days) {
+      if (d.kind === 'event') i++;
+      out.push({ key: d.date, date: d.date, kind: d.kind, n: d.kind === 'event' && nEv > 1 ? i + '/' + nEv : '', defFrom: c.dayFrom, defTo: c.dayTo });
+    }
+    for (const d of out) {
+      const own = t[d.key];
+      d.custom = !!(own && TIME_RE.test(own.from) && TIME_RE.test(own.to) && own.to > own.from);
+      d.from = d.custom ? own.from : d.defFrom; d.to = d.custom ? own.to : d.defTo;
+    }
+    return out;
+  }
+  /** Ort für den Kalender: Halle mit Adresse, sonst der Ort-Text. */
+  function venueText(ev) {
+    const v = ev.venue || {};
+    return [v.name, v.address].filter(Boolean).join(', ') || ev.location || '';
+  }
+  const mapsLink = (q) => q ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q) : '';
+  function venueMaps(ev) { const v = ev.venue || {}; return v.mapsUrl || (v.name || v.address ? mapsLink(venueText(ev)) : ''); }
+
+  function findRole(settings, id) { return (settings.roles || DEFAULT_ROLES).find((r) => r.id === id); }
+
+  function roleName(ev, settings) {
+    if (!ev.role) return '';
+    if (ev.role === 'other') return ev.roleOther ? ev.roleOther : 'Sonstiges';
+    const r = findRole(settings, ev.role);
+    return r ? r.name : ev.role;
+  }
+
+  const numOr = (v, d) => (v === null || v === undefined || v === '' || isNaN(Number(v)) ? d : Number(v));
+
+  /** Vergütung: Tagessatz × Wettkampftage + Aufbau-Tagessatz × Aufbautage + Anreisepauschale */
+  function money(ev, settings) {
+    const role = findRole(settings, ev.role);
+    const days = diffDays(ev.start, lastDay(ev)) + 1;
+    const aufbauDays = Number(ev.aufbauDays) || 0;
+    const defRate = role ? Number(role.rate) || 0 : 0;
+    const defAufbau = role ? numOr(role.aufbauRate, defRate) : 0;
+    const dayRate = numOr(ev.dayRate, defRate);
+    const aufbauRate = numOr(ev.aufbauRate, defAufbau);
+    const anreiseFee = ev.anreise ? numOr(ev.anreiseFee, Number(settings.anreiseFee) || 0) : 0;
+    const total = dayRate * days + aufbauRate * aufbauDays + anreiseFee;
+    return {
+      days, aufbauDays, dayRate, aufbauRate, anreiseFee, total,
+      defRate, defAufbau, defAnreise: Number(settings.anreiseFee) || 0,
+      rateOverridden: ev.dayRate !== null && ev.dayRate !== undefined && ev.dayRate !== '',
+      aufbauOverridden: ev.aufbauRate !== null && ev.aufbauRate !== undefined && ev.aufbauRate !== '',
+      anreiseOverridden: ev.anreiseFee !== null && ev.anreiseFee !== undefined && ev.anreiseFee !== '',
+      roleMissing: !ev.role,
+    };
+  }
+
+  const euro = (n) => (Number(n) || 0).toLocaleString('de-DE', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
+
+  /** Wochenend-Schlüssel: Sa und So gehören zum Samstag. Sonst null. */
+  function weekendKey(d) {
+    const w = dow(d);
+    if (w === 6) return d;
+    if (w === 0) return addDays(d, -1);
+    return null;
+  }
+  /**
+   * Wochenenden in Folge mit Zusage, inkl. des geprüften Events (ev0, falls Zusage oder Anfrage).
+   * Liefert die längste Serie, die ein Wochenende von ev0 enthält: { n, from, to } (Samstage) – oder null.
+   */
+  function weekendStreak(events, ev0) {
+    if (!ev0 || !isActive(ev0) || !isValidIso(ev0.start)) return null;
+    const busy = new Set(), mine = new Set();
+    for (const ev of events || []) {
+      if (ev.id === ev0.id || ev.status !== 'zusage') continue;
+      for (const { date } of eventDays(ev)) { const k = weekendKey(date); if (k) busy.add(k); }
+    }
+    for (const { date } of eventDays(ev0)) { const k = weekendKey(date); if (k) { busy.add(k); mine.add(k); } }
+    let best = null;
+    for (const k of mine) {
+      let from = k, to = k;
+      while (busy.has(addDays(from, -7))) from = addDays(from, -7);
+      while (busy.has(addDays(to, 7))) to = addDays(to, 7);
+      const n = diffDays(from, to) / 7 + 1;
+      if (!best || n > best.n) best = { n, from, to };
+    }
+    return best;
+  }
+
+
+  /**
+   * Kollisionen für Zusagen und Anfragen:
+   *  - Event an einem Blocker-Tag (danger, bei unsicherem Blocker nur warn)
+   *  - zwei Events am selben Tag (danger)
+   *  - zwei Events am selben Wochenende (warn)
+   * Ignorierte Warnungen (ev.ignoredWarnings: 'b:<blockerId>', 'd:<eventId>', 'w:<eventId>') landen in `ignored`.
+   * Bei zwei Events reicht es, wenn eines der beiden die Warnung ignoriert.
+   * Rückgabe: { byEvent: {id: [...]}, ignored: {id: [...]}, byDate: {date: level}, list: [...] }
+   */
+  function conflicts(events, blockers, ev0, settings) {
+    const list = events.slice();
+    if (ev0) { const i = list.findIndex((e) => e.id === ev0.id); if (i >= 0) list[i] = ev0; else list.push(ev0); }
+    const active = list.filter(isActive);
+    const byEvent = {}, ignored = {}, byDate = {}, flat = [];
+    const ign = (ev, key) => Array.isArray(ev.ignoredWarnings) && ev.ignoredWarnings.includes(key);
+    const mark = (d, level) => { if (byDate[d] !== 'danger') byDate[d] = level; };
+    const push = (ev, c, isIgnored, dates) => {
+      if (isIgnored) { (ignored[ev.id] = ignored[ev.id] || []).push({ ...c, ignored: true }); return; }
+      (byEvent[ev.id] = byEvent[ev.id] || []).push(c);
+      for (const d of dates) mark(d, c.level);
+    };
+
+    const dayMap = {}, wkMap = {};
+    for (const ev of active) {
+      const seenWk = new Set(), blk = {};
+      for (const { date } of eventDays(ev)) {
+        (dayMap[date] = dayMap[date] || []).push(ev);
+        const wk = weekendKey(date);
+        if (wk && !seenWk.has(wk)) { seenWk.add(wk); (wkMap[wk] = wkMap[wk] || []).push(ev); }
+        for (const b of blockers || []) {
+          if (date >= b.start && date <= (b.end || b.start)) (blk[b.id] = blk[b.id] || { b, dates: [] }).dates.push(date);
+        }
+      }
+      for (const { b, dates } of Object.values(blk)) {
+        const key = 'b:' + b.id;
+        push(ev, {
+          level: b.soft || b.free ? 'warn' : 'danger', kind: 'blocker', key, date: dates[0],
+          text: (b.free ? 'Eigentlich frei gehalten: ' : b.soft ? 'Evtl. belegt: ' : 'Tag geblockt: ') + (b.reason || 'Blocker') + ' (' + dates.map(fmtWd).join(', ') + ')',
+        }, ign(ev, key), dates);
+      }
+    }
+    const pairDays = {};
+    for (const [date, evs] of Object.entries(dayMap)) {
+      if (evs.length < 2) continue;
+      for (const a of evs) for (const b of evs) if (a !== b) (pairDays[a.id + '|' + b.id] = pairDays[a.id + '|' + b.id] || { a, b, dates: [] }).dates.push(date);
+    }
+    for (const { a, b, dates } of Object.values(pairDays)) {
+      push(a, { level: 'danger', kind: 'day', key: 'd:' + b.id, other: b.id, date: dates[0],
+        text: 'Gleicher Tag wie „' + b.name + '“ (' + dates.map(fmtWd).join(', ') + ')' }, ign(a, 'd:' + b.id) || ign(b, 'd:' + a.id), dates);
+    }
+    const pairWk = {};
+    for (const [wk, evs] of Object.entries(wkMap)) {
+      if (evs.length < 2) continue;
+      for (const a of evs) for (const b of evs) {
+        if (a === b || pairDays[a.id + '|' + b.id]) continue;
+        (pairWk[a.id + '|' + b.id] = pairWk[a.id + '|' + b.id] || { a, b, wks: [] }).wks.push(wk);
+      }
+    }
+    for (const { a, b, wks } of Object.values(pairWk)) {
+      push(a, { level: 'warn', kind: 'weekend', key: 'w:' + b.id, other: b.id, date: wks[0],
+        text: 'Gleiches Wochenende wie „' + b.name + '“ (' + wks.map((w) => fmt(w) + '–' + fmt(addDays(w, 1))).join(', ') + ')' },
+        ign(a, 'w:' + b.id) || ign(b, 'w:' + a.id), wks.flatMap((w) => [w, addDays(w, 1)]));
+    }
+    // Material doppelt verplant
+    for (const g of materialConflicts(list, settings)) {
+      for (const u of g.users) {
+        if (!u.ev) continue;
+        const others = g.users.filter((x) => x !== u).map((x) => x.ev ? '„' + x.ev.name + '“' : 'Verleih an ' + (x.loan.to || '?'));
+        push(u.ev, { level: 'danger', kind: 'material', key: 'm:' + g.m.id, date: g.dates[0],
+          text: `Material: ${g.m.name} – ${g.need} verplant, ${g.m.qty} vorhanden (${daySpan(g.dates)}${others.length ? ', mit ' + others.join(', ') : ''})` },
+          ign(u.ev, 'm:' + g.m.id), g.dates.filter((d) => d >= firstDay(u.ev) && d <= lastDay(u.ev)));
+      }
+    }
+    for (const ev of active) for (const c of byEvent[ev.id] || []) flat.push({ ev, ...c });
+    flat.sort((x, y) => (x.ev.start < y.ev.start ? -1 : x.ev.start > y.ev.start ? 1 : 0));
+    return { byEvent, ignored, byDate, list: flat };
+  }
+
+  // ---------- Material ----------
+  /** Zeitraum, in dem das Material eines Events unterwegs ist: ab Anreise/Aufbau, plus Puffer für Hin- und Rücktransport. */
+  function materialWindow(ev, settings) {
+    const buf = Math.max(0, Math.min(7, Number(settings && settings.materialBuffer) || 0));
+    const first = addDays(firstDay(ev), ev.anreise ? -1 : 0);
+    return { start: addDays(first, -buf), end: addDays(lastDay(ev), buf) };
+  }
+  /** Überbuchtes Material: pro Material die Tage, an denen mehr verplant (Events + Verleih) als vorhanden ist. */
+  /** Optionale Bereiche (Einstellungen → Bereiche). Ohne Angabe: an (z. B. ältere Daten, Tests). */
+  const featureOn = (settings, k) => !(settings && settings.features && settings.features[k] === false);
+  function materialConflicts(events, settings) {
+    if (!featureOn(settings, 'material')) return [];
+    const mats = (settings && settings.materials) || [];
+    if (!mats.length) return [];
+    const out = [];
+    for (const m of mats) {
+      const users = [];
+      for (const ev of events) {
+        if (!isActive(ev)) continue;
+        const use = (ev.material || []).find((x) => x.mid === m.id);
+        if (use) users.push({ ev, qty: use.qty, ...materialWindow(ev, settings) });
+      }
+      for (const l of (settings.loans || [])) if (l.mid === m.id && !l.back) users.push({ loan: l, qty: l.qty, start: l.start, end: l.end || l.start });
+      if (users.length < 1) continue;
+      const perDay = {};
+      for (const u of users) for (const d of rangeDays(u.start, u.end)) (perDay[d] = perDay[d] || []).push(u);
+      const bad = Object.keys(perDay).sort().filter((d) => perDay[d].reduce((n, u) => n + u.qty, 0) > m.qty);
+      if (!bad.length) continue;
+      // zusammenhängende Konflikte nach beteiligten Nutzern gruppieren
+      const groups = {};
+      for (const d of bad) {
+        const us = perDay[d], key = us.map((u) => (u.ev ? 'e' + u.ev.id : 'l' + u.loan.id)).sort().join(',');
+        (groups[key] = groups[key] || { users: us, dates: [], need: 0 }).dates.push(d);
+        groups[key].need = Math.max(groups[key].need, us.reduce((n, u) => n + u.qty, 0));
+      }
+      for (const g of Object.values(groups)) out.push({ m, ...g });
+    }
+    return out;
+  }
+  /** Ausgewähltes Material eines Events, nur was es in den Einstellungen (noch) gibt. */
+  function eventMaterial(ev, settings) {
+    if (!featureOn(settings, 'material')) return [];
+    const mats = new Map(((settings && settings.materials) || []).map((m) => [m.id, m]));
+    return (ev.material || []).filter((x) => mats.has(x.mid)).map((x) => ({ ...x, m: mats.get(x.mid) }));
+  }
+  /** Packen fällig: Zusage, Material noch nicht komplett eingepackt, Abfahrt in den nächsten 7 Tagen (oder schon unterwegs). */
+  function packDue(ev, settings, today) {
+    if (ev.status !== 'zusage') return false;
+    const mat = eventMaterial(ev, settings);
+    const w = materialWindow(ev, settings);
+    return mat.some((x) => !x.packed) && w.start <= addDays(today, 7) && lastDay(ev) >= today;
+  }
+  /** Rückgabe offen: Event vorbei, aber nicht alles als zurück markiert. */
+  function backDue(ev, settings, today) {
+    return ev.status === 'zusage' && lastDay(ev) < today && eventMaterial(ev, settings).some((x) => !x.back);
+  }
+  /** Rechnung schreiben: Zusage vorbei, Rechnung noch offen, es gibt einen Betrag. */
+  function invoiceDue(ev, settings, today) {
+    return ev.status === 'zusage' && lastDay(ev) < today && (ev.invoice || 'offen') === 'offen' && money(ev, settings).total > 0;
+  }
+  const loansDue = (settings, today) => ((featureOn(settings, 'material') && settings && settings.loans) || []).filter((l) => !l.back && (l.end || l.start) < today);
+  /** Kennzahlen einer Saison (nur Zusagen) für den Saisonvergleich. */
+  function seasonStats(events, blockers, settings, y) {
+    const evs = eventsInYear(events, y).filter((e) => e.status === 'zusage');
+    const inY = (d) => d.startsWith(String(y));
+    const days = new Set(), compDays = new Set(), wk = new Set(), byRole = {}, byLevel = {}, byDisc = {};
+    let income = 0, travel = 0;
+    for (const ev of evs) {
+      for (const d of eventDays(ev)) if (inY(d.date)) { days.add(d.date); if (d.kind === 'event') compDays.add(d.date); const k = weekendKey(d.date); if (k) wk.add(k); }
+      if (ev.anreise) travel++;
+      if (ev.start.startsWith(String(y))) {
+        income += money(ev, settings).total;
+        const r = roleName(ev, settings) || 'ohne Rolle'; byRole[r] = (byRole[r] || 0) + 1;
+        const rep = ev.report || {};
+        const lv = rep.level || ''; if (lv) byLevel[lv] = (byLevel[lv] || 0) + 1;
+        const ds = (rep.discipline || '').replace(/\s/g, ''); if (ds) byDisc[ds] = (byDisc[ds] || 0) + 1;
+      }
+    }
+    let weekends = 0;
+    for (let d = y + '-01-01'; d <= y + '-12-31'; d = addDays(d, 1)) if (dow(d) === 6) weekends++;
+    const free = (blockers || []).filter((b) => b.free && inY(b.start)).length;
+    return { year: y, count: evs.filter((e) => e.start.startsWith(String(y))).length, days: days.size, compDays: compDays.size, travel,
+      weekendsUsed: wk.size, weekends, weekendsFree: weekends - wk.size, protectedFree: free, income,
+      perDay: days.size ? income / days.size : 0, byRole, byLevel, byDisc };
+  }
+  const daySpan = (dates) => dates.length === 1 ? fmtWd(dates[0]) : fmt(dates[0]) + '–' + fmt(dates[dates.length - 1]);
+
+  function worstLevel(arr) {
+    if (!arr || !arr.length) return null;
+    return arr.some((c) => c.level === 'danger') ? 'danger' : 'warn';
+  }
+
+  function eventsInYear(events, y) {
+    const a = y + '-01-01', b = y + '-12-31';
+    return events.filter((e) => lastDay(e) >= a && firstDay(e) <= b);
+  }
+
+  const sortEvents = (arr) => arr.slice().sort((a, b) => (firstDay(a) < firstDay(b) ? -1 : firstDay(a) > firstDay(b) ? 1 : a.name.localeCompare(b.name)));
+
+
+  // ---------- Checklisten (Delegate / Jurypräsident) ----------
+  /* Frist = Anker + Tage. Anker 'wk' = erster Wettkampftag, 'ms' = Meldeschluss. Alle Fristen sind Spätestens-Termine.
+     termin: true → ein Termin (z. B. Briefing). Solange kein Datum festgelegt ist, gilt er als „Termin offen“;
+     Anker + Tage geben dann den Zeitraum an, ab dem er stattfinden soll. Erst mit festem Datum geht er in ICS und Google. */
+  const T = (id, text, anchor, offset, extra) => Object.assign({ id, text, anchor, offset }, extra || {});
+  const DEFAULT_CHECKLISTS = {
+    delegate: [
+      T('d01', 'Ausschreibung + Zeitplan erstellen', 'wk', -60),
+      T('d02', 'Mit JP klären: Zeitplan und Ausschreibung', 'wk', -32),
+      T('d03', 'Ausschreibung veröffentlicht', 'wk', -30),
+      T('d04', 'Wettkampf in Vertical Life anlegen und Ausschreibung einstellen', 'wk', -30),
+      T('d05', 'Start Anmeldung', 'wk', -30),
+      T('d06', 'Material: Transport und Leihen', 'wk', -30),
+      T('d07', 'Mit Veranstalter klären: Routenbau', 'wk', -30),
+      T('d08', 'Teamleads bestellen', 'wk', -21),
+      T('d09', 'Mit Veranstalter klären: Volunteers organisiert', 'wk', -14),
+      T('d10', 'Mit JP klären: Officialboard', 'wk', -14),
+      T('d11', 'Zugang Vertical Life für JP und Resultservice', 'wk', -14),
+      T('d12', 'Mit Resultservice: Startlisten anlegen, Startnummern vergeben', 'wk', -10),
+      T('d13', 'Mit Chefroutenbauer klären: Videodemos', 'wk', -7),
+      T('d14', 'Anmeldeschluss', 'ms', 0),
+      T('d15', 'Meldeliste prüfen', 'ms', 1),
+      T('d16', 'Ausschreibung nach Meldeschluss updaten', 'ms', 1),
+    ],
+    jury: [
+      T('j01', 'Ausschreibung + Zeitplan prüfen', 'wk', -35),
+      T('j02', 'Ausschreibung in Vertical Life prüfen', 'wk', -28),
+      T('j03', 'Briefing koordinieren', 'wk', -21),
+      T('j04', 'WhatsApp-Gruppen für Officials erstellen', 'wk', -14),
+      T('j05', 'Briefing Schiedsrichter', 'wk', -7, { termin: true, time: '19:00' }),
+    ],
+    dav: [], var: [], live: [], other: [],
+  };
+  const terminOpen = (it) => !!it.termin && !it.date;
+  const CHECKLIST_NAMES = { delegate: 'Event Delegate', jury: 'Jurypräsident', dav: 'DAV-Schiedsrichter', var: 'VAR/Technik', live: 'Livestream', other: 'Sonstiges' };
+
+  /** Checkliste eines Events: gespeicherte Liste oder (noch unberührt) frisch aus der Vorlage seiner Rolle. Sonst null. */
+  function checklistOf(ev, settings) {
+    if (ev.checklist && Array.isArray(ev.checklist.items)) return ev.checklist;
+    if (ev.status === 'info' || !CHECKLIST_NAMES[ev.role]) return null;
+    const tpl = ((settings && settings.checklists) || DEFAULT_CHECKLISTS)[ev.role] || [];
+    if (!tpl.length) return null; // Rolle ohne Vorlagen-Punkte: keine automatische Liste
+    return { template: ev.role, virtual: true, items: tpl.map((t) => Object.assign({}, t, { done: false, date: '' })) };
+  }
+
+  /** Fälligkeitsdatum: festes Datum, sonst Anker + Tage. null, wenn der Meldeschluss fehlt. */
+  function dueDate(item, ev) {
+    if (item.date && isValidIso(item.date)) return item.date;
+    if (item.anchor === 'ms') return ev.meldeschluss && isValidIso(ev.meldeschluss) ? addDays(ev.meldeschluss, Number(item.offset) || 0) : null;
+    return addDays(ev.start, Number(item.offset) || 0);
+  }
+
+  function offsetLabel(item) {
+    const o = Number(item.offset) || 0, a = item.anchor === 'ms' ? 'Meldeschluss' : 'WK';
+    if (item.anchor !== 'ms' && o === -1) return 'Vorabend';
+    if (item.anchor !== 'ms' && o === 0) return 'Wettkampftag';
+    return a + (o ? (o < 0 ? ' − ' : ' + ') + Math.abs(o) + (Math.abs(o) === 1 ? ' Tag' : ' Tage') : '');
+  }
+
+  /** Punkte einer Checkliste mit Frist, sortiert (ohne Frist ans Ende, sonst stabile Vorlagen-Reihenfolge). */
+  function checklistRows(ev, settings) {
+    const cl = checklistOf(ev, settings);
+    if (!cl) return [];
+    return cl.items.map((it, i) => ({ it, i, due: dueDate(it, ev) }))
+      .sort((a, b) => (a.due === b.due ? a.i - b.i : !a.due ? 1 : !b.due ? -1 : a.due < b.due ? -1 : 1));
+  }
+
+  /** Zusammenfassung: erledigt / gesamt / überfällig (offen und Frist vor heute). */
+  function checklistSummary(ev, settings, today) {
+    const rows = checklistRows(ev, settings);
+    today = today || todayIso();
+    return {
+      total: rows.length, done: rows.filter((r) => r.it.done).length,
+      overdue: rows.filter((r) => !r.it.done && r.due && r.due < today).length,
+    };
+  }
+
+  // ---------- Einsatzübersicht (geteilte Excel-Liste der Schiedsrichter) ----------
+  const REPORT_LEVELS = ['Land', 'Regional', 'National', 'Continental', 'International', 'Promotional Event'];
+  const REPORT_DISCIPLINES = ['B', 'L', 'S', 'Para'];
+  const REPORT_ROLES = { dav: 'Schiedsrichter', jury: 'Jurypräsident', delegate: 'Event Delegate', var: 'VAR/ Wettkampftechnik', live: 'Livestream' };
+
+  /** Vorschlag für die Ebene anhand des Namens. */
+  function guessLevel(name) {
+    const n = ' ' + (name || '') + ' ';
+    if (/IFSC|World ?Cup|Weltcup|\bWM\b|Open\b/i.test(n)) return 'International';
+    if (/EYC|EYCH|Europ|\bEM\b/i.test(n)) return 'Continental';
+    if (/\bDM\b|Deutsche Meisterschaft|\bDJC\b|\bDJM\b|Deutschland ?Cup/i.test(n)) return 'National';
+    if (/\bSDM\b|Süddeutsche|Norddeutsche|Nordd\./i.test(n)) return 'Regional';
+    if (/\bLM\b|Landesmeister|\bBM\b|Bayerische|Bezirks/i.test(n)) return 'Land';
+    return '';
+  }
+  function guessDiscipline(name) {
+    const n = name || '';
+    if (/para/i.test(n)) return 'Para';
+    const m = n.match(/\((B|L|S)\)/); if (m) return m[1];
+    if (/boulder/i.test(n)) return 'B';
+    if (/lead/i.test(n)) return 'L';
+    if (/speed/i.test(n)) return 'S';
+    return '';
+  }
+  /** Datum wie in der Liste: 12.06.2026 · 27./28.02.2026 · 20.-22.03.2026 · 30.10./01.11.2026 */
+  function reportDate(a, b) {
+    const da = toDate(a), y = da.getUTCFullYear();
+    if (!b || b <= a) return fmtY(a);
+    const db = toDate(b);
+    if (da.getUTCMonth() === db.getUTCMonth() && y === db.getUTCFullYear()) {
+      return pad(da.getUTCDate()) + (diffDays(a, b) === 1 ? './' : '.-') + fmtY(b);
+    }
+    return fmt(a) + '/' + fmtY(b);
+  }
+  /** Eine Zeile für die Einsatzübersicht (Spalten A–H), mit Vorschlägen, wo nichts eingetragen ist. */
+  function reportRow(ev, settings) {
+    const r = ev.report || {};
+    const city = String(ev.location || '').split(',')[0].trim();
+    const role = ev.role === 'other' ? (ev.roleOther || '') : REPORT_ROLES[ev.role] || roleName(ev, settings);
+    return {
+      date: reportDate(ev.start, lastDay(ev)),
+      name: ev.name,
+      level: r.level || guessLevel(ev.name),
+      place: r.place || (city ? 'GER/ ' + city : ''),
+      discipline: r.discipline || guessDiscipline(ev.name),
+      role: r.role || role,
+      comment: r.comment || '',
+      days: r.days != null && r.days !== '' ? Number(r.days) : diffDays(ev.start, lastDay(ev)) + 1,
+    };
+  }
+  const reportTsv = (row) => [row.date, row.name, row.level, row.place, row.discipline, row.role, row.comment, row.days]
+    .map((v) => String(v ?? '').replace(/[\t\r\n]+/g, ' ')).join('\t');
+  /** Vorbei, zugesagt und noch nicht in der Einsatzübersicht erledigt. */
+  const reportDue = (ev, today) => ev.status === 'zusage' && lastDay(ev) < (today || todayIso()) && !(ev.report && ev.report.done);
+
+
+  // ---------- Officialmail ----------
+  const MAIL_SECTIONS = [
+    ['intro', 'Anrede & Einleitung'], ['athletes', 'Athletenliste'], ['team', 'Officialteam'], ['helper', 'Helferkoordination'],
+    ['hotel', 'Hotel'], ['rooms', 'Zimmerübersicht'], ['route', 'Anfahrt Hotel → Halle'], ['venue', 'Halle (Venue)'],
+    ['startlists', 'Meldelisten'], ['food', 'Verpflegung'], ['closing', 'Gruß'],
+  ];
+  const TEAM_POSITIONS = ['Technical Delegate', 'Event Delegate', 'Jurypräsident', 'Jurypräsidentin', 'DAV-Schiedsrichter', 'IFSC-Schiedsrichter',
+    'Chefroutenbauer', 'Routenbauer', 'Ergebnisdienst', 'VAR/Technik', 'Fotograf', 'Moderation', 'Livestream', 'Helfer'];
+  const MAIL_DEFAULTS = {
+    subject: '{jahr} {event} - {ort} - Officialmail',
+    rules: 'alle | Regelwerk 25.1 | https://www.alpenverein.de/files/2025-nationales-regelwerk-klettern-25.1.pdf\n'
+      + 'alle | vorgezogenen Regeländerungen V2 | https://www.alpenverein.de/files/2026-vorgezogene-regelanderungen-boulder-v2.pdf',
+    startlists: 'Startlisten werden im Verlauf der Woche auf dav.results.info veröffentlicht.',
+    food: 'Wie gewohnt wird es seitens des Ausrichters {tage} ein Verpflegungsangebot für die Officials geben. Näheres dazu vor Ort.',
+    closing: 'Bei Rückfragen gerne und jederzeit.\n\nMit sportlichen Grüßen',
+  };
+  const ROOM_TYPES = { EZ: 'EZ', DZ: 'DZ' };
+  const htmlEsc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  /** Regelwerk-Zeilen „Disziplin | Bezeichnung | URL“, passend zur Disziplin des Events. */
+  function mailRules(tpl, disc) {
+    const ds = String(disc || '').toUpperCase().split(/[^A-Z]+/).filter(Boolean);
+    return String(tpl || '').split('\n').map((l) => l.split('|').map((x) => x.trim())).filter((x) => x.length >= 3 && /^https:\/\//.test(x[2]))
+      .filter(([d]) => /^(alle|all|\*)$/i.test(d) || d.toUpperCase().split(/[^A-Z]+/).some((x) => ds.includes(x)))
+      .map(([, label, url]) => ({ t: label, u: url }));
+  }
+  function mailSections(ev) {
+    const saved = (ev.mail && Array.isArray(ev.mail.sections)) ? ev.mail.sections : [];
+    const out = saved.filter((x) => MAIL_SECTIONS.some(([k]) => k === x.k)).map((x) => ({ k: x.k, on: x.on !== false }));
+    for (const [k] of MAIL_SECTIONS) if (!out.some((x) => x.k === k)) out.push({ k, on: true });
+    return out;
+  }
+  const nights = (m) => (isValidIso(m.from) && isValidIso(m.to) ? diffDays(m.from, m.to) : 0);
+  /** Eigenes Zimmer aus dem Hotel-Block des Events (nur wenn ein Hotel nötig ist und EZ/DZ gewählt). */
+  function myRoom(ev) {
+    const h = (ev && ev.hotel) || {};
+    if (!h.status || h.status === 'none' || (h.room !== 'EZ' && h.room !== 'DZ')) return null;
+    return { room: h.room, from: isValidIso(h.from) ? h.from : '', to: isValidIso(h.to) ? h.to : '' };
+  }
+  const posRank = (p) => { const i = TEAM_POSITIONS.findIndex((x) => x.toLowerCase() === String(p || '').toLowerCase()); return i < 0 ? 99 : i; };
+  const teamSorted = (team) => (team || []).map((m, i) => ({ m, i })).sort((a, b) => posRank(a.m.pos) - posRank(b.m.pos) || a.i - b.i).map((x) => x.m);
+  function mailDefaults(ev) {
+    const art = /cup|djc|lehrgang|wettkampf|open|circus|finale/i.test(ev.name) ? 'des' : 'der';
+    return { greeting: `Liebes Officialteam ${art} ${ev.name},` };
+  }
+  function mailPlace(ev) {
+    const v = ev.venue || {};
+    const city = (v.address || '').match(/\d{5}\s+([^,]+)/);
+    return ev.location || (city ? city[1].trim() : '') || v.name || '';
+  }
+  const fillTpl = (t, map) => String(t || '').replace(/\{(\w+)\}/g, (m, k) => (k in map ? map[k] : m));
+
+  /**
+   * Officialmail (type 'official') oder Zimmerliste fürs Hotel (type 'hotel') aus den Event-Daten.
+   * Liefert Betreff, HTML (für Outlook mit Tabellen), Klartext, Empfänger und Prüf-Hinweise.
+   */
+  function officialMail(ev, settings, type, others) {
+    const tpl = Object.assign({}, MAIL_DEFAULTS, (settings && settings.mailTpl) || {});
+    const mail = Object.assign({}, ev.mail || {});
+    const team = teamSorted(ev.team || []);
+    const first = ev.start, last = lastDay(ev), year = ev.start.slice(0, 4); // Wettkampftage, ohne Aufbau
+    const range = first === last ? fmtY(first) : fmt(first) + '–' + fmtY(last);
+    const compDays = diffDays(ev.start, last) + 1;
+    const v = ev.venue || {}, h = ev.hotel || {};
+    const disc = (ev.report && ev.report.discipline) || guessDiscipline(ev.name);
+    const warnings = [];
+    const W = (text, level) => warnings.push({ level: level || 'warn', text });
+    const blocks = [];
+    const B = (title, parts, table) => blocks.push({ title, parts: parts || [], table });
+    const me = myRoom(ev), myName = String((settings && settings.myName) || '').trim();
+    let withMe = team;
+    if (me) {
+      const idx = myName ? team.findIndex((m) => String(m.name || '').trim().toLowerCase() === myName.toLowerCase()) : -1;
+      if (idx >= 0) withMe = team.map((m, i) => (i === idx ? { ...m, ...me } : m));
+      else withMe = teamSorted([...team, { pos: roleName(ev, settings), name: myName || 'Ich', ...me }]);
+      if (!myName) W('Dein Name für die Zimmerübersicht fehlt (Einstellungen → Deine Angaben)');
+    }
+    const rooms = withMe.filter((m) => ROOM_TYPES[m.room]);
+    const hotelLine = [h.name, h.address].filter(Boolean);
+    const mapsDir = (a, b) => 'https://www.google.com/maps/dir/?api=1&origin=' + encodeURIComponent(a) + '&destination=' + encodeURIComponent(b) + '&travelmode=walking';
+
+    for (const m of rooms) {
+      if (!nights(m) || nights(m) < 1) W(`${m.name || 'Person ohne Namen'}: Zimmer ohne gültige An- und Abreise`, 'danger');
+      else {
+        if (m.from > first) W(`${m.name}: Anreise erst ${fmt(m.from)}, Wettkampf beginnt ${fmt(first)}`);
+        if (m.to < last) W(`${m.name}: Abreise schon ${fmt(m.to)}, Wettkampf endet ${fmt(last)}`);
+      }
+    }
+    if (rooms.length && !h.name) W('Zimmer eingetragen, aber kein Hotel im Event', 'danger');
+
+    if (type === 'hotel') {
+      const subject = `Zimmerreservierung ${ev.name} (${range})`;
+      B('', ['Sehr geehrte Damen und Herren,']);
+      B('', [`für ${ev.name} (${range}) bitten wir um die Reservierung folgender Zimmer:`],
+        { head: ['Name', 'Zimmer', 'Anreise', 'Abreise', 'Nächte'], rows: rooms.map((m) => [m.name, m.room, isValidIso(m.from) ? fmtY(m.from) : '', isValidIso(m.to) ? fmtY(m.to) : '', String(nights(m))]) });
+      const nightsAll = {};
+      for (const m of rooms) for (let d = m.from; nights(m) > 0 && d < m.to; d = addDays(d, 1)) { nightsAll[d] = nightsAll[d] || { EZ: 0, DZ: 0 }; nightsAll[d][m.room]++; }
+      const keys = Object.keys(nightsAll).sort();
+      if (keys.length) B('Zimmer pro Nacht:', [], { head: ['Nacht', 'EZ', 'DZ'], rows: keys.map((d) => [`${fmtWd(d)} → ${fmt(addDays(d, 1))}`, String(nightsAll[d].EZ), String(nightsAll[d].DZ)]) });
+      B('', ['Bitte senden Sie uns eine kurze Bestätigung. Vielen Dank!']);
+      const cl = String(tpl.closing || '').replace(/^Bei Rückfragen[^\n]*\n*/i, '').trim();
+      if (cl) B('', [cl]);
+      if (!rooms.length) W('Noch keine Zimmer eingetragen', 'danger');
+      return render(subject, blocks, warnings, []);
+    }
+
+    const on = mailSections(ev).filter((x) => x.on).map((x) => x.k);
+    const subject = (mail.subject || fillTpl(tpl.subject, { jahr: ev.name.includes(year) ? '' : year, event: ev.name, ort: mailPlace(ev), datum: range })).replace(/\s{2,}/g, ' ').replace(/^[\s-]+/, '').trim();
+    for (const k of on) {
+      if (k === 'intro') {
+        const greet = mail.greeting || mailDefaults(ev).greeting;
+        B('', [greet]);
+        const intro = String(mail.intro || '').trim();
+        for (const par of intro.split(/\n\s*\n/).filter(Boolean)) B('', [par]);
+        const auto = [];
+        if (v.name && !intro.includes(v.name)) auto.push('Hierfür werden wir im ', { t: v.name, u: mail.venueUrl || v.mapsUrl || venueMaps(ev) }, ' zu Gast sein. ');
+        const rules = mailRules(tpl.rules, disc);
+        if (rules.length && !/regelwerk/i.test(intro)) {
+          auto.push('Bezüglich der Regeln gilt das ', rules[0]);
+          rules.slice(1).forEach((r, i) => auto.push(i ? ' und der ' : ' inkl. der ', r));
+          auto.push('.');
+        }
+        if (auto.length) B('', auto);
+        if (!intro) W('Einleitung ist noch leer');
+        const years = (intro.match(/\b20\d\d\b/g) || []).filter((y) => y !== year);
+        if (years.length) W(`Einleitung nennt ${[...new Set(years)].join(', ')} – das Event ist ${year}`, 'danger');
+        for (const o of others || []) if (o.id !== ev.id && o.name.length >= 6 && (intro + greet).includes(o.name) && !ev.name.includes(o.name)) W(`Text erwähnt ein anderes Event: „${o.name}“`, 'danger');
+        if (!greet.includes(ev.name)) W('Anrede nennt den Eventnamen nicht');
+      }
+      if (k === 'athletes') {
+        if (mail.resultsLink) B('', ['Die vollständige Liste der Athlet*innen gibt es wie gewohnt nach Meldeschluss ', { t: 'hier', u: mail.resultsLink }, '.']);
+        else W('Link zur Athletenliste fehlt (dav.results.info)');
+      }
+      if (k === 'team') {
+        if (!team.length) { W('Noch kein Officialteam eingetragen'); continue; }
+        B('Das Officialteam setzt sich aus folgenden Personen zusammen:', [],
+          { caption: `${ev.name} · Datum: ${range}`, head: ['Position', 'Name'], rows: team.map((m) => [m.pos, m.name]) });
+        team.forEach((m) => { if (!m.name) W(`Position „${m.pos || '?'}“ ohne Namen`); if (!m.pos) W(`${m.name}: Position fehlt`); });
+        const names = team.map((m) => m.name).filter(Boolean);
+        const dup = names.filter((n, i) => names.indexOf(n) !== i);
+        if (dup.length) W(`Doppelt im Team: ${[...new Set(dup)].join(', ')}`);
+      }
+      if (k === 'helper') {
+        if (mail.helper) B('Helferkoordination/Organisation vor Ort:', [mail.helper]); else W('Helferkoordination ist leer');
+      }
+      if (k === 'hotel') {
+        if (!h.name) { W('Kein Hotel im Event eingetragen'); continue; }
+        const who = rooms.length && rooms.length >= withMe.length ? 'für euch alle Zimmer reserviert sind' : 'die Zimmer laut Übersicht reserviert sind';
+        const parts = [`Unterkunft ist das ${h.name}, wo ${who}.`, '\n\n', h.name];
+        if (h.address) parts.push('\n', h.address.replace(/,\s*(\d{5})/, '\n$1'));
+        if (mail.hotelTransit) parts.push('\n\n', 'ÖPNV-Haltestelle: ' + mail.hotelTransit);
+        B('Gasthof/Hotel:', parts);
+      }
+      if (k === 'rooms') {
+        if (!rooms.length) { W('Keine Zimmer eingetragen'); continue; }
+        B('Zimmerübersicht:', [], { head: ['Zimmer', 'Name', 'Zeitraum', 'Nächte'], rows: rooms.map((m) => [m.room, m.name, nights(m) ? `${fmt(m.from)}–${fmt(m.to)}` : '', nights(m) ? `${nights(m)} ${nights(m) === 1 ? 'Nacht' : 'Nächte'}` : '']) });
+      }
+      if (k === 'route') {
+        const url = mail.routeUrl || (h.address && (v.address || v.name) ? mapsDir([h.name, h.address].filter(Boolean).join(', '), [v.name, v.address].filter(Boolean).join(', ')) : '');
+        if (!mail.routeNote && !url) { W('Anfahrt Hotel → Halle fehlt'); continue; }
+        const parts = [];
+        if (mail.routeNote) parts.push(mail.routeNote, '\n');
+        if (url) parts.push({ t: `Route Hotel – ${v.name || 'Halle'}`, u: url });
+        B('Anfahrt Hotel → Venue:', parts);
+      }
+      if (k === 'venue') {
+        if (!v.name && !v.address) { W('Halle fehlt im Event'); continue; }
+        const parts = [v.name || ''];
+        if (v.address) parts.push('\n', v.address.replace(/,\s*(\d{5})/, '\n$1'));
+        if (mail.venueTransit) parts.push('\n\n', 'ÖPNV-Haltestelle: ' + mail.venueTransit);
+        B('Venue:', parts);
+      }
+      if (k === 'startlists' && tpl.startlists) B('Meldelisten:', [tpl.startlists]);
+      if (k === 'food' && tpl.food) B('Verpflegung:', [fillTpl(tpl.food, { tage: compDays === 1 ? 'am Wettkampftag' : compDays === 2 ? 'an beiden Wettkampftagen' : 'an allen Wettkampftagen' })]);
+      if (k === 'closing' && tpl.closing) B('', [tpl.closing]);
+    }
+    const recipients = [...new Set(team.map((m) => m.email).filter(Boolean))];
+    const noMail = team.filter((m) => m.name && !m.email).length;
+    if (noMail && team.length) W(`${noMail} Person(en) ohne E-Mail – fehlen bei „Empfänger kopieren“`, 'info');
+    return render(subject, blocks, warnings, recipients);
+  }
+
+  function render(subject, blocks, warnings, recipients) {
+    const inl = (parts) => parts.map((x) => (typeof x === 'string' ? htmlEsc(x).replace(/\n/g, '<br>') : `<a href="${htmlEsc(x.u)}">${htmlEsc(x.t)}</a>`)).join('');
+    const txt = (parts) => parts.map((x) => (typeof x === 'string' ? x : `${x.t} <${x.u}>`)).join('');
+    const td = 'border:1px solid #9ca3af;padding:4px 10px;text-align:left;vertical-align:top';
+    const font = 'font-family:Calibri,Arial,sans-serif;font-size:11pt';
+    let html = `<div style="${font}">`, text = '';
+    for (const b of blocks) {
+      if (b.title) { html += `<p style="margin:14px 0 4px"><b>${htmlEsc(b.title)}</b></p>`; text += `\n${b.title}\n`; }
+      if (b.parts.length) { html += `<p style="margin:0 0 10px">${inl(b.parts)}</p>`; text += txt(b.parts) + '\n\n'; }
+      if (b.table) {
+        const t = b.table;
+        html += `<table style="border-collapse:collapse;margin:0 0 12px;${font}">`;
+        if (t.caption) html += `<tr><th colspan="${t.head.length}" style="${td};background:#e5e7eb">${htmlEsc(t.caption)}</th></tr>`;
+        html += `<tr>${t.head.map((x) => `<th style="${td};background:#f3f4f6">${htmlEsc(x)}</th>`).join('')}</tr>`;
+        html += t.rows.map((r) => `<tr>${r.map((x) => `<td style="${td}">${htmlEsc(x)}</td>`).join('')}</tr>`).join('') + '</table>';
+        if (t.caption) text += t.caption + '\n';
+        text += t.head.join(' | ') + '\n' + t.rows.map((r) => r.join(' | ')).join('\n') + '\n\n';
+      }
+    }
+    html += '</div>';
+    return { subject, html, text: text.replace(/\n{3,}/g, '\n\n').trim() + '\n', warnings, recipients };
+  }
+
+
+  // ---------- Eigene Nachrichten-Vorlagen (WhatsApp oder Mail) ----------
+  const MSG_DEFAULTS = [
+    { id: 'briefing', name: 'Team-Briefing', channel: 'whatsapp', subject: '',
+      body: 'Hallo zusammen,\nhier die wichtigsten Infos zu *{event}* ({datum}):\n\n*Wer macht was*\n{aufgaben}\n\n*Ablauf*\n{ablauf}\n\n*Treffpunkt:* {treffpunkt}\n*Halle:* {halle}, {halle_adresse}\n*Hotel:* {hotel}\n\nBitte gebt kurz Bescheid, falls etwas nicht passt. Schon jetzt danke für euren Einsatz!' },
+    { id: 'intro', name: 'Vorstellungsrunde', channel: 'whatsapp', subject: '',
+      body: 'Kurze Vorstellungsrunde für *{event}* ({datum}):\n\n{team}' },
+    { id: 'update', name: 'Ablauf-Update', channel: 'whatsapp', subject: '',
+      body: '*Update zum Ablauf {event}:*\n\n{ablauf}\n\nBitte rechnet die Zeiten so ein. Bei Problemen meldet euch gern.' },
+  ];
+  const MSG_VARS = [
+    ['event', 'Eventname'], ['datum', 'Wettkampftage'], ['ort', 'Ort'], ['halle', 'Halle'], ['halle_adresse', 'Adresse der Halle'],
+    ['hotel', 'Hotel'], ['hotel_adresse', 'Adresse des Hotels'], ['treffpunkt', 'Treffpunkt'], ['ablauf', 'Zeitplan nach Tagen'],
+    ['aufgaben', 'Wer macht was'], ['team', 'Position und Name'], ['zimmer', 'Zimmer mit Nächten'], ['route', 'Route Hotel → Halle'],
+    ['athleten', 'Link Athletenliste'], ['jahr', 'Jahr'],
+  ];
+  function planLines(ev, bold) {
+    const b = (t) => (bold ? `*${t}*` : t);
+    const items = (ev.plan || []).filter((x) => isValidIso(x.d) && x.text).slice().sort((x, y) => (x.d + (x.t || '00:00')).localeCompare(y.d + (y.t || '00:00')));
+    const days = [...new Set(items.map((x) => x.d))];
+    return days.map((d) => (days.length > 1 || d !== ev.start ? b(fmtWd(d)) + '\n' : '') + items.filter((x) => x.d === d).map((x) => (x.t ? x.t + ' ' : '') + x.text).join('\n')).join('\n\n');
+  }
+  function msgVars(ev, bold) {
+    const b = (t) => (bold ? `*${t}*` : t);
+    const v = ev.venue || {}, h = ev.hotel || {}, last = lastDay(ev), team = teamSorted(ev.team || []);
+    const range = ev.start === last ? fmtWd(ev.start) + ev.start.slice(0, 4) : fmt(ev.start) + '–' + fmtY(last);
+    const route = h.address && (v.address || v.name)
+      ? 'https://www.google.com/maps/dir/?api=1&origin=' + encodeURIComponent([h.name, h.address].filter(Boolean).join(', ')) + '&destination=' + encodeURIComponent([v.name, v.address].filter(Boolean).join(', ')) : '';
+    const rooms = team.filter((m) => ROOM_TYPES[m.room]);
+    return {
+      event: ev.name, datum: range, jahr: ev.start.slice(0, 4), ort: mailPlace(ev), halle: v.name || '', halle_adresse: v.address || '',
+      hotel: h.name || '', hotel_adresse: h.address || '', treffpunkt: (ev.mail && ev.mail.meet) || '', ablauf: planLines(ev, bold),
+      aufgaben: team.filter((m) => m.name).map((m) => `• ${b(m.name)}${m.pos ? ' (' + m.pos + ')' : ''}${m.task ? ': ' + m.task : ''}`).join('\n'),
+      team: team.filter((m) => m.name).map((m) => `${m.name}${m.pos ? ' – ' + m.pos : ''}`).join('\n'),
+      zimmer: rooms.map((m) => `• ${m.name}: ${m.room}${nights(m) ? `, ${fmt(m.from)}–${fmt(m.to)} (${nights(m)} ${nights(m) === 1 ? 'Nacht' : 'Nächte'})` : ''}`).join('\n'),
+      route: (ev.mail && ev.mail.routeUrl) || route, athleten: (ev.mail && ev.mail.resultsLink) || '',
+    };
+  }
+  /** Füllt eine Vorlage für ein Event. body = eventeigener Text (falls angepasst), sonst Vorlagentext. */
+  function templateMsg(ev, tpl, body, others) {
+    const wa = tpl.channel !== 'mail';
+    const vars = msgVars(ev, true);
+    const src = body != null && body !== '' ? body : tpl.body;
+    const warnings = [];
+    const W = (text, level) => warnings.push({ level: level || 'warn', text });
+    const used = [...new Set((src.match(/\{(\w+)\}/g) || []).map((x) => x.slice(1, -1)))];
+    for (const k of used) {
+      if (!(k in vars)) W(`Unbekannter Platzhalter {${k}}`, 'danger');
+      else if (!vars[k]) W(`{${k}} ist leer – ${({ treffpunkt: 'Treffpunkt im Ablauf eintragen', ablauf: 'Zeiten im Ablauf eintragen', aufgaben: 'Team eintragen', team: 'Team eintragen', zimmer: 'Zimmer im Team eintragen', athleten: 'Link in der Officialmail eintragen' })[k] || 'im Event ergänzen'}`);
+    }
+    if (used.includes('aufgaben')) {
+      const open = (ev.team || []).filter((m) => m.name && !m.task).length;
+      if (open) W(`${open} Person(en) ohne Aufgabe`, 'info');
+    }
+    const fill = (t) => String(t || '').replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m));
+    let text = fill(src).replace(/\n{3,}/g, '\n\n').trim() + '\n';
+    const year = ev.start.slice(0, 4);
+    const own = new Set(fill(tpl.body).match(/\b20\d\d\b/g) || []);
+    const years = (src.replace(/\{\w+\}/g, '').match(/\b20\d\d\b/g) || []).filter((y) => y !== year && !own.has(y));
+    if (years.length) W(`Text nennt ${[...new Set(years)].join(', ')} – das Event ist ${year}`, 'danger');
+    for (const o of others || []) if (o.id !== ev.id && o.name.length >= 6 && src.includes(o.name) && !ev.name.includes(o.name)) W(`Text erwähnt ein anderes Event: „${o.name}“`, 'danger');
+    const subject = fill(tpl.subject || '{event} – Infos').trim();
+    const recipients = [...new Set((ev.team || []).map((m) => m.email).filter(Boolean))];
+    const link = (u) => `<a href="${htmlEsc(u)}">${htmlEsc(u)}</a>`;
+    const html = '<div style="font-family:Calibri,Arial,sans-serif;font-size:11pt">' + text.trim().split(/\n{2,}/).map((par) => '<p style="margin:0 0 10px">'
+      + htmlEsc(par).replace(/\*([^*\n]+)\*/g, '<b>$1</b>').replace(/https:\/\/[^\s<]+/g, (u) => link(u.replace(/&amp;/g, '&'))).replace(/\n/g, '<br>') + '</p>').join('') + '</div>';
+    if (!wa) text = text.replace(/\*([^*\n]+)\*/g, '$1');
+    return { subject: wa ? '' : subject, html, text, warnings, recipients: wa ? [] : recipients, channel: wa ? 'whatsapp' : 'mail' };
+  }
+
+  // ---------- Reisekosten für die Steuer (Inland, Stand 2026; keine Steuerberatung) ----------
+  // Pauschalen mit „gültig ab“: jeder Tag / jede Fahrt nimmt den Satz, der an diesem Datum gilt.
+  // breakfast/meal: Kürzung in Prozent der vollen Tagespauschale.
+  const TAX_RATES = [{ from: '2020-01-01', full: 28, partial: 14, km: 0.30, breakfast: 20, meal: 40 }];
+  const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+  /** Pauschalen-Tabelle prüfen: gültige Zeilen, nach Datum sortiert, je Datum eine; leer → Standard. */
+  function cleanRates(list) {
+    const n = (v, max) => { const x = Number(v); return Number.isFinite(x) && x >= 0 && x <= max ? r2(x) : null; };
+    const out = new Map();
+    for (const r of Array.isArray(list) ? list : []) {
+      if (!r || !isValidIso(r.from)) continue;
+      const row = { from: r.from, full: n(r.full, 1000), partial: n(r.partial, 1000), km: n(r.km, 10), breakfast: n(r.breakfast, 100), meal: n(r.meal, 100) };
+      if (Object.values(row).some((v) => v === null)) continue;
+      out.set(row.from, row);
+    }
+    const rows = [...out.values()].sort((a, b) => a.from.localeCompare(b.from)).slice(-50);
+    return rows.length ? rows : TAX_RATES.map((r) => ({ ...r }));
+  }
+  /** Satz, der an einem Datum gilt (vor der ersten Zeile: die erste Zeile). */
+  function rateAt(rates, date) {
+    const rs = rates && rates.length ? rates : TAX_RATES;
+    let cur = rs[0];
+    for (const r of rs) if (r.from <= date) cur = r;
+    return cur;
+  }
+  /** Alle Sätze, die zwischen from und to gelten. */
+  function ratesIn(rates, from, to) {
+    const rs = rates && rates.length ? rates : TAX_RATES;
+    const first = rateAt(rs, from);
+    return rs.filter((r) => r === first || (r.from > from && r.from <= to));
+  }
+  const c2 = (n) => (Number(n) || 0).toFixed(2).replace('.', ',') + ' €';
+  /** Erläuterung der Pauschalen eines Jahres für PDF und Excel. */
+  function taxNote(rates, year) {
+    const list = ratesIn(rates, year + '-01-01', year + '-12-31');
+    const one = (r) => `${c2(r.partial)} für An- und Abreisetag bzw. eintägig über 8 Stunden, ${c2(r.full)} je vollem Tag; Kürzung bei gestellten Mahlzeiten: Frühstück ${c2(r.full * r.breakfast / 100)} (${r.breakfast} %), Mittag- und Abendessen je ${c2(r.full * r.meal / 100)} (${r.meal} %); Pkw ${c2(r.km)} je gefahrenem km`;
+    const head = list.length === 1 ? `Pauschalen Inland: ${one(list[0])}. ` : 'Pauschalen Inland: ' + list.map((r, i) => `${i === 0 ? 'bis ' + fmtY(addDays(list[1].from, -1)) : 'ab ' + fmtY(r.from)}: ${one(r)}`).join('. ') + '. Jeder Tag und jede Fahrt mit dem Satz, der an diesem Datum gilt. ';
+    return head + 'Ohne Übernachtung zählt jeder Einsatztag als eigene Tagesreise (Pauschale bei über 8 Std. Abwesenheit, je Tag eine Fahrt). Mit Übernachtung: Check-in bis Check-out. '
+      + 'km: kürzeste Strecke ab Heimatadresse, hin und zurück. Bei Bahn- oder Flugticket entfällt die km-Pauschale; Tickets und Sonstiges stehen nur nachrichtlich in der Liste (als Ausgaben im Buchhaltungstool) und zählen nicht zur Summe.';
+  }
+  /** Übernachtung auswärts: Hotel nötig (offen, Veranstalter, selbst) oder eigenes Zimmer eingetragen. */
+  const overnight = (ev) => !!(ev.hotel && ev.hotel.status && ev.hotel.status !== 'none');
+  /**
+   * Reisezeitraum. Mit Übernachtung: Check-in bis Check-out des eigenen Zimmers, sonst Anreise am Vortag bzw. erster
+   * Aufbautag bis letzter Wettkampftag. Ohne Übernachtung: jeder Einsatztag (inkl. Aufbau) ist eine eigene Tagesreise.
+   * Abfahrt/Rückkehr von Hand überschreiben immer.
+   */
+  function travelRange(ev) {
+    const t = ev.travel || {}, h = ev.hotel || {};
+    const stay = overnight(ev);
+    const room = stay && isValidIso(h.from) && isValidIso(h.to) && h.to > h.from ? { from: h.from, to: h.to } : null;
+    const defFrom = room ? room.from : stay && ev.anreise ? addDays(firstDay(ev), -1) : firstDay(ev);
+    const defTo = room ? room.to : lastDay(ev);
+    const from = isValidIso(t.from) ? t.from : defFrom;
+    const to = isValidIso(t.to) && t.to >= from ? t.to : defTo >= from ? defTo : from;
+    // Auffällig: Anreise mehr als einen Tag vor dem ersten Einsatztag / Abreise mehr als einen Tag danach
+    const early = stay ? Math.max(0, diffDays(from, firstDay(ev)) - 1) : 0;
+    const late = stay ? Math.max(0, diffDays(lastDay(ev), to) - 1) : 0;
+    return { from, to, defFrom, defTo, overnight: stay, fromRoom: !!room, early, late };
+  }
+  /** Verpflegungspauschale und Fahrtkosten eines Events. */
+  function travelTax(ev, rates) {
+    const t = ev.travel || {};
+    const rg = travelRange(ev), { from, to } = rg;
+    const dates = rangeDays(from, to);
+    const work = new Set(eventDays(ev).map((d) => d.date));
+    const daily = !rg.overnight; // ohne Übernachtung: lauter eintägige Reisen
+    const under8 = daily && t.under8 === true; // Tagesreisen unter 8 Std.: keine Pauschale
+    const days = dates.map((d, i) => {
+      const R = rateAt(rates, d);
+      const base = under8 ? 0 : daily || dates.length === 1 || i === 0 || i === dates.length - 1 ? R.partial : R.full;
+      let cut = 0;
+      if (!daily && t.breakfast && i > 0) cut += R.full * R.breakfast / 100;
+      if (work.has(d)) { if (t.lunch) cut += R.full * R.meal / 100; if (t.dinner) cut += R.full * R.meal / 100; }
+      cut = r2(Math.min(base, cut));
+      return { date: d, base, cut, amount: r2(base - cut) };
+    });
+    const vmaAuto = r2(days.reduce((a, d) => a + d.amount, 0));
+    const manual = typeof t.vma === 'number' && t.vma >= 0;
+    const vma = manual ? r2(t.vma) : vmaAuto;
+    const km = Number(t.km) || 0; // hin und zurück, je Fahrt
+    const trips = daily ? dates.length : 1;
+    const kmTotal = km * trips;
+    const bahn = r2(t.bahn), flug = r2(t.flug), other = r2(t.other), refund = r2(t.refund);
+    // Bahn- oder Flugticket ersetzt die km-Pauschale. Tickets und Sonstiges sind Ausgaben im Buchhaltungstool:
+    // sie stehen nur nachrichtlich in der Liste und zählen nicht zur Summe.
+    const ticket = bahn > 0 || flug > 0;
+    // km-Satz am Tag der Fahrt: mit Übernachtung der Abfahrtstag, bei Tagesreisen jeder Tag
+    const kmRates = (daily ? dates : [from]).map((d) => rateAt(rates, d).km);
+    const kmRate = kmRates.every((x) => x === kmRates[0]) ? kmRates[0] : null; // null: Satz wechselt innerhalb der Reise
+    const kmCost = ticket ? 0 : r2(kmRates.reduce((a, x) => a + km * x, 0));
+    const info = r2(bahn + flug + other);
+    const fahrt = kmCost;
+    const cuts = [!daily && t.breakfast && 'Frühstück', t.lunch && 'Mittag', t.dinner && 'Abend'].filter(Boolean);
+    return { from, to, days, nDays: dates.length, daily, under8, overnight: rg.overnight, early: rg.early, late: rg.late, vmaAuto, vma, manual, cuts,
+      km, trips, kmTotal, kmRate, kmCost, ticket, kmReplaced: ticket && km > 0, kmAuto: Number(t.kmAuto) || 0, bahn, flug, other, info, fahrt, refund, total: r2(Math.max(0, vma + fahrt - refund)) };
+  }
+  /** Art eines Reisetags für Listen und Exporte. */
+  const dayKind = (t, i) => (t.daily ? 'Tagesreise (> 8 Std.)' : t.nDays === 1 ? 'eintägig (> 8 Std.)' : i === 0 ? 'Anreisetag' : i === t.nDays - 1 ? 'Abreisetag' : 'voller Tag');
+  /** Hinweis bei auffällig früher Anreise / später Abreise (nur mit Übernachtung). */
+  function travelFlag(t) {
+    const p = [];
+    if (t.early) p.push(`Außergewöhnlich frühe Anreise (${t.early + 1} Tage vor dem ersten Einsatztag)`);
+    if (t.daily && t.km > 500 && !t.ticket) p.push(`Tagesreise mit ${t.km} km hin und zurück – Übernachtung vergessen? (Hotel im Event eintragen)`);
+    if (t.late) p.push(`Außergewöhnlich späte Abreise (${t.late + 1} Tage nach dem letzten Einsatztag)`);
+    return p.join(' · ');
+  }
+  /** Events für die Reisekosten-Liste eines Jahres: Zusagen mit Rolle, nach Abfahrtsdatum. */
+  function taxEvents(events, year) {
+    return sortEvents(events.filter((e) => e.status === 'zusage' && !(e.travel && e.travel.skip) && travelRange(e).from.startsWith(String(year))));
+  }
+  function taxSummary(events, year, rates) {
+    const rows = taxEvents(events, year).map((ev) => ({ ev, t: travelTax(ev, rates) }));
+    const sum = (k) => r2(rows.reduce((a, r) => a + r.t[k], 0));
+    return { rows, rates: ratesIn(rates, year + '-01-01', year + '-12-31'), totals: { nDays: rows.reduce((a, r) => a + r.t.nDays, 0), vma: sum('vma'), km: sum('kmTotal'), kmCost: sum('kmCost'), bahn: sum('bahn'), flug: sum('flug'), other: sum('other'), info: sum('info'), fahrt: sum('fahrt'), refund: sum('refund'), total: sum('total') } };
+  }
+  /** Ziel für die Streckenberechnung: Hallenadresse, sonst Hallenname + Ort, sonst Ort. */
+  function routeTarget(ev) {
+    const v = ev.venue || {};
+    return String(v.address || [v.name, ev.location].filter(Boolean).join(', ') || ev.location || '').trim();
+  }
+  /** Google-Maps-Link zum Nachprüfen der Strecke (Auto). */
+  const routeLink = (from, to) => 'https://www.google.com/maps/dir/?api=1&origin=' + encodeURIComponent(from) + '&destination=' + encodeURIComponent(to) + '&travelmode=driving';
+
+  const api = {
+    DEFAULT_ROLES, STATUS, HOTEL, INVOICE, STATES, MONTHS, WD,
+    pad, iso, toDate, toIso, addDays, diffDays, dow, isoWeek, isValidIso, daysInMonth, rangeDays, todayIso, setTimeZone, validZone, deviceTimeZone,
+    fmt, fmtY, fmtWd, fmtRange, holidays, easter,
+    isActive, firstDay, lastDay, eventDays, roleName, findRole, money, euro, conflicts, worstLevel,
+    eventsInYear, sortEvents, weekendKey,
+    DEFAULT_CHECKLISTS, CHECKLIST_NAMES, terminOpen, weekendStreak, myRoom, featureOn,
+    seasonStats, MAIL_SECTIONS, TEAM_POSITIONS, MAIL_DEFAULTS, mailSections, mailDefaults, mailRules, officialMail, teamSorted, nights, MSG_DEFAULTS, MSG_VARS, templateMsg, planLines,
+    materialWindow, materialConflicts, eventMaterial, packDue, backDue, invoiceDue, loansDue,
+    TIME_RE, CAL_DEFAULTS, calendarDays, venueText, venueMaps, mapsLink,
+    REPORT_LEVELS, REPORT_DISCIPLINES, guessLevel, guessDiscipline, reportDate, reportRow, reportTsv, reportDue, checklistOf, dueDate, offsetLabel, checklistRows, checklistSummary,
+    TAX_RATES, cleanRates, rateAt, ratesIn, taxNote, travelRange, travelTax, taxEvents, taxSummary, routeTarget, routeLink, dayKind, travelFlag, overnight,
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.Lib = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this);

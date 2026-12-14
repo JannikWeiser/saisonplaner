@@ -1,0 +1,217 @@
+# Saisonplaner
+
+Ein kleines lokales Programm für die Saisonplanung: Events, Rollen, Vergütung, Hotel, Ansprechpartner, Blocker und Kollisionswarnungen. Dazu gibt es Exporte als PDF, CSV und Kalenderdatei und optional einen Abgleich mit Google Kalender.
+
+## Starten
+
+Doppelklick auf **Saisonplaner.app** (oder `Saisonplaner.command`). Der Planer öffnet sich im Browser unter `http://127.0.0.1:4827`.
+
+- Im Hintergrund läuft ein kleiner Node-Server. Er beendet sich von selbst etwa 15 Sekunden nach dem Schließen des Browser-Tabs (spätestens nach 4 Minuten ohne offenen Tab).
+- Die App lässt sich ins Dock ziehen. Sie muss im selben Ordner wie `server.js` liegen bleiben.
+- Voraussetzung: Node.js (ist installiert). Es werden keine weiteren Pakete benötigt.
+
+## Sicherheit
+
+- Der Server hört nur auf `127.0.0.1`. Andere Geräte im WLAN oder im Internet können ihn nicht erreichen.
+- Anfragen mit fremdem Host-Namen werden abgelehnt (Schutz gegen DNS-Rebinding). Schreibende Anfragen funktionieren nur aus der App selbst (eigener Header und Origin-Prüfung). Eine strenge Content-Security-Policy ist gesetzt.
+- Die Daten liegen in `data/planer.json` (nur für deinen Benutzer lesbar). Bei jedem Start wird eine Sicherung in `data/backups/` angelegt (die letzten 40 bleiben).
+- Kalender (ICS und Google) bekommen **nie** Preise, Notizen oder den Rechnungsstatus.
+- Das „PDF zum Teilen“ enthält keine Preise, keine Notizen, keine Ansprechpartner und statt der Blocker-Gründe nur „Nicht verfügbar“.
+
+## Exporte
+
+Menü **Export**. Jede Datei wird heruntergeladen und zusätzlich im Exportordner abgelegt (Standard: `exports/`, einstellbar).
+
+- **PDF mit Preisen**: Seite 1 ist die Jahresübersicht wie in der Excel, danach folgen die Liste aller Termine sowie Einnahmen und Blocker.
+- **PDF zum Teilen**: dasselbe ohne vertrauliche Angaben.
+- **CSV**: alle Felder, mit Semikolon getrennt, öffnet direkt in Excel.
+- **Reisekosten PDF / Excel**: Verpflegungspauschalen und Fahrtkosten des Jahres (siehe unten).
+- **Kalenderdatei (.ics)**, ausführlich oder nur Name & Ort: Jeder Termin hat eine feste ID. Wird die Datei erneut importiert, aktualisiert der Kalender den Termin, statt ihn doppelt anzulegen. Gelöschte Events verschwinden beim Import aber nicht. Dafür ist der Google-Abgleich besser.
+
+**Tipp fürs Handy:** Als Exportordner einen Ordner in iCloud Drive eintragen, z. B. `~/Library/Mobile Documents/com~apple~CloudDocs/Saisonplanung`. Dann liegt jedes neue PDF automatisch auch auf dem iPhone (Dateien-App).
+
+## Google Kalender
+
+In den Einstellungen gibt es eine Schritt-für-Schritt-Anleitung (einmalig, kostenlos). Der Planer legt in deinem Google-Konto einen eigenen Kalender **„Saisonplanung“** an und gleicht ihn ab:
+
+- beim Start,
+- wenige Sekunden nach jeder Änderung,
+- beim Beenden,
+- und manuell über „Jetzt synchronisieren“.
+
+Die Berechtigung reicht nur für Kalender, die der Planer selbst angelegt hat. Deine anderen Termine kann er weder sehen noch ändern. Änderungen, die du direkt in Google am Kalender „Saisonplanung“ machst, werden beim nächsten Abgleich überschrieben. Bearbeitet wird immer im Planer.
+
+Was in den Kalender kommt (Zusagen immer, optional Anfragen, Kalenderinfos und Blocker), stellst du in den Einstellungen ein.
+
+## Rechenlogik
+
+- Vergütung = Tagessatz × Wettkampftage + Aufbau-Tagessatz × Aufbautage + Pauschale „Anreise am Vortag“.
+- Die Standardsätze kommen aus der Preistabelle (Einstellungen). Pro Event lassen sie sich überschreiben (das Feld wird dann farbig hinterlegt). „Standard“ setzt den Wert zurück.
+- Aufbautage liegen direkt vor dem ersten Wettkampftag.
+
+## Warnungen
+
+Warnungen gibt es nur für Zusagen und Anfragen, Kalenderinfos lösen keine aus:
+
+- **Tag geblockt** (rot): Das Event liegt auf einem Blocker. Bei einem „unsicheren“ Blocker gibt es nur einen orangen Hinweis.
+- **Gleicher Tag** (rot): Zwei Events (inkl. Aufbautage) liegen am selben Tag.
+- **Gleiches Wochenende** (orange): Zwei Events liegen am selben Samstag/Sonntag.
+- **Wochenenden in Folge** (Hinweis): Kommst du mit einem Event auf 4 oder mehr Wochenenden mit Zusage hintereinander, zeigt der Event-Dialog einen Hinweis, und bei der Zusage steht er in der Rückfrage. Er blockiert nichts.
+
+## Dateien
+
+| Pfad | Inhalt |
+|---|---|
+| `server.js` | lokaler Server, Exporte, Google-Abgleich |
+| `public/` | Oberfläche (`app.js`, `app.css`), gemeinsame Logik (`lib.js`), Druckansicht |
+| `data/` | deine Daten, Backups, Google-Zugang (`google.json`) |
+| `tools/import-excel-2027.js` | einmaliger Import aus der Excel (nur lokal, nicht im Repo; überschreibt nur mit `--force`) |
+
+## Cloud-Version (Handy und unterwegs)
+
+**Einrichten im eigenen Cloudflare-Konto:** `npm run setup`, Schritt für Schritt in [INSTALL.md](INSTALL.md). Sie läuft als Cloudflare Worker mit einer D1-Datenbank im kostenlosen Tarif. Der Code liegt in `worker/`, die Oberfläche ist dieselbe wie lokal (`public/`), die Logik steckt gemeinsam in `core.js`.
+
+- **Zugang:** Cloudflare Access (Zero Trust Free), Richtlinie nur für die eigene E-Mail-Adresse, Sitzung 24 Stunden. Zusätzlich prüft der Worker selbst das Access-Token (Signatur, AUD, Aussteller, Ablauf) und die E-Mail-Adresse aus `ALLOWED_EMAILS`. Fehlen die Access-Werte, ist alles gesperrt.
+- **PDF:** über den Druckdialog des Browsers („Als PDF sichern“).
+- **Google:** Abgleich nach jeder Änderung, unterbrochene oder fällige Abgleiche holt ein Cron alle 20 Minuten nach. Für Google wird ein OAuth-Client vom Typ **Webanwendung** gebraucht, mit der Weiterleitungs-URI `https://<Adresse des Planers>/oauth/callback` (siehe INSTALL.md).
+- **Daten:** Lokale und Cloud-Version sind getrennte Datenbestände. Übertragen geht über „Sicherung herunterladen“ und „Sicherung einspielen“ in den Einstellungen.
+
+Befehle (im Ordner `worker/`):
+
+```bash
+npm run setup     # einmalig: im eigenen Cloudflare-Konto einrichten (INSTALL.md)
+npm run dev       # lokal testen, ohne Access, mit simulierter Datenbank
+npm run deploy    # veröffentlichen
+npm run migrate   # Datenbank-Schema aktualisieren
+```
+
+## Checklisten (wiederkehrende Aufgaben pro Rolle)
+
+- Jedes Event (Zusage oder Anfrage) bekommt automatisch die Checkliste seiner Rolle. Für **Event Delegate** und **Jurypräsident** sind Punkte mitgeliefert; für **DAV-Schiedsrichter, VAR/Technik, Livestream** und **Sonstiges** legst du sie selbst an (z. B. „Fahrkarte buchen – 21 Tage vor dem Wettkampf“). Rollen ohne Punkte bekommen keine Liste. Die Vorlagen stehen in den **Einstellungen → Checklisten-Vorlagen**. Änderungen gelten für alle Checklisten, die noch nicht angefasst wurden.
+- Fristen sind **Spätestens-Termine**. Sie werden aus dem ersten Wettkampftag (WK) oder dem **Meldeschluss** (Feld im Event) berechnet. Abhaken geht jederzeit vorher.
+- Im Event-Dialog: abhaken, Text ändern, Datum verschieben (der Punkt bleibt an WK bzw. Meldeschluss gekoppelt), eigene Punkte hinzufügen, Punkte löschen. Bei bestehenden Events wird das sofort gespeichert.
+- Ansicht **To-dos**: alle offenen Punkte deiner anstehenden Zusagen nach Frist (überfällig, diese Woche, nächste 4 Wochen, später) oder die komplette Liste eines einzelnen Events. Die Zahl am Reiter zeigt die überfälligen Punkte.
+- Termine wie das **Briefing Schiedsrichter** stehen zuerst auf „Termin offen“ (Zeitraum ab WK − 7, also die Woche davor). Sobald du im Event Datum und Uhrzeit einträgst, kommt der Termin in die ICS-Datei und den Google-Kalender. „Termin offen“ nimmt ihn wieder heraus.
+
+### Teilen (nur lesen)
+
+- Im Event-Dialog unter „Checkliste“ ein Passwort (mind. 8 Zeichen) festlegen → **Link erstellen**. Link und Passwort am besten getrennt verschicken.
+- Gäste sehen nur Event, Datum, Ort, Rolle, Meldeschluss und die Checkliste mit Stand. Keine Preise, Notizen, Kontakte, Hotel oder Rechnung.
+- Das Passwort wird nur als Hash gespeichert (PBKDF2). Nach 5 Fehlversuchen ist der Link 15 Minuten gesperrt. Jederzeit möglich: Passwort ändern, neuen Link erzeugen (der alte geht dann nicht mehr), Teilen beenden.
+- Technik: Geteilte Links laufen über einen **eigenen Worker** `saisonplaner-teilen` (`https://saisonplaner-teilen.<subdomain>.workers.dev`, Code in `worker/src/share.js`, Konfiguration `worker/wrangler.teilen.jsonc`). Er beantwortet nur `/teilen/…` und liest dieselbe Datenbank. Der Planer selbst bleibt komplett hinter Cloudflare Access, ohne Ausnahme.
+- `npm run deploy` im Ordner `worker` veröffentlicht beide Worker.
+
+## Einsatzübersicht (Schiedsrichter-Excel in OneDrive)
+
+- Jede Zusage hat im Event den Bereich **Einsatzübersicht**: Ebene, Disziplin, Land/Ort, Rolle, Kommentar, Dauer. Leere Felder nehmen einen Vorschlag (Ebene und Disziplin aus dem Namen, Ort aus „Ort“, Rolle aus der Planer-Rolle, Dauer = Wettkampftage). Eine Vorschau zeigt die fertige Zeile.
+- Sobald ein Einsatz vorbei ist, steht er in den **To-dos** unter „In Einsatzübersicht eintragen“ (zählt auch in der roten Zahl am Reiter).
+- **Zeile kopieren** → Excel öffnen (Link steht in den Einstellungen unter „Daten“) → im eigenen Blatt in Spalte A der ersten freien Zeile einfügen → im Planer abhaken.
+- Der Planer schreibt bewusst nicht selbst in die Datei: Sie liegt im privaten OneDrive einer anderen Person, und Microsofts Schnittstelle zum gezielten Bearbeiten einzelner Zellen unterstützt das nicht. Ganze Datei überschreiben könnte Einträge anderer Schiedsrichter zerstören.
+
+### Passwort vergessen
+Im Event unter „Teilen“ auf **Passwort zurücksetzen**: Der Planer erzeugt ein neues, gut lesbares Passwort (z. B. `h7kq-2mxp-wd9r`) und zeigt es einmal an. Der Link bleibt gleich, das alte Passwort gilt nicht mehr, und eine Sperre nach Fehlversuchen ist sofort aufgehoben. Auf der Teilen-Seite steht ein Hinweis, sich bei Vergessen an dich zu wenden.
+
+## Dokumente & Ordner pro Event
+Im Event unter „Dokumente & Ordner“: bis zu zwei Ordner-Links (OneDrive, Google Drive; der Knopf zeigt den Anbieter) und beliebig viele benannte Links (Ausschreibung, Zeitplan, Startliste …). Nur https-Links. Die Dateien bleiben in OneDrive/Drive, der Planer speichert nur den Link – es gibt keinen Zugriff auf das Konto. In der Wochenansicht erscheinen die Links als Buttons, in der Liste der Ordner. Nicht in Freigaben, Kalender oder Druck; „Duplizieren“ und „Fürs nächste Jahr“ übernehmen sie nicht. Rechnungen und Belege gehören ins Buchhaltungsprogramm.
+
+## Rückblick nach dem Event
+Im Event (nur Zusagen) unter „Rückblick“: Sterne 1–5, „Lief gut“, „Besser machen“. Bis 3 Wochen nach einem Event erinnert die Wochenansicht daran („Wie war …?“, mit „Überspringen“). „Fürs nächste Jahr“ übernimmt „Besser machen“ als „Vom letzten Mal (Jahr): …“ in die Notizen. Der Rückblick erscheint nicht in Freigaben, Kalender oder Druck.
+
+## Darstellung
+Einstellungen → Darstellung: Automatisch (wie das System), Hell oder Dunkel – pro Gerät gespeichert. Farben, Schrift und Abstände folgen dem gemeinsamen Design-System (`../Design-System/DESIGN.md`, Teal).
+
+
+**Bereiche** (Einstellungen → Darstellung & Bereiche): „Fahrt & Reisekosten“ und „Material & Verleih“ lassen sich ausblenden – im Event-Dialog, in Finanzen, Export, Woche, Tagesansicht und To-dos. Standard: beide sichtbar. Daten bleiben beim Ausblenden erhalten.
+
+## Tagesansicht (Event-Tag)
+In der Woche hat jedes Event den Knopf „Tagesansicht“; läuft ein Event heute, steht oben ein Hinweis „Heute: …“. Die Ansicht zeigt für einen Tag: Zeit, Halle und Hotel mit Navigation, Ordner und Dokumente, den Ablauf aus „Team & Nachrichten“, das Team an diesem Tag mit Anrufen/Mail (Telefon aus der Personenliste), offene To-dos zum Abhaken, Material und Notizen. Oben lassen sich die Tage (Anreise, Aufbau, Wettkampf) wechseln; am Event-Tag ist automatisch „heute“ gewählt.
+
+## Handy-Ansicht
+Unter 700 px Breite (Handy) gibt es unten eine Navigationsleiste mit fünf Reitern: Woche, Jahr, Liste, To-dos und **Mehr** (Team, Geld & Reisekosten, Einstellungen, Blocker, alle Exporte). Im Event sind Nebensachen (Hotel, Ansprechpartner, Fahrt & Steuer, Material, Kalenderzeiten, Einsatzübersicht, leere Checkliste) eingeklappt und zeigen eine Zeile Zusammenfassung; antippen klappt sie auf. Die Einstellungen sind am Handy aufklappbare Karten. Startseite ist **Woche**: was diese Woche zu erledigen ist und die nächsten Einsätze mit Navigation zur Halle und zum Hotel. Das Jahr erscheint als Monatsliste (mit „+ Blocker“ und „Wochenende frei halten“), die Liste als Karten, Dialoge im Vollbild. Es ist eine normale Webseite, keine App-Installation. Die Zahl am Reiter „Woche“ zeigt, was in den nächsten 7 Tagen fällig ist.
+
+## Material und Verleih
+Einstellungen → Material: eigenes Material mit Anzahl, Puffertage vor und nach dem Event sowie Verleih an andere. Im Event wählt man das Material aus und hakt „eingepackt“ und „zurück“ ab. Wird mehr verplant als vorhanden ist, erscheint eine rote Warnung. Die To-dos zeigen „Material packen“ (7 Tage vorher), „Material zurück?“ und „Rechnung schreiben“ (nach dem Event, solange die Rechnung offen ist).
+
+## Frei halten, Zusage-Check, nächstes Jahr
+- **Frei halten** (Blocker-Art oder „Wochenende frei halten“ im Tagesmenü): wird ein Event dort geplant, gibt es eine gelbe Warnung.
+- **Zusage-Check**: Beim Wechsel auf „Zusage“ fragt der Planer nach, wenn sich etwas überschneidet.
+- **Fürs nächste Jahr** im Event: legt einen Entwurf am gleichen Wochentag im Folgejahr an, Status „Angefragt“.
+
+## Saisonvergleich
+Finanzen → Saisonvergleich: Einsätze, Einsatztage, Wochenenden, Einnahmen, Rollen, Ebenen und Disziplinen pro Jahr (nur Zusagen). Die Saison 2026 wurde aus der Einsatzübersicht übernommen. Die Beträge sind aus den aktuellen Tagessätzen berechnet und können im Event korrigiert werden.
+
+## Google Aufgaben (optional)
+Einstellungen → Google → „To-dos als Google Aufgaben“. Das legt eine eigene Liste „Saisonplaner“ an mit offenen Checklistenpunkten, „Rechnung schreiben“ und „Einsatzübersicht eintragen“, jeweils mit Fälligkeit und ohne Preise. Abhaken in Google wird übernommen (spätestens nach einer Stunde, sofort mit „Jetzt synchronisieren“).
+Einmalig: In der Google Cloud Console (Projekt des Kalender-Clients) unter „APIs & Dienste → Bibliothek“ die **Google Tasks API** aktivieren und danach im Planer „Neu verbinden“.
+
+## Team & Nachrichten
+Wie das System aufgebaut ist und warum (persönliche Ansicht vs. spätere Gesamtplanung): siehe [PLANUNG.md](PLANUNG.md).
+
+**Reiter „Team“**
+- **Anstehende Einsätze:** Teamstand pro Event, z. B. „3 ohne Aufgabe“ oder „Zimmer ohne Daten“. Ein Klick öffnet „Team & Nachrichten“.
+- **Personen:** privates Verzeichnis mit Position, E-Mail, Telefon und Notiz. Es füllt sich automatisch aus deinen Teams.
+- **Nachrichten-Vorlagen** für WhatsApp oder Mail:
+  - Mitgeliefert: Team-Briefing, Vorstellungsrunde, Ablauf-Update.
+  - Platzhalter wie {aufgaben}, {ablauf}, {treffpunkt}, {zimmer} füllt der Planer pro Event; *Sternchen* werden in WhatsApp fett.
+
+**Pro Event „Team & Nachrichten“** (auch im Event-Dialog):
+- **Team:** Position, Name, Aufgabe, E-Mail, Zimmer.
+- **Ablauf:** Treffpunkt und Zeiten pro Tag.
+- **Nachricht:** Officialmail, Zimmerliste ans Hotel oder eine Vorlage. Den Vorlagentext kannst du pro Event anpassen.
+- **Kopieren:** „Text kopieren“ für WhatsApp, „Mail kopieren“ mit Tabellen für Outlook. Der Planer verschickt selbst nichts.
+
+### Officialmail
+Unter „Team & Nachrichten …“ → „Nachricht“ → Officialmail (das Event muss gespeichert sein):
+- **Team & Zimmer:** Position, Name, E-Mail und Zimmer (EZ/DZ) mit An- und Abreise; die Nächte rechnet der Planer. Namen aus früheren Events werden mit E-Mail und Position vorgeschlagen, ein ganzes Team lässt sich aus einem anderen Event übernehmen. Alles wird sofort gespeichert.
+- **Inhalt:** Abschnitte an- und abwählen, mit ↑↓ umsortieren, Anrede, Einleitung, Athletenlink, Helferkoordination, ÖPNV und Anfahrt eintragen. Halle, Hotel, Datum und die Route Hotel → Halle kommen automatisch aus dem Event.
+- **Vorschau und Prüfung:** Rechts (am Handy im Tab „Vorschau“) steht die fertige Mail. Darüber warnt der Planer bei fehlenden Angaben, Zimmern ohne gültige Daten, einem falschen Jahr in der Einleitung oder einem anderen Eventnamen im Text.
+- **Mail kopieren** kopiert die Mail mit Tabellen für Outlook und Gmail. Außerdem gibt es „Betreff kopieren“, „Empfänger kopieren“ (für BCC) und „Im Mailprogramm öffnen“.
+- **Zimmerliste ans Hotel:** zweite Mailart mit Zimmern pro Person und pro Nacht.
+- **Dein eigenes Zimmer:** im Event unter **Hotel** → „Mein Zimmer“ (EZ/DZ) mit Check-in und Check-out, unabhängig von den Wettkampftagen (z. B. Event 22.–23.01., Zimmer 19.–24.01.). Es steht dann in Zimmerübersicht und Zimmerliste, mit deinem Namen aus **Einstellungen → Deine Angaben** und deiner Rolle als Position. Stehst du mit diesem Namen schon im Team, wird dein Zimmer dort eingetragen statt doppelt. Check-in/-out stehen auch im Kalendereintrag.
+- **Textbausteine** (Betreff-Muster, Regelwerk-Links je Disziplin, Meldelisten, Verpflegung, Gruß) stehen in den Einstellungen.
+- „Fürs nächste Jahr“ übernimmt Team, Ablauf und Texte, verschiebt Zimmer- und Ablaufdaten und leert den Athletenlink.
+- Team, Ablauf, Personen und Vorlagen erscheinen weder im Teilen-Link noch in Ausdruck, Kalender, Google-Aufgaben oder Excel, nur in deiner eigenen Sicherung.
+
+## Wöchentliche Sicherung per Mail
+Einstellungen → Daten → Backup-Passwort setzen. Danach schickt der Cloud-Planer einmal pro Woche eine **verschlüsselte** Sicherung (AES-256-GCM, Schlüssel per PBKDF2 aus dem Passwort im Browser abgeleitet) von einer Adresse auf der eigenen Domain (Cloudflare Email Routing, optional bei `npm run setup`) an die bestätigte Adresse. Der Server speichert nur den abgeleiteten Schlüssel, nie das Passwort. Wiederherstellen: „Sicherung einspielen …“ → Datei aus der Mail wählen → Passwort eingeben. Ohne Passwort lässt sich die Sicherung nicht öffnen.
+
+## Schutz vor Datenverlust
+- **Paralleles Bearbeiten:** Wurde ein Event inzwischen woanders geändert (anderes Gerät, Abhaken in Google), fragt der Planer vor dem Speichern, statt still zu überschreiben.
+- **Löschen und Import rückgängig:** Nach dem Löschen eines Events und nach „Sicherung einspielen“ erscheint „Rückgängig“. Der Stand vor dem letzten Import bleibt gespeichert.
+- **Einstellungen:** Ungespeicherte Änderungen bleiben erhalten, eine Leiste „Ungespeicherte Änderungen“ bleibt sichtbar, und beim Schließen des Tabs kommt eine Warnung.
+- **Sicherungen:** wöchentlich verschlüsselt per Mail. Die Woche-Ansicht erinnert daran, wenn das Passwort fehlt oder eine Sicherung fehlschlägt. Zusätzlich hält Cloudflare D1 einen Verlauf der Datenbank (Time Travel).
+- **PDF zum Teilen:** enthält auch intern keine Tagessätze mehr.
+
+## Kalender: zwei Versionen, Apple Kalender
+- **Ausführlich**: jeder Tag ein Termin mit Uhrzeit, Halle, Hotel, Checklisten-Termine, Blocker (wenn eingestellt). Keine Namen oder Kontaktdaten anderer Personen (Ansprechpartner, Team).
+- **Nur Name & Ort**: ein durchgehender Termin je Event, nur Eventname und Stadt. Beginn: Anreisetag (Vortag oder früherer Check-in des eigenen Zimmers) um 8:00, sonst Beginn des ersten Tags. Ende: Ende des letzten Tags; geht das eigene Zimmer über den letzten Tag hinaus, Check-out-Tag 12:00. Gut auch zum Teilen mit Familie.
+
+Wo: Google (Einstellungen → Google Kalender → „Nur Name & Ort“), Kalenderdatei (Export) und **Apple-Kalender-Abo** (Einstellungen → Kalender, nur in der Cloud). Das Abo liegt auf dem Teilen-Worker unter einem geheimen Link und braucht zusätzlich Benutzername `planer` und ein zufälliges Passwort (HTTP Basic). Das Passwort wird nur beim Einrichten angezeigt und nur als Hash gespeichert; „Neues Passwort“ macht das alte sofort ungültig, „Abschalten“ löscht den Link. Nach 10 falschen Passwörtern ist das Abo 15 Minuten gesperrt. Preise, Notizen und Reisekosten sind nie enthalten.
+
+## Reisekosten (Steuer)
+Im Event unter **Fahrt & Steuer** (nur Zusagen): gefahrene Pkw-km (hin und zurück), Bahntickets, Flüge, Sonstiges (Taxi, ÖPNV, Parken), was erstattet wurde, gestellte Mahlzeiten. Abfahrt und Rückkehr kommen automatisch aus Anreise/Aufbau bis letzter Tag und lassen sich überschreiben.
+
+Rechnung (Inland, Standardsätze – anpassbar, siehe unten): 14 € für An- und Abreisetag sowie eintägige Einsätze über 8 Stunden, 28 € je vollem Tag. Gestellte Mahlzeiten kürzen: Frühstück 5,60 € (ab dem zweiten Reisetag), Mittag- und Abendessen je 11,20 € an Einsatztagen. Pkw 0,30 € je km, Tickets mit dem tatsächlichen Preis. Für Auslandsreisen einen eigenen Verpflegungsbetrag eintragen (BMF-Tabelle). „Fürs nächste Jahr“ und „Duplizieren“ übernehmen nur km und Mahlzeiten, keine Tickets.
+
+### Pauschalen ändern (gültig ab)
+Einstellungen → **Pauschalen (Reisekosten)**: je Zeile „gültig ab“, voller Tag, An-/Abreisetag, € je km und die Kürzungen für Frühstück bzw. Mittag/Abend in Prozent der vollen Tagespauschale. Ändert sich ein Satz: „+ Neuer Satz“, Datum und neue Werte eintragen, alte Zeilen stehen lassen. Jeder Reisetag wird mit dem Satz seines Datums gerechnet, die km mit dem Satz am Abfahrtstag (bei Tagesreisen je Tag). Vergangene Jahre bleiben so unverändert; das Löschen einer Zeile, die schon gilt, fragt nach. PDF und Excel nennen die angewendeten Sätze (bei einem Wechsel im Jahr beide Zeiträume) und je Reise den km-Satz.
+
+Übersicht unter **Finanzen → Reisekosten**, Export als PDF (mit Tagesliste) und Excel (zwei Blätter, Summen als Formeln). Keine Steuerberatung.
+
+### Übernachtung oder Tagesreise
+- **Mit Übernachtung** (Hotel im Event nicht „Nicht nötig“): eine Reise von Check-in bis Check-out des eigenen Zimmers, sonst Anreise am Vortag bzw. erster Aufbautag bis letzter Wettkampftag. An- und Abreisetag 14 €, volle Tage dazwischen 28 €, km einmal hin und zurück.
+- **Ohne Übernachtung:** jeder Einsatztag (inkl. Aufbau) ist eine eigene Tagesreise: 14 € je Tag (über 8 Std. Abwesenheit), je Tag eine Fahrt hin und zurück. Haken „Tagesreisen unter 8 Std.“ setzt die Pauschale auf 0.
+- **Auffälligkeiten** (nur im Planer, nicht in PDF/Excel): „Außergewöhnlich frühe Anreise“ bzw. „späte Abreise“, wenn Check-in mehr als einen Tag vor dem ersten Einsatztag liegt (bzw. Check-out mehr als einen Tag danach) – steuerlich nur, wenn beruflich veranlasst; und „Übernachtung vergessen?“ bei Tagesreisen über 500 km hin und zurück.
+
+### Fahrtstrecke und km-Pauschale
+- **Heimatadresse** unter Einstellungen → Deine Angaben (zusammen mit deinem Namen).
+- Im Event unter „Fahrt & Steuer“ → **Berechnen**: kürzeste der vorgeschlagenen Autorouten (OpenStreetMap/OSRM) von der Heimatadresse zur Halle (Adresse, sonst Hallenname + Ort, sonst Ort), auf ganze km gerundet, **hin und zurück** als „Pkw km“ eingetragen. Der Link „Route ansehen“ öffnet die Strecke zum Nachprüfen in Google Maps. Die km lassen sich von Hand überschreiben.
+- In Finanzen → Reisekosten: **„fehlende Strecken berechnen“** trägt die km für alle Reisen ohne km und ohne Ticket auf einmal ein.
+- **Zurücksetzen:** im Event „km zurücksetzen“ (wirksam nach Speichern); in Finanzen → Reisekosten „Berechnete km zurücksetzen“ für das ganze Jahr – von Hand eingetragene km und Tickets bleiben.
+- **Bahn- oder Flugticket** ersetzt die km-Pauschale (die km bleiben stehen, zählen aber nicht). Tickets, Taxi/ÖPNV/Parken stehen nur **nachrichtlich** in Liste, PDF und Excel – sie sind Ausgaben im Buchhaltungstool und zählen nicht zur Summe.
+
+## Tests
+`node tests/run.js` prüft Funktionen, Zugang, Sicherheit und Datenschutz (Details und Regeln in `tests/TESTS.md`). Läuft automatisch vor jedem Deploy – schlägt ein Test fehl, wird nicht veröffentlicht. Bestehende Tests werden nicht angepasst, um Code durchzubringen; der Code wird repariert.
+
+## Zeitzone
+Einstellungen → Deine Angaben → **Zeitzone für „heute“**: Standard ist die Systemzeit des Geräts. Sie bestimmt, ab wann ein neuer Tag beginnt (Fälligkeiten, To-dos, Google Aufgaben). Der Server läuft in UTC und nimmt deshalb die eingestellte Zone, sonst die zuletzt vom Browser gemeldete Gerätezone, sonst Europe/Berlin. Termine im Kalender bleiben in deutscher Zeit.

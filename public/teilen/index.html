@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Checkliste – Saisonplaner</title>
+  <link rel="icon" href="/teilen/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/teilen/app.css">
+</head>
+<body class="share-page">
+  <main class="share-main">
+    <div class="brand share-brand"><img src="/teilen/icon.svg" alt="" width="26" height="26"><span>Saisonplaner · Checkliste</span></div>
+
+    <form class="card pad share-login" id="login" autocomplete="off">
+      <h2>Geteilte Checkliste</h2>
+      <p class="muted small">Diese Checkliste ist mit einem Passwort geschützt. Du kannst sie nur ansehen, nicht ändern.</p>
+      <label class="field"><span>Passwort</span><input type="password" id="pw" required autocomplete="current-password"></label>
+      <p class="small share-err" id="err" hidden></p>
+      <button class="btn primary" type="submit" id="go">Öffnen</button>
+      <p class="muted small share-forgot">Passwort vergessen? Frag bei der Person nach, die dir den Link geschickt hat. Sie kann dir ein neues Passwort geben; der Link bleibt gleich.</p>
+    </form>
+
+    <section id="view" hidden>
+      <div class="card pad">
+        <h2 id="ev-name"></h2>
+        <p class="muted small" id="ev-meta"></p>
+        <div class="cl-progress"><div class="cl-bar"><i id="bar"></i></div><span id="progress"></span></div>
+      </div>
+      <div class="card pad share-list"><ul class="cl-list readonly" id="items"></ul></div>
+      <p class="muted small share-foot"><span id="stand"></span> · <button class="link-btn" id="reload" type="button">Aktualisieren</button> · <button class="link-btn" id="logout" type="button">Schließen</button></p>
+    </section>
+  </main>
+  <script src="/teilen/lib.js"></script>
+  <script src="/teilen/teilen.js"></script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+// Vorlage für den öffentlichen Teilen-Worker: nur geteilte Checklisten und Kalender-Abo (Link + Passwort, nur lesen).
+// "npm run setup" erzeugt daraus wrangler.teilen.jsonc (wird nicht veröffentlicht). Kommentare nur als ganze Zeilen.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "saisonplaner-teilen",
+  "main": "src/share.js",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": { "directory": "../public", "binding": "ASSETS", "run_worker_first": true, "html_handling": "none" },
+  "d1_databases": [{ "binding": "DB", "database_name": "saisonplaner", "database_id": "__D1_ID__", "migrations_dir": "migrations" }],
+  "observability": { "enabled": true }
+}

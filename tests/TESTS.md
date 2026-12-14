@@ -1,0 +1,48 @@
+# Tests des Saisonplaners
+
+Diese Tests sichern ab, dass bestehende Funktionen, Sicherheit und Datenschutz bei Updates nicht kaputtgehen.
+
+## Ausführen
+
+```bash
+node tests/run.js
+```
+
+Sie laufen **automatisch vor jedem Deploy** (`cd worker && npm run deploy`). Schlägt ein Test fehl, wird nicht deployt.
+
+## Regeln (verbindlich)
+
+1. **Bestehende Tests nicht verändern, um Code „grün“ zu bekommen.** Wenn ein Test fehlschlägt, ist der Code falsch – nicht der Test. Erst im Code nachsehen und dort reparieren.
+2. Assertions dürfen **nicht gelöscht, gelockert oder umgangen** werden (keine `skip`, kein Auskommentieren, keine weicheren Grenzwerte).
+3. Neue Funktionen bekommen **neue** Tests dazu; bestehende bleiben unverändert.
+4. Ein Test darf nur geändert werden, wenn der Inhaber des Planers **ausdrücklich ein anderes Verhalten beschließt**. Dann unten im Änderungsprotokoll eintragen: Datum, Test, alte → neue Erwartung, Grund.
+5. Tests verwenden **nur erfundene Daten** und schreiben nichts in den Projektordner (Ausgaben nur ins System-Temp).
+
+## Was abgesichert ist
+
+| Datei | Schützt |
+|---|---|
+| `access.test.js` | Zugang zur Cloud: nur gültige Cloudflare-Access-Tokens der freigegebenen E-Mail; gefälschte, abgelaufene, fremde Tokens, `alg: none`, falsche Anwendung/Aussteller werden abgelehnt; Testmodus nur auf localhost; Live-Konfiguration ohne Testmodus |
+| `security.test.js` | Schreibschutz (CSRF), keine Google-Geheimnisse/Passwort-Hashes im Browser, Sicherheits-Header (CSP ohne unsafe-inline), Teilen-Worker liefert nur Teilen-Seiten, geteilte Checkliste ohne Preise/Notizen/Kontakte/Hotel, Sperre nach 5 Fehlversuchen auch bei parallelen Angriffen, Kalender-Abo nur mit Passwort und ohne Preise, PDF ohne Preise wirklich ohne Preise, Google nur mit eigenem Kalender-Scope |
+| `core.test.js` | Events/Checklisten/Vorlagen, Teilen-Ablauf (Passwort, neuer Link, Reset), Kalender, statische Dateien |
+| `reise.test.js` | Reisekosten: Übernachtung vs. Tagesreise, Kürzungen, km, Excel/PDF-Inhalt ohne Notizen/Preise, Kalender „nur Name & Ort“ als ein Eintrag |
+| `rates.test.js` | Pauschalen mit „gültig ab“: Satz je Tag, km am Abfahrtstag, Wechsel im Jahr, Bereinigung |
+| `features.test.js` | Festgelegte Entscheidungen: „Heute“ nach Systemzeit bzw. eingestellter Zeitzone, eigene Angaben, Standard-Pauschalen, kein „keine Steuerberatung“-Hinweis, Tickets nur nachrichtlich, Übernachtungsregeln |
+| `team.test.js`, `mail.test.js` | Team, Zimmer, Officialmail und Nachrichten-Vorlagen |
+| `tasks.test.js` | Google Aufgaben (ohne Preise) |
+| `docs.test.js` | Dokumente & Ordner pro Event |
+| `backup.test.js` | Verschlüsselte Sicherung |
+| `next.test.js` | „Fürs nächste Jahr“, Frei halten, Zusage-Check |
+| `setup.test.js` | Einrichtung für andere (`npm run setup`): Vorlagen ohne persönliche Werte, echte Konfiguration und `data/` stehen in `.gitignore`, erzeugte Konfiguration erfüllt dieselben Regeln wie die Live-Konfiguration (AUD, genau eine E-Mail, kein Testmodus online, Teilen-Worker ohne Mail), ungültige Eingaben werden abgelehnt |
+| Syntax | `node --check` aller Browser- und Server-Dateien |
+
+## Änderungsprotokoll
+
+| Datum | Test | Änderung | Grund |
+|---|---|---|---|
+| 2026-12-14 | alle | Suite angelegt | Prüfung auf Bugs, Sicherheit, Datenschutz |
+| 2026-12-14 | `features.test.js` „Heute“ | immer deutsche Zeit → Systemzeit des Geräts als Standard, eigene Zeitzone einstellbar; Server: eigene Zone → Gerätezone → Berlin | Entscheidung Inhaber |
+| 2026-12-14 | `security.test.js` Testdaten | Beträge 987/876/765/654/55 → 98761/87651/76541/65431/13579, Prüfungen unverändert | Fehlalarm: „55“ usw. kam zufällig in Zeitstempeln vor (z. B. 15:55); 5-stellige Zahlen kommen in Zeitstempeln nie vor |
+| 2026-12-14 | `security.test.js` (neu) | Kalender ohne Ansprechpartner/Kontaktdaten | Entscheidung Inhaber: keine Namen im Kalender |
+| 2026-12-14 | `next.test.js`, `mail.test.js` Testdaten | echter Name → erfundener Name „Max Mustermann“, Prüfungen unverändert | Regel 5 (nur erfundene Daten), Vorbereitung zum Weitergeben |
+| 2026-12-14 | `setup.test.js` (neu) | Einrichtung für andere | Weitergabe per `npm run setup`; `access.test.js` unverändert, prüft weiter die lokale `worker/wrangler.jsonc` |

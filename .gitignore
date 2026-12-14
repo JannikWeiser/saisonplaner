@@ -1,0 +1,16 @@
+# Persönliche Daten und Konfiguration – nie veröffentlichen
+data/
+exports/
+Dateien Vorlagen/
+tools/import-excel-2027.js
+MEINE-INSTALLATION.md
+worker/wrangler.jsonc
+worker/wrangler.teilen.jsonc
+worker/.dev.vars
+.env
+*.local.*
+
+# Erzeugtes
+node_modules/
+worker/.wrangler/
+.DS_Store

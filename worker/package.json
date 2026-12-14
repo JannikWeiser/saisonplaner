@@ -1,0 +1,15 @@
+{
+  "name": "saisonplaner-cloud",
+  "private": true,
+  "scripts": {
+    "setup": "node setup/setup.mjs",
+    "dev": "wrangler d1 migrations apply saisonplaner --local --env local && wrangler dev --env local",
+    "deploy": "node ../tests/run.js && wrangler deploy && wrangler deploy -c wrangler.teilen.jsonc",
+    "migrate": "wrangler d1 migrations apply saisonplaner --remote",
+    "deploy:teilen": "node ../tests/run.js && wrangler deploy -c wrangler.teilen.jsonc",
+    "test": "node ../tests/run.js"
+  },
+  "devDependencies": {
+    "wrangler": "4.171.0"
+  }
+}

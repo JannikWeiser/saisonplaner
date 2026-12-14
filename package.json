@@ -1,0 +1,10 @@
+{
+  "name": "saisonplaner",
+  "private": true,
+  "description": "Persönlicher Saisonplaner – Einrichtung im eigenen Cloudflare-Konto: npm run setup (siehe INSTALL.md)",
+  "scripts": {
+    "setup": "npm --prefix worker install && npm --prefix worker run setup",
+    "deploy": "npm --prefix worker run deploy",
+    "test": "node tests/run.js"
+  }
+}

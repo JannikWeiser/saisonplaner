@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Saisonplaner – Datenschutz</title>
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<main class="card legal">
+<h1>Datenschutz – Saisonplaner</h1>
+<p>Der Saisonplaner ist ein privates Planungswerkzeug für eine einzelne Person. Er ist nicht öffentlich zugänglich: Der Zugang ist über Cloudflare Access auf die E-Mail-Adresse des Betreibers beschränkt, und der Server prüft jede Anfrage zusätzlich selbst.</p>
+<h2>Speicherort</h2>
+<p>Alle Daten liegen in einer Cloudflare-D1-Datenbank (Cloudflare, Inc.). Dazu gehören auch Namen und Kontaktdaten anderer Personen (Team, Ansprechpartner), soweit sie für die Planung eingetragen werden. Namen und Kontaktdaten anderer Personen bleiben im Planer und in der Officialmail; sie werden nicht in Kalender übertragen. Cloudflare speichert technische Zugriffsprotokolle (ohne Planerdaten) für wenige Tage. Eine wöchentliche Sicherung geht <b>verschlüsselt</b> (Passwort nur beim Betreiber) per Cloudflare Email Routing an das Postfach des Betreibers.</p>
+<h2>Google Kalender und Google Aufgaben</h2>
+<p>Für den Kalender fordert die App nur die Berechtigung <code>calendar.app.created</code> an. Damit kann sie ausschließlich ihren eigenen Kalender „Saisonplanung“ anlegen und darin Termine schreiben, ändern und löschen. Andere Kalender und Termine werden weder gelesen noch verändert. Übertragen werden Termine mit Ort, Halle und Hotel – nie Preise, Notizen oder Namen und Kontaktdaten anderer Personen (Ansprechpartner, Team). Dasselbe gilt für das Kalender-Abo und die Kalenderdatei.</p>
+<p>Nur wenn „Google Aufgaben“ eingeschaltet ist, kommt die Berechtigung <code>tasks</code> dazu. Die App legt damit eine eigene Liste „Saisonplaner“ an und schreibt und liest nur dort (offene Checklistenpunkte, ohne Preise).</p>
+<p>Die Google-Zugangsdaten werden nur zu diesem Zweck in der Datenbank des Saisonplaners gespeichert und nicht an Dritte weitergegeben. Die Verbindung kann jederzeit in den Einstellungen des Saisonplaners oder unter myaccount.google.com/permissions getrennt werden.</p>
+<p>Die Nutzung und Übertragung von Informationen, die von Google-APIs empfangen werden, entspricht der Google API Services User Data Policy einschließlich der Anforderungen an die eingeschränkte Nutzung („Limited Use“).</p>
+<h2>Geteilte Checklisten und Kalender-Abo</h2>
+<p>Eine geteilte Checkliste ist nur mit geheimem Link <b>und</b> Passwort lesbar und zeigt nur Eventname, Ort, Termine, Rolle und Checklistenpunkte – keine Preise, Notizen, Kontakte oder Hotels. Das Kalender-Abo braucht ebenfalls Link und Passwort und enthält keine Preise, Notizen oder Namen anderer Personen. Nach mehreren Fehlversuchen wird der Zugang für eine Viertelstunde gesperrt.</p>
+<h2>Ortssuche und Fahrtstrecken</h2>
+<p>Für die Suche nach Hallen und die Berechnung von Fahrtstrecken schickt der Saisonplaner die eingegebene Adresse bzw. den Ort an die kostenlosen OpenStreetMap-Dienste Photon (komoot) und Nominatim, für die Strecke nur Koordinaten an OSRM (project-osrm.org). Die Heimatadresse wird nur bei einer Streckenberechnung übermittelt. Namen, Preise oder andere Planerdaten werden nicht übertragen.</p>
+<h2>Kontakt</h2>
+<p>Bei Fragen wende dich an den Betreiber über die im Google-Zustimmungsbildschirm angegebene Support-Adresse.</p>
+</main>
+</body>
+</html>
