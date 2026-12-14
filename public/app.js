@@ -437,6 +437,7 @@ function renderSeason() {
 }
 
 const RATES = () => S.data.settings.taxRates;
+const FOREIGN = () => S.data.settings.foreignRates;
 /** Fahrtstrecke für ein Event berechnen (Server fragt OpenStreetMap). Liefert km einfach. */
 async function fetchRouteKm(ev) {
   const to = L.routeTarget(ev);
@@ -444,7 +445,7 @@ async function fetchRouteKm(ev) {
   return (await api('GET', '/api/route?to=' + encodeURIComponent(to))).km;
 }
 function renderTax() {
-  const { rows, totals, rates } = L.taxSummary(S.data.events, S.year, RATES());
+  const { rows, totals, rates } = L.taxSummary(S.data.events, S.year, RATES(), FOREIGN());
   const R = rates[0];
   const e2 = (n) => (Number(n) || 0).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
   $('#tax-title').textContent = `Reisekosten ${S.year}`;
@@ -455,13 +456,13 @@ function renderTax() {
   $('#tax-reset').hidden = !auto;
   $('#tax-routes').textContent = `${missing} fehlende ${missing === 1 ? 'Strecke' : 'Strecken'} berechnen`;
   $('#tax-table').innerHTML = `<thead><tr><th>Reise</th><th>Event</th><th class="num">Tage</th><th class="num">Verpflegung</th><th class="num">km-Pauschale</th><th class="num">Erstattet</th><th class="num">Summe</th><th class="num">Tickets <small>nachr.</small></th></tr></thead><tbody>` +
-    (rows.map(({ ev, t }) => `<tr data-tax="${ev.id}" class="${t.km || t.ticket ? '' : 'tax-miss'}"><td class="date">${L.fmtRange(t.from, t.to)}</td><td><b>${esc(ev.name)}</b><small class="muted"> ${esc(ev.location || '')}</small><small class="tax-kind">${t.daily ? `${t.nDays === 1 ? 'Tagesreise' : t.nDays + ' Tagesreisen'}${t.under8 ? ' · unter 8 Std.' : ''}` : 'mit Übernachtung'}${L.travelFlag(t) ? ` · <span class="warn-txt">${esc(L.travelFlag(t))}</span>` : ''}</small></td>
+    (rows.map(({ ev, t }) => `<tr data-tax="${ev.id}" class="${t.km || t.ticket ? '' : 'tax-miss'}"><td class="date">${L.fmtRange(t.from, t.to)}</td><td><b>${esc(ev.name)}</b><small class="muted"> ${esc(ev.location || '')}</small><small class="tax-kind">${t.daily ? `${t.nDays === 1 ? 'Tagesreise' : t.nDays + ' Tagesreisen'}${t.under8 ? ' · unter 8 Std.' : ''}` : 'mit Übernachtung'}${t.abroad ? ' · ' + esc(t.country) : ''}${L.travelFlag(t) ? ` · <span class="warn-txt">${esc(L.travelFlag(t))}</span>` : ''}</small></td>
       <td class="num">${t.nDays}</td><td class="num">${e2(t.vma)}${t.manual ? '<small class="muted"> eigener Betrag</small>' : t.cuts.length ? `<small class="muted"> gekürzt</small>` : ''}</td>
       <td class="num">${t.ticket ? '<small class="muted">durch Ticket ersetzt</small>' : t.km ? e2(t.fahrt) + `<small class="muted">${t.trips > 1 ? `${t.trips} × ${t.km} km` : `${t.km} km`}</small>` : '<span class="tax-add">fehlt</span>'}</td>
       <td class="num">${t.refund ? '−' + e2(t.refund) : ''}</td><td class="num"><b>${e2(t.total)}</b></td>
       <td class="num muted">${t.info ? e2(t.info) + `<small>${esc(infoSub(t))}</small>` : ''}</td></tr>`).join('') || `<tr><td colspan="8" class="muted">Keine Zusagen in ${S.year}.</td></tr>`) +
     `</tbody>${rows.length ? `<tfoot><tr><td>Summe</td><td></td><td class="num">${totals.nDays}</td><td class="num">${e2(totals.vma)}</td><td class="num">${e2(totals.fahrt)}</td><td class="num">${totals.refund ? '−' + e2(totals.refund) : ''}</td><td class="num">${e2(totals.total)}</td><td class="num muted">${totals.info ? e2(totals.info) : ''}</td></tr></tfoot>` : ''}`;
-  $('#tax-note').textContent = `Alle Zusagen mit Abfahrt in ${S.year}. Verpflegung automatisch: ${rates.length > 1 ? 'Sätze je Datum laut Einstellungen → Pauschalen' : `${e2(R.partial)} An- und Abreisetag (bzw. eintägig), ${e2(R.full)} je vollem Tag`}, gekürzt um gestellte Mahlzeiten. Pkw ${rates.length > 1 ? 'je km' : e2(R.km) + ' je km'}, kürzeste Autostrecke ab Heimatadresse hin und zurück. Bahn- oder Flugticket ersetzt die km-Pauschale; Tickets stehen nur nachrichtlich da (Ausgaben im Buchhaltungstool) und zählen nicht zur Summe. ` +
+  $('#tax-note').textContent = `Alle Zusagen mit Abfahrt in ${S.year}. Verpflegung automatisch: ${rates.length > 1 ? 'Sätze je Datum laut Einstellungen → Pauschalen' : `${e2(R.partial)} An- und Abreisetag (bzw. eintägig), ${e2(R.full)} je vollem Tag`}, gekürzt um gestellte Mahlzeiten; im Ausland der Satz des Ziellands (Einstellungen → Auslandspauschalen). Pkw ${rates.length > 1 ? 'je km' : e2(R.km) + ' je km'}, kürzeste Autostrecke ab Heimatadresse hin und zurück. Bahn- oder Flugticket ersetzt die km-Pauschale; Tickets stehen nur nachrichtlich da (Ausgaben im Buchhaltungstool) und zählen nicht zur Summe. ` +
     (missing ? `${missing} Reise(n) ohne Strecke – „fehlende Strecken berechnen“ oder antippen. ` : '') + 'Keine Steuerberatung.';
 }
 
@@ -546,7 +547,7 @@ async function setBackupPassword(e) {
   } catch (err) { toast(err.message, true); } finally { btn.disabled = false; renderBackup(); }
 }
 
-const SET_FIELDS = '#price-table input, #rate-table input, #set-tz, #set-anreise, #set-state, [id^="set-cal-"], #set-exportdir, #set-reportlink, [id^="set-mail-"], #set-myname, #set-home';
+const SET_FIELDS = '#price-table input, #rate-table input, #foreign-table input, #set-tz, #set-anreise, #set-state, [id^="set-cal-"], #set-exportdir, #set-reportlink, [id^="set-mail-"], #set-myname, #set-home';
 const MAILTPL_KEYS = ['subject', 'rules', 'startlists', 'food', 'closing'];
 function markSettingsDirty(on) {
   S.setDirty = on;
@@ -642,6 +643,7 @@ function fillSettingsForm(st) {
       <td><span class="euro-input"><input type="number" min="0" step="1" data-role="${r.id}" data-k="aufbauRate" value="${r.aufbauRate}"><i>€</i></span></td></tr>`).join('') + '</tbody>';
   $('#set-anreise').value = st.anreiseFee;
   renderRates(st.taxRates);
+  renderForeign(st.foreignRates);
   $('#set-state').innerHTML = options(L.STATES, st.state);
   $('#set-cal-angefragt').checked = st.calendar.angefragt;
   $('#set-cal-info').checked = st.calendar.info;
@@ -691,6 +693,34 @@ function ratesError(rates) {
     if (seen.has(r.from)) return `Pauschalen: Das Datum ${L.fmtY(r.from)} steht doppelt.`;
     seen.add(r.from);
     if (RATE_COLS.some(([k]) => !Number.isFinite(r[k]) || r[k] < 0) || r.breakfast > 100 || r.meal > 100) return `Pauschalen ab ${L.fmtY(r.from)}: Bitte nur Zahlen ≥ 0 eintragen (Prozent höchstens 100).`;
+  }
+  return '';
+}
+
+// ---------- Auslandspauschalen
+function renderForeign(list) {
+  $('#foreign-table').innerHTML = '<thead><tr><th>Land / Ort</th><th>gültig ab</th><th>Voller Tag</th><th>An-/Abreise, &gt; 8 Std.</th><th></th></tr></thead><tbody>' +
+    list.map((r, i) => `<tr data-foreign="${i}"><td><input data-k="name" maxlength="80" value="${esc(r.name)}" placeholder="z. B. Spanien – Madrid"></td>
+      <td><input type="date" data-k="from" value="${esc(r.from)}"></td>
+      <td><span class="euro-input"><input type="number" min="0" step="1" data-k="full" value="${r.full}"><i>€</i></span></td>
+      <td><span class="euro-input"><input type="number" min="0" step="1" data-k="partial" value="${r.partial}"><i>€</i></span></td>
+      <td><button type="button" class="icon-btn" data-foreign-del="${i}" title="Zeile löschen" aria-label="Zeile löschen">×</button></td></tr>`).join('') +
+    (list.length ? '' : '<tr><td colspan="5" class="muted small">Keine Auslandspauschalen – Reisen gelten als Inland.</td></tr>') + '</tbody>';
+}
+function readForeign() {
+  return [...document.querySelectorAll('#foreign-table tbody tr[data-foreign]')].map((tr) => ({
+    name: tr.querySelector('[data-k="name"]').value.trim(), from: tr.querySelector('[data-k="from"]').value,
+    full: Number(tr.querySelector('[data-k="full"]').value), partial: Number(tr.querySelector('[data-k="partial"]').value),
+  }));
+}
+function foreignError(list) {
+  const seen = new Set();
+  for (const r of list) {
+    if (!r.name) return 'Auslandspauschalen: Bei jeder Zeile Land bzw. Ort eintragen.';
+    if (!L.isValidIso(r.from)) return `Auslandspauschalen „${r.name}“: „gültig ab“-Datum fehlt.`;
+    if (seen.has(r.name + '|' + r.from)) return `Auslandspauschalen: „${r.name}“ ab ${L.fmtY(r.from)} steht doppelt.`;
+    seen.add(r.name + '|' + r.from);
+    if (!Number.isFinite(r.full) || !Number.isFinite(r.partial) || r.full < 0 || r.partial < 0) return `Auslandspauschalen „${r.name}“: Bitte nur Zahlen ≥ 0 eintragen.`;
   }
   return '';
 }
@@ -1092,7 +1122,7 @@ const blankEvent = (start) => ({
 
 const TRAVEL_NUM = ['km', 'kmAuto', 'bahn', 'flug', 'other', 'refund'];
 /** Reisekosten für eine Kopie: Strecke und Mahlzeiten bleiben, Tickets und Daten nicht. */
-const travelCopy = (t) => ({ km: (t && t.km) || 0, kmAuto: (t && t.kmAuto) || 0, under8: !!(t && t.under8), breakfast: !!(t && t.breakfast), lunch: !!(t && t.lunch), dinner: !!(t && t.dinner) });
+const travelCopy = (t) => ({ country: (t && t.country) || '', km: (t && t.km) || 0, kmAuto: (t && t.kmAuto) || 0, under8: !!(t && t.under8), breakfast: !!(t && t.breakfast), lunch: !!(t && t.lunch), dinner: !!(t && t.dinner) });
 function setFold(fs, open) {
   fs.classList.toggle('folded', !open);
   const lg = fs.querySelector('legend');
@@ -1119,6 +1149,11 @@ function openEvent(ev, title, openSection) {
   const f = $('#event-form');
   $('#event-title').textContent = title || (ev.id ? 'Event bearbeiten' : 'Neues Event');
   $('#ev-role').innerHTML = '<option value="">– noch offen –</option>' + S.data.settings.roles.map((r) => `<option value="${r.id}">${esc(r.name)}</option>`).join('');
+  {
+    const names = L.foreignNames(FOREIGN()), cur = (S.form.travel && S.form.travel.country) || '';
+    $('#ev-country').innerHTML = '<option value="">Deutschland (Inland)</option>' + names.map((n) => `<option value="${esc(n)}">${esc(n)}</option>`).join('')
+      + (cur && !names.includes(cur) ? `<option value="${esc(cur)}">${esc(cur)} (kein Satz hinterlegt)</option>` : '');
+  }
   for (const el of f.elements) {
     if (!el.name) continue;
     const v = el.name.split('.').reduce((o, k) => (o ? o[k] : undefined), S.form);
@@ -1766,7 +1801,7 @@ function syncEventForm() {
   $('#pay-total').textContent = L.euro(m.total);
 
   // Fahrt & Steuer
-  const tr = L.travelRange(o), tt = L.travelTax(o, RATES());
+  const tr = L.travelRange(o), tt = L.travelTax(o, RATES(), FOREIGN());
   const e2 = (n) => (Number(n) || 0).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
   $('#fs-travel').hidden = o.status !== 'zusage';
   $('#travel-def-from').textContent = o.travel.from ? '' : `(${L.fmtWd(tr.defFrom)}${tr.fromRoom ? ', Check-in' : ''})`;
@@ -1963,7 +1998,7 @@ function bind() {
   // Berechnete Strecken der Liste zurücksetzen (von Hand eingetragene km bleiben)
   $('#tax-reset').addEventListener('click', async (e) => {
     const btn = e.currentTarget;
-    const todo = L.taxSummary(S.data.events, S.year, RATES()).rows.filter(({ t }) => t.kmAuto && t.km === t.kmAuto * 2).map((r) => r.ev);
+    const todo = L.taxSummary(S.data.events, S.year, RATES(), FOREIGN()).rows.filter(({ t }) => t.kmAuto && t.km === t.kmAuto * 2).map((r) => r.ev);
     if (!todo.length) return;
     if (!confirm(`Berechnete km bei ${todo.length} ${todo.length === 1 ? 'Reise' : 'Reisen'} in ${S.year} zurücksetzen? Von Hand eingetragene km und Tickets bleiben.`)) return;
     btn.disabled = true; let ok = 0;
@@ -1977,7 +2012,7 @@ function bind() {
   $('#tax-routes').addEventListener('click', async (e) => {
     const btn = e.currentTarget;
     if (!S.data.settings.homeAddress) { toast('Bitte zuerst unter Einstellungen → Deine Angaben die Heimatadresse eintragen.', true); location.hash = '#einstellungen'; return; }
-    const todo = L.taxSummary(S.data.events, S.year, RATES()).rows.filter(({ t }) => !t.km && !t.ticket).map((r) => r.ev);
+    const todo = L.taxSummary(S.data.events, S.year, RATES(), FOREIGN()).rows.filter(({ t }) => !t.km && !t.ticket).map((r) => r.ev);
     btn.disabled = true; let ok = 0; const bad = [];
     for (const ev of todo) {
       btn.textContent = `Berechne ${ok + bad.length + 1} von ${todo.length} …`;
@@ -2399,6 +2434,23 @@ function bind() {
     renderRates(rates);
     markSettingsDirty(true);
   });
+  $('#foreign-add').onclick = () => {
+    const list = readForeign();
+    list.push({ name: '', from: L.todayIso().slice(0, 4) + '-01-01', full: 0, partial: 0 });
+    renderForeign(list);
+    markSettingsDirty(true);
+    document.querySelector('#foreign-table tbody tr:last-child [data-k="name"]').focus();
+  };
+  $('#foreign-table').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-foreign-del]');
+    if (!b) return;
+    const list = readForeign(), i = Number(b.dataset.foreignDel), r = list[i];
+    const used = r.name && S.data.events.some((ev) => ev.travel && ev.travel.country === r.name && L.lastDay(ev) >= r.from);
+    if (used && !confirm(`„${r.name}“ ab ${L.fmtY(r.from)} wird von Events verwendet. Löschen ändert deren Berechnung (auch in alten Steuerlisten). Trotzdem löschen?`)) return;
+    list.splice(i, 1);
+    renderForeign(list);
+    markSettingsDirty(true);
+  });
   $('#settings-discard').onclick = () => { S.tplDirty = false; S.tpl = null; markSettingsDirty(false); fillSettingsForm(S.data.settings); renderTemplates(); };
   window.addEventListener('beforeunload', (e) => { if (S.setDirty || S.tplDirty) { e.preventDefault(); e.returnValue = ''; } });
   $('#import-btn').onclick = () => $('#import-file').click();
@@ -2449,6 +2501,8 @@ async function saveSettings() {
   }));
   const rates = readRates(), rErr = ratesError(rates);
   if (rErr) { toast(rErr, true); $('#rates-card').scrollIntoView({ block: 'center' }); return; }
+  const foreign = readForeign(), fErr = foreignError(foreign);
+  if (fErr) { toast(fErr, true); $('#foreign-card').scrollIntoView({ block: 'center' }); return; }
   try {
     setData(await api('PUT', '/api/settings', {
       roles, anreiseFee: Number($('#set-anreise').value) || 0, state: $('#set-state').value,
@@ -2461,6 +2515,7 @@ async function saveSettings() {
       myName: $('#set-myname').value.trim(),
       homeAddress: $('#set-home').value.trim(),
       taxRates: rates,
+      foreignRates: foreign,
       timeZone: $('#set-tz').value,
     }));
     S.tplDirty = false;

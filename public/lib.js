@@ -866,12 +866,41 @@
     return rs.filter((r) => r === first || (r.from > from && r.from <= to));
   }
   const c2 = (n) => (Number(n) || 0).toFixed(2).replace('.', ',') + ' €';
+
+  // Auslandspauschalen (Verpflegung) laut BMF-Schreiben vom 5. Dezember 2025 (IV C 5 - S 2353/00094/007/012), ab 1.1.2026.
+  // Je Zeile: Land bzw. Ort, gültig ab, voller Tag (24 Std.), An-/Abreisetag bzw. über 8 Std. Ändern sich die Sätze:
+  // neue Zeile mit gleichem Namen und neuem „gültig ab“ – alte Reisen behalten ihren Satz.
+  const FOREIGN_2026 = [
+    ['Belgien', 59, 40], ['Frankreich – Paris (inkl. Dép. 77, 78, 91–95)', 58, 39], ['Frankreich – im Übrigen', 53, 36],
+    ['Italien – Mailand', 42, 28], ['Italien – Rom', 48, 32], ['Italien – im Übrigen', 42, 28], ['Luxemburg', 63, 42], ['Niederlande', 58, 39],
+    ['Österreich', 50, 33], ['Polen – Breslau', 34, 23], ['Polen – Warschau', 40, 27], ['Polen – im Übrigen', 34, 23],
+    ['Schweiz – Bern', 82, 55], ['Schweiz – Genf', 70, 47], ['Schweiz – im Übrigen', 70, 47], ['Tschechien', 32, 21],
+  ];
+  const FOREIGN_RATES = FOREIGN_2026.map(([name, full, partial]) => ({ name, from: '2026-01-01', full, partial }));
+  /** Auslands-Tabelle prüfen. Fehlt sie ganz (nie gespeichert): Vorbelegung; eine leere Liste bleibt leer. */
+  function cleanForeign(list) {
+    if (!Array.isArray(list)) return FOREIGN_RATES.map((r) => ({ ...r }));
+    const n = (v) => { const x = Number(v); return Number.isFinite(x) && x >= 0 && x <= 1000 ? r2(x) : null; };
+    const out = new Map();
+    for (const r of list) {
+      if (!r || typeof r.name !== 'string' || !isValidIso(r.from)) continue;
+      const name = r.name.replace(/\s+/g, ' ').trim().slice(0, 80);
+      const row = { name, from: r.from, full: n(r.full), partial: n(r.partial) };
+      if (!name || row.full === null || row.partial === null) continue;
+      out.set(name + '|' + row.from, row);
+    }
+    return [...out.values()].sort((a, b) => a.name.localeCompare(b.name, 'de') || a.from.localeCompare(b.from)).slice(0, 300);
+  }
+  const foreignNames = (foreign) => [...new Set((foreign || []).map((r) => r.name))];
   /** Erläuterung der Pauschalen eines Jahres für PDF und Excel. */
-  function taxNote(rates, year) {
+  function taxNote(rates, year, foreignUsed) {
     const list = ratesIn(rates, year + '-01-01', year + '-12-31');
     const one = (r) => `${c2(r.partial)} für An- und Abreisetag bzw. eintägig über 8 Stunden, ${c2(r.full)} je vollem Tag; Kürzung bei gestellten Mahlzeiten: Frühstück ${c2(r.full * r.breakfast / 100)} (${r.breakfast} %), Mittag- und Abendessen je ${c2(r.full * r.meal / 100)} (${r.meal} %); Pkw ${c2(r.km)} je gefahrenem km`;
     const head = list.length === 1 ? `Pauschalen Inland: ${one(list[0])}. ` : 'Pauschalen Inland: ' + list.map((r, i) => `${i === 0 ? 'bis ' + fmtY(addDays(list[1].from, -1)) : 'ab ' + fmtY(r.from)}: ${one(r)}`).join('. ') + '. Jeder Tag und jede Fahrt mit dem Satz, der an diesem Datum gilt. ';
-    return head + 'Ohne Übernachtung zählt jeder Einsatztag als eigene Tagesreise (Pauschale bei über 8 Std. Abwesenheit, je Tag eine Fahrt). Mit Übernachtung: Check-in bis Check-out. '
+    const fu = foreignUsed || [];
+    const abroadTxt = fu.length ? 'Ausland (BMF-Tabelle, Satz des Ziellands an allen Reisetagen, Kürzungen vom dortigen vollen Tagessatz): '
+      + fu.map((r) => `${r.name}${fu.filter((x) => x.name === r.name).length > 1 ? ' ab ' + fmtY(r.from) : ''} ${c2(r.full)} / ${c2(r.partial)}`).join('; ') + '. ' : '';
+    return head + abroadTxt + 'Ohne Übernachtung zählt jeder Einsatztag als eigene Tagesreise (Pauschale bei über 8 Std. Abwesenheit, je Tag eine Fahrt). Mit Übernachtung: Check-in bis Check-out. '
       + 'km: kürzeste Strecke ab Heimatadresse, hin und zurück. Bei Bahn- oder Flugticket entfällt die km-Pauschale; Tickets und Sonstiges stehen nur nachrichtlich in der Liste (als Ausgaben im Buchhaltungstool) und zählen nicht zur Summe.';
   }
   /** Übernachtung auswärts: Hotel nötig (offen, Veranstalter, selbst) oder eigenes Zimmer eingetragen. */
@@ -895,8 +924,14 @@
     return { from, to, defFrom, defTo, overnight: stay, fromRoom: !!room, early, late };
   }
   /** Verpflegungspauschale und Fahrtkosten eines Events. */
-  function travelTax(ev, rates) {
+  function travelTax(ev, rates, foreign) {
     const t = ev.travel || {};
+    // Ausland: Satz des Ziellands an allen Reisetagen (BMF: Anreise = Ort, der vor 24 Uhr erreicht wird;
+    // Abreise = letzter Tätigkeitsort; eintägig = letzter Tätigkeitsort im Ausland). Kürzungen von dessen vollem Tagessatz.
+    const country = typeof t.country === 'string' ? t.country : '';
+    const fRows = country ? (foreign || FOREIGN_RATES).filter((r) => r.name === country).sort((a, b) => a.from.localeCompare(b.from)) : [];
+    const abroad = fRows.length > 0;
+    let foreignEarly = '';
     const rg = travelRange(ev), { from, to } = rg;
     const dates = rangeDays(from, to);
     const work = new Set(eventDays(ev).map((d) => d.date));
@@ -904,10 +939,17 @@
     const under8 = daily && t.under8 === true; // Tagesreisen unter 8 Std.: keine Pauschale
     const days = dates.map((d, i) => {
       const R = rateAt(rates, d);
-      const base = under8 ? 0 : daily || dates.length === 1 || i === 0 || i === dates.length - 1 ? R.partial : R.full;
+      let full = R.full, partial = R.partial;
+      if (abroad) {
+        let F = fRows[0];
+        for (const x of fRows) if (x.from <= d) F = x;
+        if (d < fRows[0].from && !foreignEarly) foreignEarly = fRows[0].from;
+        full = F.full; partial = F.partial;
+      }
+      const base = under8 ? 0 : daily || dates.length === 1 || i === 0 || i === dates.length - 1 ? partial : full;
       let cut = 0;
-      if (!daily && t.breakfast && i > 0) cut += R.full * R.breakfast / 100;
-      if (work.has(d)) { if (t.lunch) cut += R.full * R.meal / 100; if (t.dinner) cut += R.full * R.meal / 100; }
+      if (!daily && t.breakfast && i > 0) cut += full * R.breakfast / 100;
+      if (work.has(d)) { if (t.lunch) cut += full * R.meal / 100; if (t.dinner) cut += full * R.meal / 100; }
       cut = r2(Math.min(base, cut));
       return { date: d, base, cut, amount: r2(base - cut) };
     });
@@ -928,7 +970,7 @@
     const info = r2(bahn + flug + other);
     const fahrt = kmCost;
     const cuts = [!daily && t.breakfast && 'Frühstück', t.lunch && 'Mittag', t.dinner && 'Abend'].filter(Boolean);
-    return { from, to, days, nDays: dates.length, daily, under8, overnight: rg.overnight, early: rg.early, late: rg.late, vmaAuto, vma, manual, cuts,
+    return { country: abroad ? country : '', abroad, foreignMissing: country && !abroad ? country : '', foreignEarly, from, to, days, nDays: dates.length, daily, under8, overnight: rg.overnight, early: rg.early, late: rg.late, vmaAuto, vma, manual, cuts,
       km, trips, kmTotal, kmRate, kmCost, ticket, kmReplaced: ticket && km > 0, kmAuto: Number(t.kmAuto) || 0, bahn, flug, other, info, fahrt, refund, total: r2(Math.max(0, vma + fahrt - refund)) };
   }
   /** Art eines Reisetags für Listen und Exporte. */
@@ -939,16 +981,25 @@
     if (t.early) p.push(`Außergewöhnlich frühe Anreise (${t.early + 1} Tage vor dem ersten Einsatztag)`);
     if (t.daily && t.km > 500 && !t.ticket) p.push(`Tagesreise mit ${t.km} km hin und zurück – Übernachtung vergessen? (Hotel im Event eintragen)`);
     if (t.late) p.push(`Außergewöhnlich späte Abreise (${t.late + 1} Tage nach dem letzten Einsatztag)`);
+    if (t.foreignMissing) p.push(`Keine Auslandspauschale für „${t.foreignMissing}“ hinterlegt – es gilt der Inlandssatz (Einstellungen → Auslandspauschalen)`);
+    if (t.foreignEarly) p.push(`Auslandspauschale für „${t.country}“ erst ab ${fmtY(t.foreignEarly)} hinterlegt – für frühere Tage gilt dieser Satz; älteren Satz in den Einstellungen ergänzen`);
     return p.join(' · ');
   }
   /** Events für die Reisekosten-Liste eines Jahres: Zusagen mit Rolle, nach Abfahrtsdatum. */
   function taxEvents(events, year) {
     return sortEvents(events.filter((e) => e.status === 'zusage' && !(e.travel && e.travel.skip) && travelRange(e).from.startsWith(String(year))));
   }
-  function taxSummary(events, year, rates) {
-    const rows = taxEvents(events, year).map((ev) => ({ ev, t: travelTax(ev, rates) }));
+  function taxSummary(events, year, rates, foreign) {
+    const rows = taxEvents(events, year).map((ev) => ({ ev, t: travelTax(ev, rates, foreign) }));
     const sum = (k) => r2(rows.reduce((a, r) => a + r.t[k], 0));
-    return { rows, rates: ratesIn(rates, year + '-01-01', year + '-12-31'), totals: { nDays: rows.reduce((a, r) => a + r.t.nDays, 0), vma: sum('vma'), km: sum('kmTotal'), kmCost: sum('kmCost'), bahn: sum('bahn'), flug: sum('flug'), other: sum('other'), info: sum('info'), fahrt: sum('fahrt'), refund: sum('refund'), total: sum('total') } };
+    // Auslandssätze, die in diesem Jahr tatsächlich verwendet wurden (für die Erläuterung in PDF/Excel)
+    const used = new Map();
+    for (const { t } of rows) if (t.abroad && !t.manual) for (const d of t.days) {
+      let F = null;
+      for (const x of (foreign || FOREIGN_RATES).filter((r) => r.name === t.country).sort((a, b) => a.from.localeCompare(b.from))) if (!F || x.from <= d.date) F = x;
+      if (F) used.set(F.name + '|' + F.from, F);
+    }
+    return { rows, foreignUsed: [...used.values()].sort((a, b) => a.name.localeCompare(b.name, 'de') || a.from.localeCompare(b.from)), rates: ratesIn(rates, year + '-01-01', year + '-12-31'), totals: { nDays: rows.reduce((a, r) => a + r.t.nDays, 0), vma: sum('vma'), km: sum('kmTotal'), kmCost: sum('kmCost'), bahn: sum('bahn'), flug: sum('flug'), other: sum('other'), info: sum('info'), fahrt: sum('fahrt'), refund: sum('refund'), total: sum('total') } };
   }
   /** Ziel für die Streckenberechnung: Hallenadresse, sonst Hallenname + Ort, sonst Ort. */
   function routeTarget(ev) {
@@ -969,7 +1020,7 @@
     materialWindow, materialConflicts, eventMaterial, packDue, backDue, invoiceDue, loansDue,
     TIME_RE, CAL_DEFAULTS, calendarDays, venueText, venueMaps, mapsLink,
     REPORT_LEVELS, REPORT_DISCIPLINES, guessLevel, guessDiscipline, reportDate, reportRow, reportTsv, reportDue, checklistOf, dueDate, offsetLabel, checklistRows, checklistSummary,
-    TAX_RATES, cleanRates, rateAt, ratesIn, taxNote, travelRange, travelTax, taxEvents, taxSummary, routeTarget, routeLink, dayKind, travelFlag, overnight,
+    TAX_RATES, cleanRates, rateAt, ratesIn, taxNote, FOREIGN_RATES, cleanForeign, foreignNames, travelRange, travelTax, taxEvents, taxSummary, routeTarget, routeLink, dayKind, travelFlag, overnight,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Lib = api;

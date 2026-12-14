@@ -101,12 +101,12 @@
   if (new URLSearchParams(location.search).get('autoprint') === '1') setTimeout(() => window.print(), 300);
   // ---------- Reisekosten (Steuer)
   function taxPage() {
-    const { rows, totals } = L.taxSummary(D.events, D.year, D.rates);
+    const { rows, totals, foreignUsed } = L.taxSummary(D.events, D.year, D.rates, D.foreign);
     const e2 = (n) => (Number(n) || 0).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
     const stand = new Date(D.generated).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
     const body = rows.map(({ ev, t }) => `<tr>
       <td class="date">${L.fmtY(t.from)}${t.to !== t.from ? ' – ' + L.fmtY(t.to) : ''}</td>
-      <td><b>${esc(ev.name)}</b>${ev.location ? `<div class="sub">${esc(ev.location)}</div>` : ''}<div class="sub">${t.daily ? 'Tagesreisen' : 'mit Übernachtung'}</div></td>
+      <td><b>${esc(ev.name)}</b>${ev.location ? `<div class="sub">${esc(ev.location)}</div>` : ''}<div class="sub">${t.daily ? 'Tagesreisen' : 'mit Übernachtung'}${t.abroad ? ' · Ausland: ' + esc(t.country) : ''}</div></td>
       <td class="num">${t.nDays}</td>
       <td class="num">${e2(t.vma)}<div class="sub">${t.manual ? 'eigener Betrag' : t.cuts.length ? 'gekürzt: ' + t.cuts.join(', ') : ''}</div></td>
       <td class="num">${t.km ? t.kmTotal + ' km<div class="sub">' + (t.kmReplaced ? 'durch Ticket ersetzt' : (t.trips > 1 ? t.trips + ' Fahrten · ' : '') + (t.kmRate !== null ? e2(t.kmRate) + '/km · ' : '') + e2(t.kmCost)) + '</div>' : ''}</td>
@@ -115,9 +115,9 @@
     const days = rows.map(({ ev, t }) => t.manual
       ? `<tr><td class="date">${L.fmtY(t.from)} – ${L.fmtY(t.to)}</td><td>${esc(ev.name)}</td><td>eigener Betrag</td><td></td><td></td><td class="num">${e2(t.vma)}</td></tr>`
       : t.days.map((d, i) => `<tr><td class="date">${L.fmtWd(d.date)}</td><td>${i === 0 ? esc(ev.name) : ''}</td>
-        <td>${esc(L.dayKind(t, i))}</td>
+        <td>${esc(L.dayKind(t, i) + (t.abroad ? ' · ' + t.country : ''))}</td>
         <td class="num">${e2(d.base)}</td><td class="num">${d.cut ? '−' + e2(d.cut) : ''}</td><td class="num">${e2(d.amount)}</td></tr>`).join('')).join('');
-    const note = esc(L.taxNote(D.rates, D.year));
+    const note = esc(L.taxNote(D.rates, D.year, foreignUsed));
     document.title = `Reisekosten ${D.year}`;
     document.getElementById('root').innerHTML = `
       <section class="page list-page">

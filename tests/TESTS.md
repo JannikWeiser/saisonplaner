@@ -26,6 +26,7 @@ Sie laufen **automatisch vor jedem Deploy** (`cd worker && npm run deploy`). Sch
 | `security.test.js` | Schreibschutz (CSRF), keine Google-Geheimnisse/Passwort-Hashes im Browser, Sicherheits-Header (CSP ohne unsafe-inline), Teilen-Worker liefert nur Teilen-Seiten, geteilte Checkliste ohne Preise/Notizen/Kontakte/Hotel, Sperre nach 5 Fehlversuchen auch bei parallelen Angriffen, Kalender-Abo nur mit Passwort und ohne Preise, PDF ohne Preise wirklich ohne Preise, Google nur mit eigenem Kalender-Scope |
 | `core.test.js` | Events/Checklisten/Vorlagen, Teilen-Ablauf (Passwort, neuer Link, Reset), Kalender, statische Dateien |
 | `reise.test.js` | Reisekosten: Übernachtung vs. Tagesreise, Kürzungen, km, Excel/PDF-Inhalt ohne Notizen/Preise, Kalender „nur Name & Ort“ als ein Eintrag |
+| `foreign.test.js` | Ausland: BMF-Sätze 2026 exakt vorbelegt, Satz des Ziellands an allen Reisetagen, Kürzungen vom Landessatz, „gültig ab“, Hinweis bei fehlendem Satz, Excel/PDF mit Land |
 | `rates.test.js` | Pauschalen mit „gültig ab“: Satz je Tag, km am Abfahrtstag, Wechsel im Jahr, Bereinigung |
 | `features.test.js` | Festgelegte Entscheidungen: „Heute“ nach Systemzeit bzw. eingestellter Zeitzone, eigene Angaben, Standard-Pauschalen, kein „keine Steuerberatung“-Hinweis, Tickets nur nachrichtlich, Übernachtungsregeln |
 | `team.test.js`, `mail.test.js` | Team, Zimmer, Officialmail und Nachrichten-Vorlagen |
@@ -46,3 +47,4 @@ Sie laufen **automatisch vor jedem Deploy** (`cd worker && npm run deploy`). Sch
 | 2026-12-14 | `security.test.js` (neu) | Kalender ohne Ansprechpartner/Kontaktdaten | Entscheidung Inhaber: keine Namen im Kalender |
 | 2026-12-14 | `next.test.js`, `mail.test.js` Testdaten | echter Name → erfundener Name „Max Mustermann“, Prüfungen unverändert | Regel 5 (nur erfundene Daten), Vorbereitung zum Weitergeben |
 | 2026-12-14 | `setup.test.js` (neu) | Einrichtung für andere | Weitergabe per `npm run setup`; `access.test.js` unverändert, prüft weiter die lokale `worker/wrangler.jsonc` |
+| 2026-12-14 | `foreign.test.js` (neu) | Auslandspauschalen | Entscheidung Inhaber: Ländertabelle, BMF-Regel |

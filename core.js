@@ -79,6 +79,7 @@ function normalizeSettingsInner(s) {
     myName: str(s.myName, 120),
     homeAddress: str(s.homeAddress, 300),
     taxRates: Lib.cleanRates(s.taxRates),
+    foreignRates: Lib.cleanForeign(s.foreignRates),
     timeZone: Lib.validZone(s.timeZone) ? s.timeZone : '', // leer = Gerätezeit
     deviceTz: Lib.validZone(s.deviceTz) ? s.deviceTz : '', // vom Browser gemeldet, für den Server
     features: { travel: bool(s.features?.travel, true), material: bool(s.features?.material, true) },
@@ -209,6 +210,7 @@ function cleanTravel(t) {
     km: Math.round(n(t.km, 20000)), bahn: n(t.bahn, 50000), flug: n(t.flug, 50000), other: n(t.other, 50000), refund: n(t.refund, 100000),
     from: Lib.isValidIso(t.from) ? t.from : '', to: Lib.isValidIso(t.to) ? t.to : '',
     breakfast: t.breakfast === true, lunch: t.lunch === true, dinner: t.dinner === true, skip: t.skip === true, under8: t.under8 === true,
+    country: str(t.country, 80), // leer = Inland, sonst Name aus den Auslandspauschalen
   };
   const v = Number(t.vma);
   if (t.vma !== null && t.vma !== undefined && t.vma !== '' && Number.isFinite(v) && v >= 0) out.vma = Math.min(10000, Math.round(v * 100) / 100);
@@ -587,24 +589,24 @@ function buildXlsx(sheets) {
 /** Reisekosten eines Jahres als Excel: Übersicht je Event und Verpflegung je Tag. */
 function buildTaxXlsx(db, year) {
   const rates = db.settings.taxRates;
-  const { rows, totals } = Lib.taxSummary(db.events, year, rates);
+  const { rows, totals, foreignUsed } = Lib.taxSummary(db.events, year, rates, db.settings.foreignRates);
   const kmHint = (t) => (t.km && !t.ticket ? (t.kmRate !== null ? t.kmRate.toFixed(2).replace('.', ',') + ' €/km' : 'km-Satz wechselt') : '');
   const E = (v, bold) => ({ v, s: bold ? 4 : 2 });
   const head = ['Abfahrt', 'Rückkehr', 'Event', 'Ort', 'Tage', 'Verpflegung', 'Hinweis', 'km (Pkw, gesamt)', 'km-Pauschale', 'Bahn (nachrichtlich)', 'Flug (nachrichtlich)', 'Sonstiges (nachrichtlich)', 'Fahrtkosten (Pauschale)', 'Erstattet', 'Summe'];
   const r1 = [head.map((h) => ({ v: h, s: 1 }))];
   for (const { ev, t } of rows) {
-    r1.push([{ d: t.from }, { d: t.to }, ev.name, ev.location || '', t.nDays, E(t.vma), [t.manual ? 'eigener Betrag' : t.cuts.length ? 'gekürzt: ' + t.cuts.join(', ') : '', t.daily ? `${t.trips} Tagesreise(n)${t.under8 ? ', unter 8 Std.' : ''}` : 'mit Übernachtung', kmHint(t)].filter(Boolean).join(' · '),
+    r1.push([{ d: t.from }, { d: t.to }, ev.name, ev.location || '', t.nDays, E(t.vma), [t.manual ? 'eigener Betrag' : t.cuts.length ? 'gekürzt: ' + t.cuts.join(', ') : '', t.daily ? `${t.trips} Tagesreise(n)${t.under8 ? ', unter 8 Std.' : ''}` : 'mit Übernachtung', t.abroad ? 'Ausland: ' + t.country : '', kmHint(t)].filter(Boolean).join(' · '),
       t.kmTotal || '', E(t.kmCost), E(t.bahn), E(t.flug), E(t.other), E(t.fahrt), E(t.refund), E(t.total)]);
   }
   const n = rows.length + 1, sum = (col) => ({ f: `SUM(${col}2:${col}${n})`, s: 4 });
   r1.push(['', '', { v: 'Summe', s: 1 }, '', { f: `SUM(E2:E${n})`, v: totals.nDays, s: 1 }, { ...sum('F'), v: totals.vma }, '', { f: `SUM(H2:H${n})`, v: totals.km, s: 1 },
     { ...sum('I'), v: totals.kmCost }, { ...sum('J'), v: totals.bahn }, { ...sum('K'), v: totals.flug }, { ...sum('L'), v: totals.other }, { ...sum('M'), v: totals.fahrt }, { ...sum('N'), v: totals.refund }, { ...sum('O'), v: totals.total }]);
-  r1.push([], [{ v: Lib.taxNote(rates, year), s: 5 }]);
+  r1.push([], [{ v: Lib.taxNote(rates, year, foreignUsed), s: 5 }]);
   const KIND = Lib.dayKind;
   const r2 = [['Datum', 'Event', 'Art', 'Pauschale', 'Kürzung', 'Betrag'].map((h) => ({ v: h, s: 1 }))];
   for (const { ev, t } of rows) {
     if (t.manual) { r2.push([{ d: t.from }, ev.name, `eigener Betrag (${Lib.fmtY(t.from)} – ${Lib.fmtY(t.to)})`, '', '', E(t.vma)]); continue; }
-    t.days.forEach((d, i) => r2.push([{ d: d.date }, ev.name, KIND(t, i), E(d.base), d.cut ? E(-d.cut) : '', E(d.amount)]));
+    t.days.forEach((d, i) => r2.push([{ d: d.date }, ev.name, KIND(t, i) + (t.abroad ? ' · ' + t.country : ''), E(d.base), d.cut ? E(-d.cut) : '', E(d.amount)]));
   }
   const n2 = r2.length;
   r2.push(['', { v: 'Summe', s: 1 }, '', '', '', { f: `SUM(F2:F${n2})`, v: totals.vma, s: 4 }]);
@@ -627,7 +629,7 @@ function printHtml(template, db, year, prices) {
 /** Druckansicht der Reisekosten: nur die Felder, die die Berechnung braucht. */
 function printTaxHtml(template, db, year) {
   const pick = (e) => ({ id: e.id, name: e.name, location: e.location, start: e.start, end: e.end, aufbauDays: e.aufbauDays, anreise: e.anreise, status: e.status, travel: e.travel, hotel: { status: e.hotel.status, from: e.hotel.from || '', to: e.hotel.to || '' } });
-  const payload = { kind: 'steuer', year, rates: db.settings.taxRates, generated: new Date().toISOString(), events: Lib.taxEvents(db.events, year).map(pick) };
+  const payload = { kind: 'steuer', year, rates: db.settings.taxRates, foreign: db.settings.foreignRates, generated: new Date().toISOString(), events: Lib.taxEvents(db.events, year).map(pick) };
   const json = JSON.stringify(payload).replace(/</g, '\\u003c');
   return template.replace('__DATA__', () => json);
 }

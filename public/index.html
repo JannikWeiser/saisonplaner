@@ -195,6 +195,13 @@
           <button type="button" class="btn ghost sm" id="rate-add">+ Neuer Satz</button>
         </div>
 
+        <div class="card pad travel-only" id="foreign-card">
+          <h2>Auslandspauschalen (Verpflegung)</h2>
+          <p class="muted small">Für Wettkämpfe im Ausland: im Event unter „Fahrt &amp; Steuer“ das Land wählen, dann gilt an allen Reisetagen dessen Satz, Kürzungen für Mahlzeiten vom dortigen vollen Tagessatz. Vorausgefüllt aus dem BMF-Schreiben vom 05.12.2025 (gültig ab 01.01.2026). Die Sätze ändern sich jährlich: dann eine neue Zeile mit gleichem Namen und neuem „gültig ab“ anlegen, die alten stehen lassen. Weitere Länder aus der BMF-Tabelle „Verpflegungsmehraufwendungen im Ausland“ ergänzen.</p>
+          <div class="rate-wrap"><table class="price-table rate-table foreign-table" id="foreign-table"></table></div>
+          <button type="button" class="btn ghost sm" id="foreign-add">+ Land / Satz</button>
+        </div>
+
         <div class="card pad">
           <h2>Kalender</h2>
           <label class="field">
@@ -412,6 +419,7 @@
           <legend>Fahrt &amp; Steuer</legend>
           <p class="muted small">Für die Reisekosten-Liste (Finanzen). Mit Hotel zählt die Reise von Check-in bis Check-out; ohne Hotel ist jeder Einsatztag eine eigene Tagesreise (14 € bei über 8 Std., je Tag eine Fahrt). „Berechnen“ nimmt die kürzeste Autostrecke ab deiner Heimatadresse, hin und zurück. Ein Bahn- oder Flugticket ersetzt die km-Pauschale; Tickets und Sonstiges stehen nur nachrichtlich in der Liste (sie liegen als Ausgaben im Buchhaltungstool).</p>
           <p class="small" id="travel-route-note" hidden></p>
+          <label class="field inline-field"><span>Land <small class="muted">(für die Verpflegungspauschale)</small></span><select name="travel.country" id="ev-country"></select></label>
           <div class="grid3 travel-grid">
             <label class="field"><span>Pkw: km hin + zurück</span><span class="km-input"><input name="travel.km" type="number" min="0" step="1" inputmode="numeric"><button type="button" class="btn ghost sm" id="ev-route">Berechnen</button></span><input type="hidden" name="travel.kmAuto"></label>
             <label class="field"><span>Bahntickets <small class="muted">nachrichtlich</small></span><span class="euro-input"><input name="travel.bahn" type="number" min="0" step="0.01" inputmode="decimal"><i>€</i></span></label>
@@ -427,7 +435,7 @@
             <label class="check"><input type="checkbox" name="travel.breakfast"> Frühstück</label>
             <label class="check"><input type="checkbox" name="travel.lunch"> Mittag</label>
             <label class="check"><input type="checkbox" name="travel.dinner"> Abend</label></div>
-          <label class="field inline-field"><span>Verpflegung: eigener Betrag <small class="muted">(z. B. Ausland, sonst leer)</small></span><span class="euro-input"><input name="travel.vma" type="number" min="0" step="0.01" inputmode="decimal" id="ev-vma"><i>€</i></span></label>
+          <label class="field inline-field"><span>Verpflegung: eigener Betrag <small class="muted">(nur in Sonderfällen, sonst leer)</small></span><span class="euro-input"><input name="travel.vma" type="number" min="0" step="0.01" inputmode="decimal" id="ev-vma"><i>€</i></span></label>
           <div class="pay-total"><span id="travel-formula"></span><strong id="travel-total"></strong></div>
           <label class="check" id="travel-under8"><input type="checkbox" name="travel.under8"> Tagesreisen unter 8 Std. – keine Verpflegungspauschale</label>
           <label class="check"><input type="checkbox" name="travel.skip"> Nicht in die Reisekosten-Liste</label>
