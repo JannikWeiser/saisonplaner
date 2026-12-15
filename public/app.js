@@ -1069,7 +1069,7 @@ function renderGuests() {
     ${guests.length || (todos && todos.length) ? `<h4 class="guest-h">Gemeinsame Liste</h4>
     ${todos === null ? '<p class="muted small">Wird geladen …</p>' : `<ul class="cl-list">${todos.map((t) => `<li class="cl-item ${t.done ? 'done' : ''}" data-tid="${esc(t.id)}">
       <input type="checkbox" data-t="toggle" ${t.done ? 'checked' : ''} aria-label="Erledigt"><span class="cl-text">${esc(t.text)}</span>
-      <span class="cl-due"><small>${esc(t.by === 'owner' ? 'Ich' : t.name)}</small></span>
+      <span class="cl-due"><small>${esc(t.by === 'owner' ? 'Ich' : t.name || 'Entfernte Person')}</small></span>
       <button type="button" class="icon-btn" data-t="del" title="Eintrag löschen" aria-label="Eintrag löschen">✕</button></li>`).join('') || '<li class="empty muted small">Noch keine Einträge.</li>'}</ul>
     <div class="cl-add"><input id="gtodo-text" maxlength="300" placeholder="Eintrag für alle …" aria-label="Eintrag für alle"><button type="button" class="btn ghost" id="gtodo-add">Eintragen</button></div>`}` : ''}`;
 }
@@ -1122,7 +1122,7 @@ async function guestAction(e) {
       S.newGuestPw = { gid, pw };
     } else if (b.dataset.g === 'del') {
       const g = ((findEvent(o.id) || {}).guests || []).find((x) => x.id === gid);
-      if (!confirm(`${g ? g.name : 'Person'} entfernen? Link und Passwort funktionieren danach nicht mehr. Ihre Einträge in der gemeinsamen Liste bleiben.`)) return;
+      if (!confirm(`${g ? g.name : 'Person'} entfernen? Link und Passwort funktionieren danach nicht mehr. Ihre Einträge in der gemeinsamen Liste bleiben, aber ohne ihren Namen.`)) return;
       setData(await api('DELETE', `${base}/${gid}`));
       toast('Entfernt');
     } else return;

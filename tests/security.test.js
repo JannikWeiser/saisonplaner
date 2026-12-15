@@ -35,6 +35,13 @@ async function call(c, method, path, body, headers = H, host = 'https://planer.t
   assert.strictEqual(db.events.length, 0);
 
   // ---------- Ungültige Anfragen: 400 statt Serverfehler
+  // gültiges JSON, aber kein Objekt: nie Serverfehler (ergänzt 15.12.2026)
+  for (const bad of ['null', '5', '"x"', '[]', 'true']) {
+    for (const [m, p] of [['POST', '/api/events'], ['PUT', '/api/settings'], ['POST', '/api/import'], ['POST', '/api/blockers']])
+      assert.ok((await call(ctx, m, p, bad, H)).status < 500, `Serverfehler bei ${m} ${p} mit ${bad}`);
+    for (const p of ['/teilen/api/' + 'Q'.repeat(40), '/teilen/api/' + 'Q'.repeat(40) + '/todo'])
+      assert.ok((await call(pub, 'POST', p, bad, H, 'https://teilen.test')).status < 500, `Serverfehler öffentlich ${p} mit ${bad}`);
+  }
   assert.strictEqual((await call(ctx, 'POST', '/api/events', '{kaputt', H)).status, 400);
   assert.strictEqual((await call(ctx, 'PUT', '/api/settings', 'x'.repeat(2e6 + 10), H)).status, 400);
 

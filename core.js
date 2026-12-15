@@ -1042,6 +1042,17 @@ function cleanGuestTodos(raw) {
     .slice(0, GTODO_MAX).map((t) => ({ id: t.id, text: str(t.text, 300), by: midOk(t.by) ? t.by : 'owner', name: str(t.name, 80), done: t.done === true, at: str(t.at, 30) }));
 }
 async function loadGuestTodos(store, evId) { return store.getKv ? cleanGuestTodos(await store.getKv(guestTodoKey(evId))) : []; }
+/** Sicherung inkl. gemeinsamer Listen (liegen getrennt vom Event). */
+async function withGuestTodos(store, db) {
+  const guestTodos = {};
+  if (store.getKv) for (const e of db.events) { const items = await loadGuestTodos(store, e.id); if (items.length) guestTodos[e.id] = items; }
+  return { ...db, guestTodos };
+}
+/** Listen aus einer Sicherung zurückschreiben. Ältere Sicherungen ohne Listen lassen die vorhandenen unberührt. */
+async function restoreGuestTodos(store, db, map) {
+  if (!store.putKv || !map || typeof map !== 'object' || Array.isArray(map)) return;
+  for (const e of db.events) await store.putKv(guestTodoKey(e.id), { items: cleanGuestTodos({ items: map[e.id] }) });
+}
 const newItemId = () => Array.from(crypto.getRandomValues(new Uint8Array(10)), (b) => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join('');
 /** Eintrag ändern. who = { id, name, owner }. Gibt eine Fehlermeldung zurück oder null. */
 function applyGuestTodo(items, op, who) {
@@ -1087,7 +1098,7 @@ function guestView(ev, g, settings, todos) {
       maps: hotelAddr || h.name ? Lib.mapsLink([h.name, hotelAddr].filter(Boolean).join(', ')) : '' } : null,
     docs: [d.folder && { name: 'Ordner', url: d.folder }, d.folder2 && { name: 'Ordner 2', url: d.folder2 }]
       .filter(Boolean).concat((d.links || []).map((x) => ({ name: x.name || 'Link', url: x.url }))),
-    todos: todos.map((t) => ({ id: t.id, text: t.text, name: t.by === 'owner' ? (settings.myName || 'Organisation') : t.name, done: t.done, at: t.at, mine: t.by === g.id })),
+    todos: todos.map((t) => ({ id: t.id, text: t.text, name: t.by === 'owner' ? (settings.myName || 'Organisation') : t.name || 'Entfernte Person', done: t.done, at: t.at, mine: t.by === g.id })),
   };
 }
 
@@ -1240,7 +1251,8 @@ async function routeKm(home, to, store) {
 async function readJson(request) {
   const t = await request.text();
   if (t.length > 2e6) throw new Error('Anfrage zu groß');
-  return t ? JSON.parse(t) : {};
+  const v = t ? JSON.parse(t) : {};
+  return v && typeof v === 'object' && !Array.isArray(v) ? v : {};
 }
 
 /**
@@ -1376,7 +1388,15 @@ async function route(request, ctx) {
       } else if (gid) {
         const g = ev.guests.find((x) => x.id === gid);
         if (!g) return fail(404, 'Person nicht gefunden');
-        if (method === 'DELETE') ev.guests = ev.guests.filter((x) => x !== g);
+        if (method === 'DELETE') {
+          ev.guests = ev.guests.filter((x) => x !== g);
+          // Datenschutz: Einträge bleiben für die Organisation, aber ohne Namen der entfernten Person
+          const items = await loadGuestTodos(store, ev.id);
+          if (items.some((t) => t.by === g.id)) {
+            for (const t of items) if (t.by === g.id) { t.by = 'removed'; t.name = ''; }
+            await store.putKv(guestTodoKey(ev.id), { items });
+          }
+        }
         else if (method === 'PUT') {
           const b = await readJson(request);
           if ('name' in b) g.name = str(b.name, 80) || g.name;
@@ -1429,8 +1449,9 @@ async function route(request, ctx) {
     const raw = await readJson(request);
     if (!raw || !Array.isArray(raw.events) || !Array.isArray(raw.blockers)) return fail(400, 'Das ist keine Sicherung des Saisonplaners');
     const db = normalizeDb(raw);
-    if (store.putKv) await store.putKv('preimport', { at: new Date().toISOString(), db: await store.load() });
+    if (store.putKv) await store.putKv('preimport', { at: new Date().toISOString(), db: await withGuestTodos(store, await store.load()) });
     await store.replaceAll(db);
+    await restoreGuestTodos(store, db, raw.guestTodos);
     await ctx.afterChange?.();
     return json({ imported: { events: db.events.length, blockers: db.blockers.length }, ...(await fullData()) });
   }
@@ -1438,7 +1459,9 @@ async function route(request, ctx) {
   if (p === '/api/import/undo' && method === 'POST' && store.getKv) {
     const snap = await store.getKv('preimport');
     if (!snap || !snap.db) return fail(404, 'Kein Stand vor dem Import vorhanden');
-    await store.replaceAll(normalizeDb(snap.db));
+    const before = normalizeDb(snap.db);
+    await store.replaceAll(before);
+    await restoreGuestTodos(store, before, snap.db.guestTodos);
     await store.putKv('preimport', null);
     await ctx.afterChange?.();
     return json(await fullData());
@@ -1556,7 +1579,7 @@ async function route(request, ctx) {
       return file(pdf, 'application/pdf', name, true);
     }
     if (p === '/export/backup') {
-      return file(JSON.stringify({ app: 'saisonplaner', exported: new Date().toISOString(), ...db }, null, 2), 'application/json; charset=utf-8', `saisonplaner-backup-${Lib.todayIso()}.json`);
+      return file(JSON.stringify({ app: 'saisonplaner', exported: new Date().toISOString(), ...(await withGuestTodos(store, db)) }, null, 2), 'application/json; charset=utf-8', `saisonplaner-backup-${Lib.todayIso()}.json`);
     }
   }
   if (p === '/print' && method === 'GET') {
@@ -1574,5 +1597,5 @@ async function route(request, ctx) {
 
 module.exports = {
   Lib, defaultSettings, normalizeSettings, normalizeDb, cleanEvent, cleanBlocker,
-  calendarItems, taskItems, applyTaskDone, encryptBackup, backupJson, buildIcs, buildCsv, buildXlsx, buildTaxXlsx, printHtml, printTaxHtml, zipStore, crc32, Google, runGoogleSync, googleStatus, handle, sharedView, guestView, cleanGuests, cleanGuestTodos, applyGuestTodo, searchPlaces,
+  calendarItems, taskItems, applyTaskDone, encryptBackup, backupJson, buildIcs, buildCsv, buildXlsx, buildTaxXlsx, printHtml, printTaxHtml, zipStore, crc32, Google, runGoogleSync, googleStatus, handle, sharedView, guestView, withGuestTodos, cleanGuests, cleanGuestTodos, applyGuestTodo, searchPlaces,
 };

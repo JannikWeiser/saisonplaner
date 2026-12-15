@@ -77,7 +77,7 @@ async function sendBackup(env, store) {
   const k = await store.getKv('backupKey');
   if (!k || !k.key) return { error: 'Kein Backup-Passwort gesetzt' };
   if (!env.MAIL || !env.BACKUP_FROM || !env.BACKUP_TO) return { error: 'Mailversand nicht eingerichtet' };
-  const db = await store.load();
+  const db = await core.withGuestTodos(store, await store.load());
   const day = new Date().toISOString().slice(0, 10);
   try {
     const att = await core.encryptBackup(db, k);

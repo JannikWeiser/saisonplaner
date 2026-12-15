@@ -138,6 +138,31 @@ const todo = (token, body) => call(pub, 'POST', '/teilen/api/' + token + '/todo'
   await call(ctx, 'DELETE', `/api/events/${id}/guests/${anna.id}`);
   assert.strictEqual((await open(anna.token, { session: sessA })).status, 403);
   assert.strictEqual((await open(anna.token, { password: 'anna-pass-123' })).status, 403);
+  // Datenschutz: ihre Einträge bleiben, aber ohne Namen (ergänzt 15.12.2026)
+  assert.ok(kv.get('gtodo:' + id).items.filter((t) => t.text.startsWith('n')).every((t) => t.by === 'removed' && t.name === ''));
+  assert.ok(!JSON.stringify(kv.get('gtodo:' + id)).includes('Anna'), 'Name der entfernten Person gelöscht');
+  r = await open(ben.token, { password: 'ben-neu-7890' });
+  assert.ok(r.j.todos.some((t) => t.name === 'Entfernte Person') && !r.t.includes('Anna'));
+
+  // ---------- Sicherung enthält die gemeinsamen Listen (ergänzt 15.12.2026)
+  const listBefore = kv.get('gtodo:' + id).items.length;
+  r = await call(ctx, 'GET', '/export/backup');
+  const bk = JSON.parse(r.t);
+  assert.strictEqual(bk.guestTodos[id].length, listBefore);
+  kv.set('gtodo:' + id, { items: [] });
+  assert.strictEqual((await call(ctx, 'POST', '/api/import', bk)).status, 200);
+  assert.strictEqual(kv.get('gtodo:' + id).items.length, listBefore, 'Import stellt die Liste wieder her');
+  // ältere Sicherung ohne Listen lässt vorhandene Listen unberührt
+  const { guestTodos: _gt, ...oldBk } = bk;
+  assert.strictEqual((await call(ctx, 'POST', '/api/import', oldBk)).status, 200);
+  assert.strictEqual(kv.get('gtodo:' + id).items.length, listBefore);
+  // Rückgängig nach Import mit leerer Liste bringt sie zurück
+  assert.strictEqual((await call(ctx, 'POST', '/api/import', { ...bk, guestTodos: {} })).status, 200);
+  assert.strictEqual(kv.get('gtodo:' + id).items.length, 0);
+  assert.strictEqual((await call(ctx, 'POST', '/api/import/undo', {})).status, 200);
+  assert.strictEqual(kv.get('gtodo:' + id).items.length, listBefore, 'Rückgängig stellt die Liste wieder her');
+  // Verschlüsselte Mail-Sicherung nimmt sie ebenfalls mit
+  assert.ok((await core.withGuestTodos(store, db)).guestTodos[id].length === listBefore);
 
   // ---------- Die öffentliche Adresse erreicht die Verwaltung nie
   for (const [m, p] of [['GET', `/api/events/${id}/guesttodos`], ['POST', `/api/events/${id}/guests`], ['DELETE', `/api/events/${id}/guests/${ben.id}`]])
