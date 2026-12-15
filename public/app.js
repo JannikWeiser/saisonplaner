@@ -524,7 +524,10 @@ async function saveExtra(list) {
   if (!list) {
     const shown = [...$$('#extra-table tr[data-xid]')].map((tr) => {
       const v = (k) => tr.querySelector(`[data-k=${k}]`).value;
-      return { id: tr.dataset.xid, date: v('date'), name: v('name').trim(), amount: Number(v('amount')) || 0, status: v('status') };
+      // Halb ausgefülltes oder geleertes Datum: bisheriges Datum behalten – die Zeile darf nie still verschwinden
+      const prev = (st.extraIncome || []).find((x) => x.id === tr.dataset.xid);
+      const date = L.isValidIso(v('date')) ? v('date') : prev ? prev.date : '';
+      return { id: tr.dataset.xid, date, name: v('name').trim(), amount: Number(v('amount')) || 0, status: v('status') };
     }).filter((x) => L.isValidIso(x.date));
     const ids = new Set([...$$('#extra-table tr[data-xid]')].map((tr) => tr.dataset.xid));
     list = (st.extraIncome || []).filter((x) => !ids.has(x.id)).concat(shown);
@@ -1659,7 +1662,11 @@ async function saveMaterialSettings(rerender) {
   const materials = [...$$('#mat-table tr[data-mid]')].map((tr) => ({ id: tr.dataset.mid, name: tr.querySelector('[data-k=name]').value.trim() || 'Material', qty: Number(tr.querySelector('[data-k=qty]').value) || 1 }));
   const loans = [...$$('#loan-table tr[data-lid]')].map((tr) => {
     const v = (k) => tr.querySelector(`[data-k=${k}]`);
-    return { id: tr.dataset.lid, mid: v('mid').value, qty: Number(v('qty').value) || 1, to: v('to').value.trim(), start: v('start').value, end: v('end').value || v('start').value, back: v('back').checked };
+    // Halb ausgefülltes oder geleertes Datum: bisheriges Datum behalten – ein Verleih darf nie still verschwinden
+    const prev = (S.data.settings.loans || []).find((x) => x.id === tr.dataset.lid) || {};
+    const start = L.isValidIso(v('start').value) ? v('start').value : prev.start || '';
+    const end = L.isValidIso(v('end').value) ? v('end').value : v('end').validity.badInput ? prev.end || start : start;
+    return { id: tr.dataset.lid, mid: v('mid').value, qty: Number(v('qty').value) || 1, to: v('to').value.trim(), start, end, back: v('back').checked };
   }).filter((l) => l.start);
   try {
     setData(await api('PUT', '/api/settings', { materials, loans, materialBuffer: Number($('#mat-buffer').value) || 0 }));
@@ -1953,7 +1960,9 @@ async function saveEvent(e) {
       const names = halfDone.map((el) => { const lb = el.closest('label') ? el.closest('label').cloneNode(true) : null; if (lb) lb.querySelectorAll('button, small, input, select, textarea').forEach((x) => x.remove()); return ((lb && lb.textContent.trim()) || el.name).split('\n')[0].trim(); });
       S.halfNote = 'Unvollständiges Datum geleert: ' + names.join(', ');
     }
-    const bad = [...$('#event-form').elements].find((el) => el.name && !el.disabled && !el.checkValidity());
+    // Nur echte Fehler blockieren: eine „krumme“ Zahl (z. B. 270,50 € oder 123,5 km bei step=1) ist erlaubt, der Server rundet wo nötig.
+    const onlyStep = (el) => { const v = el.validity; return v.stepMismatch && !v.badInput && !v.valueMissing && !v.rangeUnderflow && !v.rangeOverflow && !v.typeMismatch && !v.patternMismatch && !v.tooLong && !v.customError; };
+    const bad = [...$('#event-form').elements].find((el) => el.name && !el.disabled && !el.checkValidity() && !onlyStep(el));
     if (bad) {
       const fs = bad.closest('fieldset[data-fold]');
       if (fs) setFold(fs, true);
