@@ -128,7 +128,7 @@ async function call(c, method, path, body, headers = H, host = 'https://planer.t
   assert.ok(r.t.includes('BEGIN:VCALENDAR') && r.t.includes('Lead Cup'));
   for (const bad of ['98761', '87651', '76541', '65431', 'GEHEIMNOTIZ', '€']) assert.ok(!r.t.includes(bad), 'Abo enthält ' + bad);
   assert.strictEqual((await call(pub, 'GET', feedPath, undefined, basic('jemand', feedPw), 'https://teilen.test')).status, 401, 'falscher Benutzer');
-  assert.strictEqual((await call(pub, 'GET', feedPath.replace(/.\.ics$/, 'A.ics'), undefined, basic('planer', feedPw), 'https://teilen.test')).status, 404);
+  assert.strictEqual((await call(pub, 'GET', feedPath.replace(/(.)\.ics$/, (_, c) => (c === 'A' ? 'B' : 'A') + '.ics'), undefined, basic('planer', feedPw), 'https://teilen.test')).status, 404);
   const ftries = await Promise.all(Array.from({ length: 25 }, (_, i) => call(pub, 'GET', feedPath, undefined, basic('planer', 'falsch' + i), 'https://teilen.test')));
   assert.ok(ftries.filter((x) => x.status === 401).length <= 10, 'Abo: höchstens 10 Versuche');
   assert.strictEqual((await call(pub, 'GET', feedPath, undefined, basic('planer', feedPw), 'https://teilen.test')).status, 429, 'Abo gesperrt');

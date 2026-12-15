@@ -18,7 +18,7 @@ const call = async (c, method, path, body, headers = H) => {
 };
 (async () => {
   // Event anlegen als JP
-  let r = await call(ctx, 'POST', '/api/events', { name: 'DM Lead', location: 'Augsburg', start: '2027-05-15', end: '2027-05-16', role: 'jury', meldeschluss: '2027-05-01', dayRate: 999, notes: 'GEHEIM', contact: { name: 'Herr X' } });
+  let r = await call(ctx, 'POST', '/api/events', { name: 'DM Lead', location: 'Augsburg', start: '2027-05-15', end: '2027-05-16', role: 'jury', meldeschluss: '2027-05-01', dayRate: 97531, notes: 'GEHEIM', contact: { name: 'Herr X' } });
   assert.equal(r.status, 200); const id = r.j.event.id;
   assert.equal(r.j.event.meldeschluss, '2027-05-01');
   assert.equal(r.j.event.checklist, null); // virtuell aus Vorlage
@@ -48,7 +48,7 @@ const call = async (c, method, path, body, headers = H) => {
   assert.ok(ics.includes('DTSTART;TZID=Europe/Berlin:20270511T190000'));
   assert.ok(ics.includes('DTEND;TZID=Europe/Berlin:20270511T200000'));
   assert.ok(/SUMMARY:Briefing Schiedsrichter – DM Lead/.test(ics));
-  assert.ok(!ics.includes('999') && !ics.includes('GEHEIM'));
+  assert.ok(!ics.includes('97531') && !ics.includes('GEHEIM'));
   const bi = core.calendarItems(db).find((x) => x.time);
   assert.ok(/^[a-v0-9]{5,}$/.test('sp' + bi.pid), 'Google-ID gültig');
   const gb = await core.Google.body(bi);
@@ -120,7 +120,7 @@ const call = async (c, method, path, body, headers = H) => {
   r = await call(pub, 'POST', '/teilen/api/' + token, { password: 'geheim123' }); assert.equal(r.status, 200);
   const { session: _s, ...shown } = r.j;
   const txt = JSON.stringify(shown);
-  for (const leak of ['999', 'GEHEIM', 'Herr X', 'hash', 'salt', 'token', 'invoice', 'dayRate', 'Kommentar', 'report', 'vlLink']) assert.ok(!txt.includes(leak), 'Leak: ' + leak);
+  for (const leak of ['97531', 'GEHEIM', 'Herr X', 'hash', 'salt', 'token', 'invoice', 'dayRate', 'Kommentar', 'report', 'vlLink']) assert.ok(!txt.includes(leak), 'Leak: ' + leak);
   assert.equal(r.j.hotel, null, 'Hotel nur mit Freigabe');
   assert.equal(r.j.items.length, 7); assert.equal(r.j.name, 'DM Lead 2027'); assert.ok(r.j.items.some((i) => i.done));
   // Sperre nach 5 Fehlversuchen

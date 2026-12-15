@@ -448,11 +448,13 @@
 
         <fieldset class="block" id="fs-docs" data-fold>
           <legend>Dokumente &amp; Ordner</legend>
-          <p class="muted small">Links zu OneDrive, Google Drive oder Webseiten. Die Dateien bleiben dort – der Planer speichert nur den Link (nur https).</p>
+          <p class="muted small">Links zu OneDrive, Google Drive oder Webseiten. Die Dateien bleiben dort – der Planer speichert nur den Link (nur https). Eingeladene Personen sehen nur, was mit „Für Eingeladene“ angehakt ist – Verträge, Buchungen oder Ordner mit Rechnungen nicht freigeben.</p>
           <label class="field"><span>Ordner</span>
             <span class="link-input"><input name="docs.folder" type="url" maxlength="2000" placeholder="https://… OneDrive- oder Google-Drive-Ordner"><a class="btn ghost" id="ev-folder-open" target="_blank" rel="noopener noreferrer">Öffnen ↗</a></span></label>
+          <label class="check small doc-guest"><input type="checkbox" name="docs.folderGuest"> Für Eingeladene sichtbar</label>
           <label class="field"><span>Zweiter Ordner <small class="muted">(optional)</small></span>
             <span class="link-input"><input name="docs.folder2" type="url" maxlength="2000" placeholder="https://…"><a class="btn ghost" id="ev-folder2-open" target="_blank" rel="noopener noreferrer">Öffnen ↗</a></span></label>
+          <label class="check small doc-guest"><input type="checkbox" name="docs.folder2Guest"> Für Eingeladene sichtbar</label>
           <div id="ev-docs"></div>
           <div class="btn-row"><button type="button" class="btn ghost sm" id="ev-doc-add">+ Dokument</button></div>
           <datalist id="dl-docs"><option value="Ausschreibung"><option value="Zeitplan"><option value="Startliste"><option value="Ergebnisse"><option value="Regelwerk"><option value="Hotelbuchung"><option value="Vertrag"><option value="Protokoll"></datalist>

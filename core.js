@@ -235,9 +235,12 @@ function cleanDocs(d) {
   return {
     folder: httpsUrl(d.folder, 2000),
     folder2: httpsUrl(d.folder2, 2000),
+    // Für eingeladene Personen nur, was ausdrücklich freigegeben ist (Standard: nein)
+    folderGuest: d.folderGuest === true,
+    folder2Guest: d.folder2Guest === true,
     links: (Array.isArray(d.links) ? d.links : []).filter((x) => x && typeof x === 'object').map((x) => ({
       id: midOk(x.id) ? x.id : Math.random().toString(36).slice(2, 10),
-      name: str(x.name, 80), url: httpsUrl(x.url, 2000),
+      name: str(x.name, 80), url: httpsUrl(x.url, 2000), guest: x.guest === true,
     })).filter((x) => x.url && !seen.has(x.id) && seen.add(x.id)).slice(0, 20),
   };
 }
@@ -1087,7 +1090,7 @@ async function guestSessionOk(g, s) {
   if (!Number.isFinite(exp) || exp < Date.now() || exp > Date.now() + GUEST_SESSION_MS + 60000) return false;
   return sameText(sig || '', await hmacText(g.hash, 'gs1.' + g.token + '.' + exp));
 }
-/** Was eine eingeladene Person sieht: Checkliste (lesen), Mitmachliste, Halle, Dateien-Links, Hotel nur wenn freigegeben. Keine Preise, Notizen, Kontakte, Rechnung, andere Links. */
+/** Was eine eingeladene Person sieht: Checkliste (lesen), Mitmachliste, Halle, nur freigegebene Ordner/Links, Hotel nur wenn freigegeben. Keine Preise, Notizen, Kontakte, Rechnung, andere Links. */
 function guestView(ev, g, settings, todos) {
   const v = ev.venue || {}, d = ev.docs || {}, h = ev.hotel || {};
   const hotelAddr = h.address || '';
@@ -1096,8 +1099,8 @@ function guestView(ev, g, settings, todos) {
     venue: v.name || v.address ? { name: v.name || '', address: v.address || '', maps: Lib.venueMaps(ev) } : null,
     hotel: g.hotel && h.status && h.status !== 'none' ? { status: Lib.HOTEL[h.status] || '', name: h.name || '', address: hotelAddr,
       maps: hotelAddr || h.name ? Lib.mapsLink([h.name, hotelAddr].filter(Boolean).join(', ')) : '' } : null,
-    docs: [d.folder && { name: 'Ordner', url: d.folder }, d.folder2 && { name: 'Ordner 2', url: d.folder2 }]
-      .filter(Boolean).concat((d.links || []).map((x) => ({ name: x.name || 'Link', url: x.url }))),
+    docs: [d.folder && d.folderGuest && { name: 'Ordner', url: d.folder }, d.folder2 && d.folder2Guest && { name: 'Ordner 2', url: d.folder2 }]
+      .filter(Boolean).concat((d.links || []).filter((x) => x.guest).map((x) => ({ name: x.name || 'Link', url: x.url }))),
     todos: todos.map((t) => ({ id: t.id, text: t.text, name: t.by === 'owner' ? (settings.myName || 'Organisation') : t.name || 'Entfernte Person', done: t.done, at: t.at, mine: t.by === g.id })),
   };
 }

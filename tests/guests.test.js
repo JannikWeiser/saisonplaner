@@ -34,7 +34,7 @@ const todo = (token, body) => call(pub, 'POST', '/teilen/api/' + token + '/todo'
     notes: 'GEHEIMNOTIZ', contact: { name: 'Kontakt Person', phone: '0151 000', email: 'k@example.com' }, invoice: 'gestellt',
     hotel: { status: 'organizer', name: 'Hotel Zentral', address: 'Hotelweg 1, Augsburg', link: 'https://buchung.example/BUCHUNGSNR-777' },
     venue: { name: 'Kletterhalle Süd', address: 'Hallenstr. 5, Augsburg' },
-    docs: { folder: 'https://drive.example/ordner', links: [{ id: 'd1', name: 'Zeitplan', url: 'https://drive.example/zeitplan' }] },
+    docs: { folder: 'https://drive.example/ordner', folderGuest: true, folder2: 'https://drive.example/RECHNUNGEN', links: [{ id: 'd1', name: 'Zeitplan', url: 'https://drive.example/zeitplan', guest: true }, { id: 'd2', name: 'Vertrag', url: 'https://drive.example/VERTRAG-HONORAR' }] },
     travel: { km: 100, bahn: 13579 },
     checklist: { template: 'jury', items: [{ id: 'c1', text: 'Startliste prüfen', anchor: 'wk', offset: -3 }] },
   });
@@ -71,7 +71,7 @@ const todo = (token, body) => call(pub, 'POST', '/teilen/api/' + token + '/todo'
   assert.strictEqual(v.venue.name, 'Kletterhalle Süd');
   assert.deepStrictEqual(v.docs.map((d) => d.name), ['Ordner', 'Zeitplan']);
   assert.strictEqual(v.hotel, null, 'Hotel nur wenn freigegeben');
-  for (const bad of ['98761', '87651', '65431', '13579', 'GEHEIMNOTIZ', 'Kontakt Person', '0151 000', 'k@example.com', 'gestellt', 'Hotel Zentral', 'BUCHUNGSNR', ben.token, 'Ben'])
+  for (const bad of ['98761', '87651', '65431', '13579', 'GEHEIMNOTIZ', 'Kontakt Person', '0151 000', 'k@example.com', 'gestellt', 'Hotel Zentral', 'BUCHUNGSNR', 'VERTRAG', 'Vertrag', 'RECHNUNGEN', ben.token, 'Ben'])
     assert.ok(!r.t.includes(bad), 'Gast sieht: ' + bad);
   // Ben darf das Hotel sehen – aber nicht den Buchungslink
   r = await open(ben.token, { password: 'ben-pass-456' });

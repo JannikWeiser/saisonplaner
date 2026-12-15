@@ -6,7 +6,10 @@ const ev = core.cleanEvent({ name: 'X', start: '2026-05-01', docs: { folder: 'ht
 assert.equal(ev.docs.folder, 'https://1drv.ms/f/abc');
 assert.deepEqual(ev.docs.links.map((x) => x.name), ['Zeitplan']);
 assert.equal(core.cleanEvent({ name: 'X', start: '2026-05-01', docs: { folder: 'javascript:1' } }).docs.folder, '');
-assert.deepEqual(core.cleanEvent({ name: 'X', start: '2026-05-01' }).docs, { folder: '', folder2: '', links: [] });
+assert.deepEqual(core.cleanEvent({ name: 'X', start: '2026-05-01' }).docs, { folder: '', folder2: '', folderGuest: false, folder2Guest: false, links: [] });
+// Freigabe für Eingeladene nur bei echtem true (geändert 15.12.2026)
+{ const d = core.cleanEvent({ name: 'X', start: '2026-05-01', docs: { folder: 'https://a.de/f', folderGuest: 'true', folder2Guest: 1, links: [{ id: 'g1', name: 'a', url: 'https://a.de/1', guest: true }, { id: 'g2', name: 'b', url: 'https://a.de/2', guest: 'ja' }] } }).docs;
+  assert.deepEqual([d.folderGuest, d.folder2Guest, d.links.map((x) => x.guest)], [false, false, [true, false]]); }
 const many = core.cleanEvent({ name: 'X', start: '2026-05-01', docs: { links: Array.from({ length: 30 }, (_, i) => ({ name: 'd' + i, url: 'https://a.de/' + i })) } });
 assert.equal(many.docs.links.length, 20);
 // Freigabe-Ansicht und Druck ohne Links

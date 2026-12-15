@@ -827,11 +827,11 @@ tr.tax-miss td:first-child { box-shadow: inset 3px 0 0 var(--anfrage); }
 @media (max-width: 700px) { table.tax td { white-space: normal; } table.tax td:nth-child(5) small { display: block; margin: 0; } }
 
 /* Dokumente pro Event */
-.doc-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto auto; gap: 6px; margin: 6px 0; align-items: center; }
+.doc-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto auto auto; gap: 6px; margin: 6px 0; align-items: center; }
 .doc-row input.bad, #fs-docs input.bad { border-color: var(--danger); }
 .btn.disabled { opacity: .35; pointer-events: none; }
 @media (max-width: 640px) {
-  .doc-row { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .doc-row { grid-template-columns: minmax(0, 1fr) auto auto auto; }
   .doc-row input[data-k="url"] { grid-column: 1 / -1; grid-row: 2; }
 }
 
@@ -929,3 +929,8 @@ table.tax small.tax-kind { display: block; color: var(--muted); }
 .share-footer { position: sticky; bottom: 0; text-align: center; font-size: 12px; color: var(--muted); padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--border); }
 .share-footer .link-btn { font-size: 12px; }
 .share-privacy .share-h { margin-top: 0; }
+
+/* Freigabe je Dokument für eingeladene Personen */
+.doc-guest { white-space: nowrap; }
+.doc-row .doc-guest input { width: auto; height: auto; }
+label.doc-guest { margin: 2px 0 8px; }

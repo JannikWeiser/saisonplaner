@@ -1056,7 +1056,7 @@ function renderGuests() {
   const note = S.data.mode === 'cloud' ? '' : '<p class="small warn-txt">Lokale Version: Links funktionieren nur auf diesem Mac. Zum Teilen die Cloud-Version nutzen.</p>';
   const np = S.newGuestPw;
   const todos = S.guestTodos && S.guestTodos.id === o.id ? S.guestTodos.items : null;
-  box.innerHTML = `<p class="muted small">Jede Person bekommt einen eigenen Link mit eigenem Passwort und sieht: Event mit Datum und Ort, die Checkliste (nur lesen), die gemeinsame Liste (kann eintragen), Halle, Dokumente &amp; Ordner und – nur wenn angehakt – das Hotel. Nie: Preise, Notizen, Kontakte, Rechnung, Reisekosten. Änderungen am Event sehen sie nach dem Speichern.</p>${note}${S.data.settings.myName ? '' : '<p class="small warn-txt">Trag unter Einstellungen → Deine Angaben deinen Namen ein: Er steht als Verantwortlicher im Datenschutzhinweis der geteilten Seite.</p>'}
+  box.innerHTML = `<p class="muted small">Jede Person bekommt einen eigenen Link mit eigenem Passwort und sieht: Event mit Datum und Ort, die Checkliste (nur lesen), die gemeinsame Liste (kann eintragen), Halle, unter „Dokumente &amp; Ordner“ nur die mit „Für Eingeladene“ angehakten Links und – nur wenn angehakt – das Hotel. Nie: Preise, Notizen, Kontakte, Rechnung, Reisekosten. Änderungen am Event sehen sie nach dem Speichern.</p>${note}${S.data.settings.myName ? '' : '<p class="small warn-txt">Trag unter Einstellungen → Deine Angaben deinen Namen ein: Er steht als Verantwortlicher im Datenschutzhinweis der geteilten Seite.</p>'}
     ${guests.length ? `<ul class="guest-list">${guests.map((g) => `<li class="guest-row" data-gid="${esc(g.id)}">
       <div class="guest-main"><b>${esc(g.name)}</b> <span class="muted small">seit ${esc(new Date(g.created).toLocaleDateString('de-DE'))}</span>
         <label class="check small"><input type="checkbox" data-g="hotel" ${g.hotel ? 'checked' : ''}> Hotel zeigen</label></div>
@@ -1196,7 +1196,7 @@ function openEvent(ev, title, openSection) {
   S.form.hotel = { ...blankEvent().hotel, ...(S.form.hotel || {}) };
   if (!S.form.times || typeof S.form.times !== 'object') S.form.times = {};
   S.form.travel = { ...(S.form.travel || {}) };
-  S.form.docs = { folder: '', folder2: '', ...(S.form.docs || {}) };
+  S.form.docs = { folder: '', folder2: '', folderGuest: false, folder2Guest: false, ...(S.form.docs || {}) };
   S.form.feedback = { rating: 0, good: '', better: '', ...(S.form.feedback || {}) };
   S.form.docs.links = Array.isArray(S.form.docs.links) ? S.form.docs.links : [];
   renderEventDocs();
@@ -1761,6 +1761,7 @@ function renderEventDocs() {
   $('#ev-docs').innerHTML = links.map((x, i) => `<div class="doc-row" data-i="${i}">
       <input data-k="name" list="dl-docs" maxlength="80" placeholder="Name, z. B. Zeitplan" value="${esc(x.name || '')}" aria-label="Name">
       <input data-k="url" type="url" maxlength="2000" placeholder="https://…" value="${esc(x.url || '')}" aria-label="Link">
+      <label class="check small doc-guest" title="Für eingeladene Personen sichtbar"><input type="checkbox" data-k="guest" ${x.guest ? 'checked' : ''}> Für Eingeladene</label>
       ${isHttps(x.url) ? `<a class="btn ghost sm" href="${esc(x.url.trim())}" target="_blank" rel="noopener noreferrer" aria-label="Öffnen">↗</a>` : '<span class="btn ghost sm disabled" aria-hidden="true">↗</span>'}
       <button type="button" class="btn ghost sm" data-del="${i}" aria-label="Entfernen">✕</button></div>`).join('');
 }
@@ -1951,7 +1952,7 @@ async function saveEventInner() {
   if (L.isValidIso(fe.end.value) && L.isValidIso(fe.start.value) && fe.end.value < fe.start.value) { fe.end.focus(); toast('„Bis“ liegt vor „Von“ – bitte das Enddatum anpassen.', true); return; }
   const badDoc = [o.docs.folder, o.docs.folder2, ...o.docs.links.map((x) => x.url)].some((u) => u.trim() && !isHttps(u));
   if (badDoc) { setFold($('#fs-docs'), true); toast('Dokument-Links müssen mit https:// beginnen.', true); return; }
-  o.docs = { folder: o.docs.folder.trim(), folder2: o.docs.folder2.trim(), links: o.docs.links.map((x) => ({ ...x, name: x.name.trim(), url: x.url.trim() })).filter((x) => x.url) };
+  o.docs = { folder: o.docs.folder.trim(), folder2: o.docs.folder2.trim(), folderGuest: !!o.docs.folderGuest, folder2Guest: !!o.docs.folder2Guest, links: o.docs.links.map((x) => ({ ...x, name: x.name.trim(), url: x.url.trim() })).filter((x) => x.url) };
   if (!confirmZusage({ ...o, id: o.id || '__new' }, o.id ? findEvent(o.id).status : null)) return;
   if (o.status === 'info') { o.dayRate = o.aufbauRate = o.anreiseFee = null; }
   try {
@@ -2272,11 +2273,14 @@ function bind() {
   $('#ev-docs').addEventListener('input', (e) => {
     const row = e.target.closest('.doc-row'), k = e.target.dataset.k;
     if (!row || !k) return;
-    S.form.docs.links[Number(row.dataset.i)][k] = e.target.value;
+    S.form.docs.links[Number(row.dataset.i)][k] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
     e.target.classList.toggle('bad', k === 'url' && !!e.target.value.trim() && !isHttps(e.target.value));
     syncEventForm();
   });
-  $('#ev-docs').addEventListener('change', (e) => { if (e.target.dataset.k === 'url') renderEventDocs(); });
+  $('#ev-docs').addEventListener('change', (e) => {
+    if (e.target.dataset.k === 'url') renderEventDocs();
+    if (e.target.dataset.k === 'guest') { const row = e.target.closest('.doc-row'); S.form.docs.links[Number(row.dataset.i)].guest = e.target.checked; syncEventForm(); }
+  });
   $('#ev-docs').addEventListener('click', (e) => {
     const b = e.target.closest('[data-del]');
     if (!b) return;
