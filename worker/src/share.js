@@ -35,6 +35,8 @@ export default {
   async fetch(request, env) {
     return core.handle(request, {
       store: d1ShareStore(env.DB), mode: 'cloud', public: true,
+      // Nach dem Abhaken: Google-Abgleich beim nächsten Cron-Lauf anstoßen (feste Anweisung, keine Daten aus der Anfrage)
+      afterChange: () => env.DB.prepare("UPDATE kv SET v = json_set(v, '$.pending', json('true')) WHERE k = 'google'").run().catch(() => {}),
       staticFile: async (p) => {
         const res = await env.ASSETS.fetch(new Request(new URL(p, request.url)));
         return res.ok ? res : null;
