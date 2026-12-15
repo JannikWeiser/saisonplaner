@@ -70,8 +70,40 @@ const { spawnSync } = require('child_process');
   assert.strictEqual(C.normSubdomain('https://saisonplaner.beispiel.workers.dev/x'), 'beispiel');
   assert.strictEqual(C.normSubdomain('beispiel'), 'beispiel');
 
+  // Deploy-Button: Konfiguration im Hauptordner und Prüfung vor dem Veröffentlichen
+  const rootText = fs.readFileSync(path.join(__dirname, '../wrangler.jsonc'), 'utf8');
+  const root = C.parseTemplate(rootText);
+  assert.strictEqual(root.name, 'saisonplaner');
+  assert.strictEqual(root.main, 'worker/src/index.js');
+  assert.strictEqual(root.assets.directory, 'public');
+  assert.strictEqual(root.assets.run_worker_first, true, 'jede Anfrage zuerst durch die Zugangsprüfung');
+  assert.strictEqual(root.preview_urls, false);
+  assert.ok(!root.d1_databases[0].database_id, 'Button: Datenbank-ID legt Cloudflare an');
+  assert.ok(!root.env && !root.routes && !root.send_email && !('DEV_BYPASS_ACCESS' in root.vars), 'Button: kein Testmodus, keine Domain, kein Mailversand');
+  if (process.env.SAISONPLANER_BUTTON_BUILD !== '1') {
+    // im Haupt-Repo: keine persönlichen Werte, und ohne Werte wird nichts veröffentlicht
+    assert.deepStrictEqual(root.vars, { ACCESS_TEAM_DOMAIN: '', ACCESS_AUD: '', ALLOWED_EMAILS: '', SHARE_ORIGIN: '' }, 'wrangler.jsonc im Hauptordner muss leer sein');
+    const dep = spawnSync(process.execPath, [path.join(__dirname, '../scripts/button-deploy.mjs')], { encoding: 'utf8', env: { ...process.env, BUTTON_DRY_RUN: '1' } });
+    assert.strictEqual(dep.status, 1, 'ohne Access-Werte: Abbruch');
+    assert.match(dep.stderr, /nichts veröffentlicht|Noch nicht veröffentlicht/);
+  }
+  assert.ok(C.checkLiveConfig(rootText.replace(/"ACCESS_TEAM_DOMAIN": "[^"]*"/, '"ACCESS_TEAM_DOMAIN": ""')).length >= 1, 'leere Werte: Fehler');
+  const filled = (o = {}) => rootText.replace(/"vars": \{[\s\S]*?\n  \}/, '"vars": ' + JSON.stringify({ ACCESS_TEAM_DOMAIN: 'https://beispielteam.cloudflareaccess.com', ACCESS_AUD: AUD, ALLOWED_EMAILS: 'person@example.org', SHARE_ORIGIN: '', ...o }));
+  assert.deepStrictEqual(C.checkLiveConfig(filled()), [], 'vollständige Werte: in Ordnung');
+  for (const [name, o] of Object.entries({ 'zwei E-Mails': { ALLOWED_EMAILS: 'a@example.org,b@example.org' }, 'AUD kurz': { ACCESS_AUD: 'abc' }, 'fremde Team-Domain': { ACCESS_TEAM_DOMAIN: 'https://evil.example.com' }, 'Testmodus': { DEV_BYPASS_ACCESS: '1' }, 'Teilen mit Pfad': { SHARE_ORIGIN: 'https://x.example.org/a' } })) {
+    assert.ok(C.checkLiveConfig(filled(o)).length, 'muss abgelehnt werden: ' + name);
+  }
+  assert.ok(C.checkLiveConfig(filled().replace('"preview_urls": false', '"preview_urls": true')).length, 'Vorschau-Adressen abgelehnt');
+  const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '../package.json'), 'utf8'));
+  assert.strictEqual(pkg.scripts.deploy, 'node scripts/button-deploy.mjs');
+  assert.match(fs.readFileSync(path.join(__dirname, '../scripts/button-deploy.mjs'), 'utf8'), /tests', 'run\.js'/, 'Button-Deploy führt alle Tests aus');
+  const ign2 = fs.readFileSync(path.join(__dirname, '../.gitignore'), 'utf8');
+  assert.match(ign2, /^\*\.local\.\*$/m, 'Build-Konfiguration nicht veröffentlichen');
+
   // Setup-Skript: Syntax
-  const chk = spawnSync(process.execPath, ['--check', path.join(W, 'setup/setup.mjs')], { encoding: 'utf8' });
-  assert.strictEqual(chk.status, 0, chk.stderr);
+  for (const f of [path.join(W, 'setup/setup.mjs'), path.join(__dirname, '../scripts/button-deploy.mjs')]) {
+    const chk = spawnSync(process.execPath, ['--check', f], { encoding: 'utf8' });
+    assert.strictEqual(chk.status, 0, chk.stderr);
+  }
   console.log('setup ok');
 })().catch((e) => { console.error(e); process.exit(1); });

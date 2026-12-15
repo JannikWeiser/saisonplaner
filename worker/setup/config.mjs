@@ -87,3 +87,29 @@ export function renderConfigs(mainTemplate, shareTemplate, values) {
   for (const t of [mainText, shareText]) if (/__[A-Z0-9_]+__/.test(t)) throw new Error('Platzhalter in der Vorlage nicht ausgefüllt');
   return { main: mainText, share: shareText, hosts: h };
 }
+
+/**
+ * Prüft eine Konfiguration, bevor sie veröffentlicht wird (Deploy-Button, scripts/button-deploy.mjs).
+ * Gleiche Regeln wie tests/access.test.js: Access-Werte vollständig, genau eine E-Mail, kein Testmodus, keine Vorschau-Adressen.
+ * → Liste der Fehler (leer = in Ordnung)
+ */
+export function checkLiveConfig(text) {
+  let c;
+  try { c = parseTemplate(text); } catch (e) { return ['wrangler.jsonc ist kein gültiges JSON: ' + e.message]; }
+  const v = c.vars || {}, err = [];
+  if (!RX.team.test(String(v.ACCESS_TEAM_DOMAIN || '').replace(/\/$/, ''))) err.push('ACCESS_TEAM_DOMAIN fehlt oder ist keine https://<team>.cloudflareaccess.com-Adresse');
+  if (!RX.aud.test(String(v.ACCESS_AUD || ''))) err.push('ACCESS_AUD fehlt (64 Zeichen 0-9/a-f aus der Access-Anwendung)');
+  if (!RX.email.test(String(v.ALLOWED_EMAILS || '').trim())) err.push('ALLOWED_EMAILS fehlt (genau eine E-Mail-Adresse)');
+  if (v.SHARE_ORIGIN && !/^https:\/\/[a-z0-9.-]+$/.test(v.SHARE_ORIGIN)) err.push('SHARE_ORIGIN muss leer sein oder eine https-Adresse ohne Pfad');
+  if ('DEV_BYPASS_ACCESS' in v) err.push('DEV_BYPASS_ACCESS darf online nicht gesetzt sein');
+  if (c.preview_urls !== false) err.push('"preview_urls": false fehlt');
+  return err;
+}
+
+/** Teilen-Worker-Konfiguration für eine bekannte Datenbank-ID (ohne Kopfkommentar-Pflichtfelder der Hauptkonfiguration). */
+export function renderShareConfig(shareTemplate, d1Id) {
+  if (!RX.d1.test(d1Id || '')) throw new Error('D1-Datenbank-ID ungültig');
+  const share = parseTemplate(shareTemplate);
+  share.d1_databases[0].database_id = d1Id;
+  return header(TEMPLATE_SHARE) + JSON.stringify(share, null, 2) + '\n';
+}

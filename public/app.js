@@ -1012,6 +1012,11 @@ function renderShare() {
   if (!o.id) { box.innerHTML = '<p class="muted small">Teilen geht, sobald das Event gespeichert ist.</p>'; return; }
   const ev = findEvent(o.id), sh = ev && ev.share;
   const note = S.data.mode === 'cloud' ? '' : '<p class="small warn-txt">Lokale Version: Der Link funktioniert nur auf diesem Mac. Zum Teilen die Cloud-Version nutzen.</p>';
+  // Cloud ohne Teilen-Worker (z. B. per Deploy-Button installiert): Links würden hinter Access landen und für Gäste nicht gehen
+  if (S.data.mode === 'cloud' && !S.data.shareOrigin) {
+    box.innerHTML = '<div class="share-box"><b>Teilen (nur lesen)</b><p class="muted small">In dieser Installation ist die Teilen-Seite noch nicht eingerichtet. Wie man sie nachrüstet, steht in INSTALL.md unter „Teilen-Seite nachrüsten“.</p></div>';
+    return;
+  }
   if (!sh) {
     box.innerHTML = `<div class="share-box"><b>Teilen (nur lesen)</b>
       <p class="muted small">Wer Link und Passwort hat, sieht Event, Datum, Ort, Rolle und diese Checkliste mit Stand. Keine Preise, Notizen, Kontakte, Hotel oder Rechnung.</p>${note}

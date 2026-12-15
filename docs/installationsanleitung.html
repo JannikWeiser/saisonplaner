@@ -36,15 +36,15 @@
   .two h4 { margin: 0 0 2mm; font-size: 10.5pt; }
   .muted { color: var(--muted); }
   /* Titelseite */
-  .cover { height: 255mm; display: flex; flex-direction: column; }
-  .cover .band { background: var(--accent); color: #fff; padding: 12mm 10mm; border-radius: 6px; margin-bottom: 8mm; }
+  .cover { height: 252mm; display: flex; flex-direction: column; }
+  .cover .band { background: var(--accent); color: #fff; padding: 9mm 10mm; border-radius: 6px; margin-bottom: 6mm; }
   .cover .band h1 { color: #fff; margin-bottom: 3mm; }
   .cover .band p { font-size: 12pt; margin: 0; opacity: .95; }
-  .facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4mm; margin-bottom: 8mm; }
+  .facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4mm; margin-bottom: 6mm; }
   .facts div { border: 1px solid var(--border); border-radius: 4px; padding: 3mm 4mm; }
   .facts b { display: block; font-size: 15pt; color: var(--accent); }
   .steps { counter-reset: s; list-style: none; padding: 0; }
-  .steps li { counter-increment: s; display: grid; grid-template-columns: 9mm 1fr; align-items: baseline; padding: 2mm 0; border-bottom: 1px solid var(--border); margin: 0; }
+  .steps li { counter-increment: s; display: grid; grid-template-columns: 9mm 1fr; align-items: baseline; padding: 1.3mm 0; border-bottom: 1px solid var(--border); margin: 0; }
   .steps li::before { content: counter(s); font-weight: 700; color: #fff; background: var(--accent); border-radius: 50%; width: 6.5mm; height: 6.5mm; display: inline-flex; align-items: center; justify-content: center; font-size: 9pt; }
   .steps .p { color: var(--muted); font-size: 9pt; }
   .fill td:last-child { height: 9mm; width: 60%; }
@@ -65,7 +65,11 @@
     <div><b>0 €</b>nur kostenlose Tarife</div>
     <div><b>nur du</b>hast Zugriff auf deine Daten</div>
   </div>
-  <h3 style="margin-top:0">Die Schritte im Überblick</h3>
+  <div class="two" style="margin-bottom:6mm">
+    <div><h4>Weg A: Deploy-Button</h4><p class="muted" style="margin:0">Ohne Terminal, im Browser. Braucht zusätzlich ein GitHub-Konto. Teilen-Seite erst später.<br><b>Schritte 3, 4, dann Seite 11–12.</b></p></div>
+    <div><h4>Weg B: Setup im Terminal</h4><p class="muted" style="margin:0">Mit Node.js auf dem Computer. Richtet den Zugangsschutz selbst ein, Teilen-Seite sofort dabei.<br><b>Schritte 1–7.</b></p></div>
+  </div>
+  <h3 style="margin-top:0">Die Schritte im Überblick (Weg B)</h3>
   <ol class="steps">
     <li><span>Node.js installieren <span class="p">– Seite 2</span></span></li>
     <li><span>Code herunterladen und Terminal öffnen <span class="p">– Seite 3</span></span></li>
@@ -74,7 +78,7 @@
     <li><span>API-Token für das Setup anlegen <span class="p">– Seite 6</span></span></li>
     <li><span>Setup starten und Fragen beantworten <span class="p">– Seite 7–8</span></span></li>
     <li><span>Planer öffnen und anmelden <span class="p">– Seite 9</span></span></li>
-    <li><span>Optional: Google Kalender und Sicherung per Mail <span class="p">– Seite 11</span></span></li>
+    <li><span>Optional: Google Kalender und Sicherung per Mail <span class="p">– Seite 13</span></span></li>
   </ol>
   <div class="box info" style="margin-top:auto">
     <b>So ist der Planer geschützt</b>
@@ -227,7 +231,7 @@
     <tr><td><b>3. Zugangsschutz</b><br>Automatisch einrichten? (j/n)</td><td>⏎ für <b>j</b> (ja).</td></tr>
     <tr><td>API-Token einfügen</td><td>Token einfügen (Mac: ⌘ + V, Windows: Strg + V oder Rechtsklick) und ⏎. <b>Es erscheint dabei nichts auf dem Bildschirm</b> – das ist Absicht.</td></tr>
     <tr><td>Deine workers.dev-Subdomain</td><td>Erscheint nur, wenn das Setup sie nicht selbst findet: deine Subdomain aus Schritt 3 eintippen, z. B. <code>anna-schmidt</code>.</td></tr>
-    <tr><td><b>4. Sicherung per Mail</b><br>Einrichten? (j/n)</td><td>⏎ für <b>n</b> (nein). Das geht nur mit eigener Domain und lässt sich später nachholen (Seite 11).</td></tr>
+    <tr><td><b>4. Sicherung per Mail</b><br>Einrichten? (j/n)</td><td>⏎ für <b>n</b> (nein). Das geht nur mit eigener Domain und lässt sich später nachholen (Seite 13).</td></tr>
     <tr><td><b>5. Datenbank</b><br>Daten nur in der EU speichern? (j/n)</td><td>⏎ für <b>j</b> (empfohlen).</td></tr>
     <tr><td><b>6. Konfiguration schreiben</b></td><td>Nichts zu tun.</td></tr>
     <tr><td><b>7. Tabellen anlegen</b><br>„Ok to proceed?“</td><td><b>y</b> tippen (oder nur ⏎).</td></tr>
@@ -251,7 +255,7 @@
     <tr><td>„Zero Trust ist noch nicht aktiv …“</td><td>Schritt 4 nicht abgeschlossen, oder dem Token fehlt die zweite Berechtigung (Organizations … Read). Prüfen, neuen Token anlegen, Setup neu starten.</td></tr>
     <tr><td>„Authentication error“ / „10000“</td><td>Token falsch kopiert oder ohne die Berechtigung „Access: Apps and Policies – Edit“. Neuen Token anlegen.</td></tr>
     <tr><td>„Unter … antwortet kein Cloudflare Access“</td><td>Team-Domain stimmt nicht. In Zero Trust unter <span class="ui">Settings</span> nachsehen.</td></tr>
-    <tr><td>„Es gibt schon eine Konfiguration …“</td><td>Das Setup lief schon einmal durch. Für Updates: Seite 12. Ganz neu einrichten: im Ordner <code>worker</code> die Dateien <code>wrangler.jsonc</code> und <code>wrangler.teilen.jsonc</code> löschen, dann <code>npm run setup</code> erneut.</td></tr>
+    <tr><td>„Es gibt schon eine Konfiguration …“</td><td>Das Setup lief schon einmal durch. Für Updates: Seite 14. Ganz neu einrichten: im Ordner <code>worker</code> die Dateien <code>wrangler.jsonc</code> und <code>wrangler.teilen.jsonc</code> löschen, dann <code>npm run setup</code> erneut.</td></tr>
     <tr><td>Abbruch bei „Tests oder Deploy fehlgeschlagen“</td><td>Meist eine Netzwerkstörung. Im Terminal eingeben: <code>cd worker</code>, ⏎, dann <code>npm run deploy</code>, ⏎.</td></tr>
     <tr><td>Abbruch mitten im Setup (Fenster geschlossen, Internet weg)</td><td>Kam das Setup noch nicht bis „6. Konfiguration schreiben“: einfach <code>npm run setup</code> neu starten. Datenbank und Zugangsschutz, die schon angelegt sind, werden wiederverwendet. Kam es weiter: <code>cd worker</code>, dann <code>npm run migrate</code>, dann <code>npm run deploy</code>.</td></tr>
   </table>
@@ -297,6 +301,67 @@
     <li>Im Setup zuerst die <b>Team-Domain</b> (z. B. <code>anna-schmidt.cloudflareaccess.com</code>) und dann den <b>AUD-Wert</b> einfügen.</li>
   </ol>
   <div class="box warn"><b>Wichtig</b>Lege für die Teilen-Adresse <code>saisonplaner-teilen…</code> <b>keine</b> Anwendung an, sonst können Gäste geteilte Checklisten und das Kalender-Abo nicht mehr öffnen.</div>
+</section>
+
+<!-- ============ Weg A ============ -->
+<section>
+  <h2>Weg A · Deploy-Button (ohne Terminal)</h2>
+  <p>Statt Node.js und Terminal: Cloudflare legt eine Kopie des Planers in deinem GitHub-Konto an und veröffentlicht von dort. Vorher <b>Schritt 3</b> (workers.dev-Adresse) und <b>Schritt 4</b> (Zero Trust) erledigen.</p>
+  <h3>Vorbereitung</h3>
+  <ul>
+    <li>Ein kostenloses GitHub-Konto: <b>github.com/signup</b></li>
+    <li>Den Link zum Button bekommst du mit dieser Anleitung (er steht auch auf der Projektseite unter „Deploy to Cloudflare“).</li>
+  </ul>
+  <h3>1 · Button klicken</h3>
+  <ol>
+    <li>Auf <span class="ui">Deploy to Cloudflare</span> klicken, bei Cloudflare anmelden.</li>
+    <li><span class="ui">GitHub verbinden</span> und Cloudflare erlauben, ein Repo in deinem Konto anzulegen.</li>
+    <li>Im Einrichtungsdialog:
+      <ul>
+        <li>Worker-Name <b><code>saisonplaner</code></b> nicht ändern.</li>
+        <li>Datenbank (D1): <span class="ui">neue Datenbank</span> <code>saisonplaner</code> anlegen lassen.</li>
+        <li>Build-Befehl <code>npm run build</code> und Deploy-Befehl <code>npm run deploy</code> so lassen.</li>
+        <li>Felder ACCESS_…, ALLOWED_EMAILS, SHARE_ORIGIN, falls angezeigt: <b>leer lassen</b>.</li>
+      </ul>
+    </li>
+    <li><span class="ui">Create and deploy</span> klicken.</li>
+  </ol>
+  <div class="box info"><b>Der erste Build bricht ab – das ist richtig</b>Die Meldung lautet „Noch nicht veröffentlicht – die Zugangsdaten fehlen“. Solange der Zugangsschutz nicht eingetragen ist, geht absichtlich nichts online.</div>
+  <h3>2 · Zugangsschutz anlegen</h3>
+  <p>Wie auf Seite 10 beschrieben eine Access-Anwendung für <code>saisonplaner.&lt;subdomain&gt;.workers.dev</code> anlegen, Richtlinie nur deine E-Mail. Danach notieren: <b>Team-Domain</b> und <b>AUD-Wert</b> (64 Zeichen).</p>
+  <h3>Teilen-Seite nachrüsten</h3>
+  <p>Für geteilte Checklisten und das Kalender-Abo später in <code>wrangler.jsonc</code> (siehe nächste Seite) eine vierte Zeile ausfüllen und committen:</p>
+  <pre>"SHARE_ORIGIN": "https://saisonplaner-teilen.anna-schmidt.workers.dev"</pre>
+  <p>Beim nächsten Build kommt die Teilen-Seite dazu. Für sie <b>keine</b> Access-Anwendung anlegen.</p>
+</section>
+
+<section>
+  <h2>Weg A · Werte eintragen und fertig</h2>
+  <h3>3 · Werte in GitHub eintragen</h3>
+  <ol>
+    <li>Auf <b>github.com</b> deine neue Kopie des Planers öffnen.</li>
+    <li>Im Hauptordner die Datei <code>wrangler.jsonc</code> anklicken, rechts oben auf das <span class="ui">Stift-Symbol</span> (Bearbeiten).</li>
+    <li>Im Abschnitt <code>"vars"</code> die drei leeren Werte zwischen die Anführungszeichen schreiben:</li>
+  </ol>
+  <pre>"ACCESS_TEAM_DOMAIN": "https://anna-schmidt.cloudflareaccess.com",
+"ACCESS_AUD": "3f1c…(64 Zeichen)…9a2e",
+"ALLOWED_EMAILS": "anna@beispiel.de",</pre>
+  <ol start="4">
+    <li>Nichts anderes ändern, Anführungszeichen und Kommas stehen lassen.</li>
+    <li>Rechts oben <span class="ui">Commit changes</span> → nochmal <span class="ui">Commit changes</span>.</li>
+  </ol>
+  <h3>4 · Warten, dann öffnen</h3>
+  <p>Cloudflare merkt die Änderung und baut von selbst neu: Prüfungen, Tabellen anlegen, veröffentlichen (2–3 Minuten). Fortschritt: <span class="ui">Workers &amp; Pages → saisonplaner → Deployments</span> bzw. <span class="ui">Builds</span>. Danach weiter mit <b>Schritt 7</b> (Seite 9).</p>
+  <div class="box warn"><b>Deine GitHub-Kopie auf privat stellen</b>In <code>wrangler.jsonc</code> steht jetzt deine E-Mail-Adresse. GitHub → deine Kopie → <span class="ui">Settings</span> → ganz unten <span class="ui">Change visibility</span> → <span class="ui">Private</span>.</div>
+  <h3>Wenn der Build fehlschlägt</h3>
+  <table>
+    <tr><th style="width:42%">Meldung im Build-Protokoll</th><th>Lösung</th></tr>
+    <tr><td>„ACCESS_AUD fehlt …“ / „ACCESS_TEAM_DOMAIN fehlt …“</td><td>Wert fehlt oder hat einen Tippfehler. Team-Domain muss mit <code>https://</code> beginnen und auf <code>.cloudflareaccess.com</code> enden.</td></tr>
+    <tr><td>„ALLOWED_EMAILS fehlt (genau eine E-Mail-Adresse)“</td><td>Genau eine Adresse, ohne Komma oder Leerzeichen.</td></tr>
+    <tr><td>„wrangler.jsonc ist kein gültiges JSON“</td><td>Ein Anführungszeichen oder Komma wurde gelöscht. In GitHub über <span class="ui">History</span> vergleichen und korrigieren.</td></tr>
+    <tr><td>„Teilen-Seite konnte nicht veröffentlicht werden“</td><td>Der Planer ist trotzdem online. <code>SHARE_ORIGIN</code> wieder leeren oder Weg B einmal ausführen.</td></tr>
+  </table>
+  <p class="muted">Updates bei Weg A: Die Kopie ist ein eigenes Repo. Neue Versionen holst du mit Git oder GitHub Desktop (Befehle in INSTALL.md, „Updates (Weg A)“). Die Sicherung per Mail gibt es nur bei Weg B.</p>
 </section>
 
 <!-- ============ Optional ============ -->

@@ -69,7 +69,11 @@ Warnungen gibt es nur für Zusagen und Anfragen, Kalenderinfos lösen keine aus:
 
 ## Cloud-Version (Handy und unterwegs)
 
-**Einrichten im eigenen Cloudflare-Konto:** `npm run setup`, Schritt für Schritt in [INSTALL.md](INSTALL.md). Sie läuft als Cloudflare Worker mit einer D1-Datenbank im kostenlosen Tarif. Der Code liegt in `worker/`, die Oberfläche ist dieselbe wie lokal (`public/`), die Logik steckt gemeinsam in `core.js`.
+**Einrichten im eigenen Cloudflare-Konto:** per Deploy-Button (ohne Terminal) oder `npm run setup`, Schritt für Schritt in [INSTALL.md](INSTALL.md).
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/JannikWeiser/saisonplaner)
+
+ Sie läuft als Cloudflare Worker mit einer D1-Datenbank im kostenlosen Tarif. Der Code liegt in `worker/`, die Oberfläche ist dieselbe wie lokal (`public/`), die Logik steckt gemeinsam in `core.js`.
 
 - **Zugang:** Cloudflare Access (Zero Trust Free), Richtlinie nur für die eigene E-Mail-Adresse, Sitzung 24 Stunden. Zusätzlich prüft der Worker selbst das Access-Token (Signatur, AUD, Aussteller, Ablauf) und die E-Mail-Adresse aus `ALLOWED_EMAILS`. Fehlen die Access-Werte, ist alles gesperrt.
 - **PDF:** über den Druckdialog des Browsers („Als PDF sichern“).

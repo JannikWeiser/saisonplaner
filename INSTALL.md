@@ -1,14 +1,21 @@
 # Saisonplaner im eigenen Cloudflare-Konto einrichten
 
-Der Planer läuft danach komplett in **deinem** Cloudflare-Konto, im kostenlosen Tarif. Niemand sonst, auch nicht der Autor, hat Zugriff auf deine Daten.
+Der Planer läuft danach komplett in **deinem** Cloudflare-Konto, im kostenlosen Tarif. Niemand sonst, auch nicht der Autor, hat Zugriff auf deine Daten. Du bist selbst Betreiber deiner Installation (auch im Sinne des Datenschutzes).
 
-Dauer: etwa 15 Minuten. Du brauchst:
+Es gibt zwei Wege:
 
-- ein Cloudflare-Konto (kostenlos: <https://dash.cloudflare.com/sign-up>)
-- einen Computer mit **Node.js 20 oder neuer** (<https://nodejs.org>, Version „LTS“)
-- den Code des Planers (ZIP herunterladen und entpacken oder `git clone`)
+| | **Weg A: Deploy-Button** | **Weg B: Setup im Terminal** |
+|---|---|---|
+| Du brauchst | Cloudflare-Konto, GitHub-Konto, Browser | Cloudflare-Konto, Computer mit Node.js 20+ |
+| Zugangsschutz (Access) | von Hand im Dashboard, Werte in GitHub eintragen | automatisch per API-Token oder von Hand |
+| Teilen-Seite, Kalender-Abo | erst ohne, später mit einer Zeile nachrüsten | sofort dabei |
+| Updates | neue Version in die eigene GitHub-Kopie holen, Cloudflare baut selbst | Code neu laden, `npm run deploy` |
 
-> **Warum nicht ein Klick?** Der Planer ist absichtlich komplett gesperrt, solange kein Zugangsschutz (Cloudflare Access) eingerichtet ist – auch für jemanden, der die Adresse kennt. Access kann kein „Deploy“-Knopf anlegen. Das Setup erledigt deshalb alles andere selbst und richtet Access entweder automatisch mit einem Schlüssel ein, den du selbst anlegst, oder fragt dich nach zwei Werten.
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/JannikWeiser/saisonplaner)
+
+> **Warum nicht nur ein Klick?** Der Planer ist absichtlich komplett gesperrt, solange kein Zugangsschutz (Cloudflare Access) eingerichtet ist – auch für jemanden, der die Adresse kennt. Access kann kein Button anlegen. Bei Weg A wird deshalb nichts veröffentlicht, bevor die Access-Werte eingetragen sind; bei Weg B richtet das Setup Access selbst ein.
+
+Für beide Wege zuerst **Schritt 1 und 2** (workers.dev-Adresse, Zero Trust). Dann weiter mit Weg A oder Schritt 3 (Weg B).
 
 ---
 
@@ -29,7 +36,7 @@ Einmalig pro Konto.
 3. Den Tarif **Free** wählen (bis 50 Personen kostenlos). Cloudflare fragt dabei unter Umständen nach einer Zahlungsmethode. Im Free-Tarif wird nichts berechnet.
 4. Anmeldeverfahren: „One-time PIN“ (Einmal-Code per Mail) ist von Anfang an eingeschaltet. Mehr braucht es nicht.
 
-## Schritt 3: Setup starten
+## Schritt 3: Setup starten (Weg B)
 
 Im Terminal im Ordner des Planers:
 
@@ -79,6 +86,52 @@ Das Setup zeigt dir die genaue Adresse an und wartet, bis du fertig bist.
 
 **Wichtig:** Die Teilen-Seite `saisonplaner-teilen…` bekommt **keine** Access-Anwendung. Sie ist öffentlich, zeigt aber nur geteilte Checklisten und das Kalender-Abo, jeweils mit eigenem Link und Passwort und ohne Preise.
 
+## Weg A: Deploy-Button
+
+1. Oben auf **Deploy to Cloudflare** klicken und bei Cloudflare anmelden.
+2. **GitHub verbinden** (Cloudflare darf ein Repo in deinem Konto anlegen). Cloudflare legt dort eine **Kopie** des Planers an.
+3. Im Einrichtungsdialog:
+   - Worker-Name **`saisonplaner`** lassen (muss so heißen).
+   - Datenbank (D1): neue Datenbank **`saisonplaner`** anlegen lassen.
+   - Build- und Deploy-Befehl wie vorgeschlagen lassen (`npm run build`, `npm run deploy`).
+   - Felder für ACCESS_… / ALLOWED_EMAILS / SHARE_ORIGIN, falls angezeigt: leer lassen.
+   - **Create and deploy** klicken.
+4. Der erste Build **bricht ab** mit „Noch nicht veröffentlicht – die Zugangsdaten fehlen“. Das ist richtig so: Ohne Zugangsschutz geht nichts online.
+5. **Access-Anwendung anlegen** wie in Schritt 3b beschrieben (Domain `saisonplaner.<subdomain>.workers.dev`, Richtlinie nur deine E-Mail). AUD-Wert und Team-Domain kopieren.
+6. In **GitHub** deine Kopie öffnen → Datei **`wrangler.jsonc`** (im Hauptordner) → Stift-Symbol (Bearbeiten). Bei `vars` eintragen:
+   ```jsonc
+   "ACCESS_TEAM_DOMAIN": "https://meinteam.cloudflareaccess.com",
+   "ACCESS_AUD": "<64 Zeichen aus der Access-Anwendung>",
+   "ALLOWED_EMAILS": "deine@adresse.de",
+   ```
+   Unten **Commit changes** klicken.
+7. Cloudflare baut jetzt von selbst neu: Tests, Tabellen anlegen, veröffentlichen. Den Fortschritt siehst du unter **Workers & Pages → saisonplaner → Deployments/Builds**. Danach weiter mit **Schritt 4**.
+
+**Datenschutz:** In deiner GitHub-Kopie steht jetzt deine E-Mail-Adresse. Stelle das Repo auf **privat**: GitHub → Repo → **Settings** → ganz unten **Change visibility** → **Private**.
+
+### Teilen-Seite nachrüsten (Weg A)
+
+Geteilte Checklisten und das Kalender-Abo brauchen einen zweiten, öffentlichen Worker. In `wrangler.jsonc` deiner GitHub-Kopie eintragen:
+
+```jsonc
+"SHARE_ORIGIN": "https://saisonplaner-teilen.<subdomain>.workers.dev"
+```
+
+Beim nächsten Build veröffentlicht Cloudflare die Teilen-Seite mit (gleiche Datenbank). Für sie **keine** Access-Anwendung anlegen. Schlägt das fehl, Fehlermeldung im Build ansehen; alternativ einmal Weg B im Terminal (`npm run setup`) – er findet Datenbank und Access-Anwendung wieder.
+
+### Updates (Weg A)
+
+Deine Kopie ist ein eigenes Repo. Eine neue Version holst du einmalig per Terminal (oder mit GitHub Desktop):
+
+```bash
+git clone https://github.com/<dein-konto>/<deine-kopie>.git
+cd <deine-kopie>
+git pull https://github.com/JannikWeiser/saisonplaner.git main
+git push
+```
+
+Bei einem Konflikt in `wrangler.jsonc` deine eigenen Werte behalten. Nach dem Push baut Cloudflare von selbst.
+
 ## Schritt 4: Öffnen
 
 `https://saisonplaner.<subdomain>.workers.dev` öffnen → E-Mail-Adresse eingeben → Code aus der Mail eingeben. Fertig.
@@ -95,6 +148,8 @@ Im Planer unter **Einstellungen → Google** die Client-ID und das Secret eines 
 
 ## Schritt 6: Sicherung per Mail (optional)
 
+Nur bei Weg B (Setup im Terminal).
+
 Geht nur mit einer **eigenen Domain**, die bei Cloudflare liegt:
 
 1. Domain → **Email** → **Email Routing** einschalten.
@@ -106,7 +161,7 @@ Ohne diesen Schritt funktioniert alles andere genauso. Sicherungen gehen dann ü
 
 ---
 
-## Updates
+## Updates (Weg B)
 
 Neue Version des Codes holen (die eigenen `worker/wrangler*.jsonc` behalten), dann:
 

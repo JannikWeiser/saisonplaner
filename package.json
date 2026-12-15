@@ -1,10 +1,30 @@
 {
   "name": "saisonplaner",
   "private": true,
-  "description": "Persönlicher Saisonplaner – Einrichtung im eigenen Cloudflare-Konto: npm run setup (siehe INSTALL.md)",
+  "description": "Persönlicher Saisonplaner – Einrichtung im eigenen Cloudflare-Konto (siehe INSTALL.md)",
   "scripts": {
     "setup": "npm --prefix worker install && npm --prefix worker run setup",
-    "deploy": "npm --prefix worker run deploy",
+    "build": "npm --prefix worker ci",
+    "deploy": "node scripts/button-deploy.mjs",
     "test": "node tests/run.js"
+  },
+  "cloudflare": {
+    "bindings": {
+      "DB": {
+        "description": "Datenbank für deine Termine. Wird automatisch angelegt, einfach so lassen."
+      },
+      "ACCESS_TEAM_DOMAIN": {
+        "description": "Bleibt hier leer. Trägst du danach in deiner GitHub-Kopie in `wrangler.jsonc` ein (Anleitung: INSTALL.md, Weg A)."
+      },
+      "ACCESS_AUD": {
+        "description": "Bleibt hier leer. Ohne diesen Wert wird **nichts** veröffentlicht – der Planer ist nie ohne Zugangsschutz online."
+      },
+      "ALLOWED_EMAILS": {
+        "description": "Bleibt hier leer. Später genau **eine** E-Mail-Adresse in `wrangler.jsonc` eintragen."
+      },
+      "SHARE_ORIGIN": {
+        "description": "Optional, leer lassen. Für die Teilen-Seite (INSTALL.md, „Teilen-Seite nachrüsten“)."
+      }
+    }
   }
 }

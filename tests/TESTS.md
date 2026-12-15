@@ -48,3 +48,4 @@ Sie laufen **automatisch vor jedem Deploy** (`cd worker && npm run deploy`). Sch
 | 2026-12-14 | `next.test.js`, `mail.test.js` Testdaten | echter Name → erfundener Name „Max Mustermann“, Prüfungen unverändert | Regel 5 (nur erfundene Daten), Vorbereitung zum Weitergeben |
 | 2026-12-14 | `setup.test.js` (neu) | Einrichtung für andere | Weitergabe per `npm run setup`; `access.test.js` unverändert, prüft weiter die lokale `worker/wrangler.jsonc` |
 | 2026-12-14 | `foreign.test.js` (neu) | Auslandspauschalen | Entscheidung Inhaber: Ländertabelle, BMF-Regel |
+| 2026-12-15 | `setup.test.js` (erweitert) | Deploy-Button: `wrangler.jsonc` im Hauptordner ohne persönliche Werte, ohne Access-Werte bricht `scripts/button-deploy.mjs` ab, Prüfung vor dem Veröffentlichen lehnt unvollständige/unsichere Werte ab | Entscheidung Inhaber: Deploy-Button (nur Planer); `access.test.js` unverändert |

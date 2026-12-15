@@ -1,0 +1,32 @@
+// Konfiguration für den „Deploy to Cloudflare“-Button (Installation ohne Terminal, siehe INSTALL.md, Weg A).
+// Nach dem Klick liegt eine Kopie dieses Repos in deinem GitHub-Konto. Dort trägst du die drei Access-Werte ein.
+// Solange sie leer sind, bricht jeder Build mit einem Hinweis ab und es wird NICHTS veröffentlicht.
+// Kommentare nur als ganze Zeilen. Wer mit "npm run setup" installiert, braucht diese Datei nicht.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "saisonplaner",
+  "main": "worker/src/index.js",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    "directory": "public",
+    "binding": "ASSETS",
+    "run_worker_first": true,
+    "html_handling": "none"
+  },
+  // Die Datenbank legt Cloudflare beim Einrichten an (keine ID nötig)
+  "d1_databases": [{ "binding": "DB", "database_name": "saisonplaner", "migrations_dir": "worker/migrations" }],
+  "triggers": { "crons": ["*/20 * * * *"] },
+  "vars": {
+    // 1) Team-Domain aus Zero Trust, z. B. https://meinteam.cloudflareaccess.com
+    "ACCESS_TEAM_DOMAIN": "",
+    // 2) Application Audience (AUD) Tag der Access-Anwendung (64 Zeichen)
+    "ACCESS_AUD": "",
+    // 3) Genau eine E-Mail-Adresse, die hinein darf
+    "ALLOWED_EMAILS": "",
+    // Optional: Teilen-Seite, z. B. https://saisonplaner-teilen.meinname.workers.dev (leer = ohne Teilen-Seite)
+    "SHARE_ORIGIN": ""
+  },
+  "observability": { "enabled": true }
+}
