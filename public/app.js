@@ -855,9 +855,9 @@ function renderTodoBadge() {
 function dueHtml(due, it) {
   const over = !it.done && due && due < L.todayIso();
   if (L.terminOpen(it)) {
-    return `<span class="cl-due"><b class="${over ? '' : 'warn-txt'}">Termin offen</b><small>${due ? 'Zeitraum ab ' + esc(L.fmtWd(due)) : 'Meldeschluss fehlt'}${over ? ' · noch festlegen' : ''}</small></span>`;
+    return `<span class="cl-due"><b class="${over ? '' : 'warn-txt'}">Termin offen</b><small>${due ? 'Zeitraum ab ' + esc(L.fmtWd(due)) : 'ohne Datum (kein Meldeschluss)'}${over ? ' · noch festlegen' : ''}</small></span>`;
   }
-  const when = due ? L.fmtWd(due) + due.slice(0, 4) + (it.termin ? ' · ' + it.time + ' Uhr' : '') : 'Meldeschluss fehlt';
+  const when = due ? L.fmtWd(due) + due.slice(0, 4) + (it.termin ? ' · ' + it.time + ' Uhr' : '') : 'Ohne Datum';
   return `<span class="cl-due"><b>${esc(when)}</b><small>${it.termin ? 'Termin steht' : it.date ? 'festes Datum' : esc(L.offsetLabel(it))}${over ? ' · überfällig' : ''}</small></span>`;
 }
 
@@ -892,7 +892,7 @@ function renderTodos() {
     const ev = findEvent(S.todoEvent), cs = L.checklistSummary(ev, st, today);
     const rows = L.checklistRows(ev, st).filter((r) => S.todoDone || !r.it.done);
     const meta = [L.fmtRange(ev.start, L.lastDay(ev)) + ' ' + ev.start.slice(0, 4), ev.location, L.roleName(ev, st),
-      ev.meldeschluss ? 'Meldeschluss ' + L.fmtWd(ev.meldeschluss) : 'Meldeschluss fehlt', L.STATUS[ev.status].label].filter(Boolean).join(' · ');
+      ev.meldeschluss ? 'Meldeschluss ' + L.fmtWd(ev.meldeschluss) : '', L.STATUS[ev.status].label].filter(Boolean).join(' · ');
     $('#todo-hint').textContent = '';
     body.innerHTML = `<div class="card pad todo-head"><div><h2>${esc(ev.name)}</h2><p class="muted small">${esc(meta)}</p>${progressHtml(cs)}</div>
         <div class="btn-row">${safeUrl(ev.vlLink) ? `<a class="btn ghost" href="${esc(ev.vlLink)}" target="_blank" rel="noopener noreferrer">Vertical Life ↗</a>` : ''}<button type="button" class="btn ghost" data-open="${ev.id}">Event öffnen</button></div></div>
@@ -910,7 +910,7 @@ function renderTodos() {
     ['Diese Woche', (r) => r.due && r.due <= L.addDays(today, 7)],
     ['Nächste 4 Wochen', (r) => r.due && r.due <= L.addDays(today, 28)],
     ['Später', (r) => r.due],
-    ['Ohne Datum (Meldeschluss fehlt)', () => true],
+    ['Ohne Datum', () => true],
   ];
   const used = new Set();
   let html = '';
@@ -1002,7 +1002,7 @@ function renderEventChecklist() {
   const mismatch = cl.template && L.CHECKLIST_NAMES[o.role] && cl.template !== o.role && (st.checklists[o.role] || []).length > 0;
   box.innerHTML = `${progressHtml(cs)}
     ${mismatch ? `<div class="conf-box only-warn"><div class="conf-row"><span>Diese Checkliste stammt aus der Vorlage ${esc(L.CHECKLIST_NAMES[cl.template])}.</span><button type="button" class="link-btn" data-cl-new="${esc(o.role)}">Durch Vorlage ${esc(L.CHECKLIST_NAMES[o.role])} ersetzen</button></div></div>` : ''}
-    ${!o.meldeschluss && rows.some((r) => r.it.anchor === 'ms' && !r.it.date) ? '<p class="small warn-txt">Trag oben den Meldeschluss ein, dann bekommen alle Punkte ein Datum.</p>' : ''}
+    ${!o.meldeschluss && rows.some((r) => r.it.anchor === 'ms' && !r.it.date) ? '<p class="small muted">Punkte, die am Meldeschluss hängen, haben ohne Meldeschluss kein Datum. Gibt es keinen, kannst du sie löschen oder ihnen ein festes Datum geben.</p>' : ''}
     <p class="muted small">Alle Daten sind Spätestens-Termine. Datum ändern, um einen Punkt früher oder später zu legen. Er bleibt an den Wettkampf bzw. Meldeschluss gekoppelt.</p>
     <ul class="cl-list edit">${rows.map(({ it, due }) => `<li class="cl-item ${it.done ? 'done' : ''} ${!it.done && due && due < today ? 'over' : ''}" data-id="${it.id}">
       <input type="checkbox" class="cl-done" ${it.done ? 'checked' : ''} aria-label="Erledigt">
@@ -1834,6 +1834,7 @@ function syncEventForm() {
   const mp = safeUrl(L.venueMaps(o));
   $('#ev-venue-map').hidden = !mp; if (mp) $('#ev-venue-map').href = mp;
   $('#ev-venue-clear').hidden = !(o.venue.name || o.venue.address);
+  $('#ev-ms-clear').hidden = !(f.elements.meldeschluss.value || f.elements.meldeschluss.validity.badInput);
   renderTimes();
   $('#fs-material').hidden = o.status === 'info';
   // Einsatzübersicht: Vorschläge als Platzhalter, Vorschau der Zeile
@@ -1943,6 +1944,15 @@ async function saveEvent(e) {
   try {
     // Eigene Prüfung statt Browser-Prüfung: die blockiert sonst stumm, wenn das Feld in einem zugeklappten Bereich liegt.
     // Felder der Checkliste (ohne name) werden sofort gespeichert und blockieren nie.
+    // Halb ausgefüllte, freiwillige Datums-/Zeitfelder (z. B. „16.mm.jjjj“ nach einem versehentlichen Pfeil- oder Scroll-Tastendruck)
+    // blockieren nie: Sie werden geleert und kurz gemeldet. Pflichtfelder (Von) werden weiter geprüft.
+    const halfDone = [...$('#event-form').elements].filter((el) => el.name && !el.disabled && !el.required
+      && ['date', 'time', 'datetime-local', 'month'].includes(el.type) && el.validity.badInput);
+    for (const el of halfDone) { el.value = ''; el.dispatchEvent(new Event('input', { bubbles: true })); }
+    if (halfDone.length) {
+      const names = halfDone.map((el) => { const lb = el.closest('label') ? el.closest('label').cloneNode(true) : null; if (lb) lb.querySelectorAll('button, small, input, select, textarea').forEach((x) => x.remove()); return ((lb && lb.textContent.trim()) || el.name).split('\n')[0].trim(); });
+      S.halfNote = 'Unvollständiges Datum geleert: ' + names.join(', ');
+    }
     const bad = [...$('#event-form').elements].find((el) => el.name && !el.disabled && !el.checkValidity());
     if (bad) {
       const fs = bad.closest('fieldset[data-fold]');
@@ -1957,7 +1967,7 @@ async function saveEvent(e) {
     await saveEventInner();
   } catch (err) {
     toast('Speichern fehlgeschlagen: ' + (err && err.message ? err.message : err), true);
-  } finally { S.saving = false; if (btn) btn.disabled = false; }
+  } finally { S.saving = false; S.halfNote = ''; if (btn) btn.disabled = false; }
 }
 async function saveEventInner() {
   const o = readEventForm();
@@ -1983,7 +1993,7 @@ async function saveEventInner() {
     $('#dlg-event').close();
     setData(res);
     const c = S.conf.byEvent[res.event.id] || [];
-    toast(c.length ? `Gespeichert – ${c.length} Warnung(en)` : 'Gespeichert', false);
+    toast((c.length ? `Gespeichert – ${c.length} Warnung(en)` : 'Gespeichert') + (S.halfNote ? ' · ' + S.halfNote : ''), false);
   } catch (err) { toast(err.message, true); }
 }
 
@@ -2321,6 +2331,9 @@ function bind() {
     S.form.docs.links.splice(Number(b.dataset.del), 1);
     renderEventDocs(); syncEventForm();
   });
+  // Halb ausgefülltes Datum löst kein input-Ereignis aus: Knopf „Kein Meldeschluss“ auch nach Tasten/Verlassen aktualisieren
+  for (const ev of ['keyup', 'blur', 'wheel']) f.elements.meldeschluss.addEventListener(ev, () => { $('#ev-ms-clear').hidden = !(f.elements.meldeschluss.value || f.elements.meldeschluss.validity.badInput); });
+  $('#ev-ms-clear').onclick = () => { f.elements.meldeschluss.value = ''; f.elements.meldeschluss.dispatchEvent(new Event('input', { bubbles: true })); syncEventForm(); };
   $('#ev-venue-clear').onclick = () => { for (const k of ['name', 'address', 'mapsUrl']) f.elements['venue.' + k].value = ''; syncEventForm(); };
   f.addEventListener('input', (e) => {
     syncEventForm();

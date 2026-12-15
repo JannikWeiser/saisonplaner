@@ -47,7 +47,7 @@ function show(d) {
   document.title = d.name + (d.kind === 'guest' ? ' – Saisonplaner' : ' – Checkliste');
   $('#ev-name').textContent = d.name;
   const meta = [L.fmtRange(d.start, d.end) + ' ' + d.start.slice(0, 4), d.location,
-    d.meldeschluss ? 'Meldeschluss ' + L.fmtWd(d.meldeschluss) : 'Meldeschluss noch offen'].filter(Boolean);
+    d.meldeschluss ? 'Meldeschluss ' + L.fmtWd(d.meldeschluss) : ''].filter(Boolean);
   $('#ev-meta').textContent = meta.join(' · ');
   const done = d.items.filter((i) => i.done).length, today = L.todayIso();
   $('#progress').textContent = `${done} von ${d.items.length} erledigt`;
