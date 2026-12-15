@@ -934,3 +934,7 @@ table.tax small.tax-kind { display: block; color: var(--muted); }
 .doc-guest { white-space: nowrap; }
 .doc-row .doc-guest input { width: auto; height: auto; }
 label.doc-guest { margin: 2px 0 8px; }
+
+/* Checkliste je Person */
+.guest-cl select { margin-left: 4px; padding: 2px 6px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); }
+.share-page #items button.cl-box { cursor: pointer; }

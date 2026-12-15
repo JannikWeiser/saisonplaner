@@ -134,6 +134,48 @@ const todo = (token, body) => call(pub, 'POST', '/teilen/api/' + token + '/todo'
   await call(ctx, 'PUT', `/api/events/${id}/guests/${ben.id}`, { hotel: false });
   assert.strictEqual((await open(ben.token, { password: 'ben-neu-7890' })).j.hotel, null);
 
+  // ---------- Checkliste je Person: nicht zeigen / nur lesen / abhaken (ergänzt 15.12.2026)
+  r = await open(ben.token, { password: 'ben-neu-7890' });
+  const sessB2 = r.j.session;
+  assert.strictEqual(r.j.checklist, 'read', 'Standard: nur lesen');
+  assert.strictEqual(r.j.checklistName, 'Jurypräsident', 'Name der Vorlage');
+  const itemId = r.j.items[0].id;
+  assert.ok(itemId);
+  assert.strictEqual((await call(pub, 'POST', '/teilen/api/' + ben.token + '/check', { session: sessB2, id: itemId }, 'https://teilen.test')).status, 403, 'nur lesen: kein Abhaken');
+  assert.strictEqual((await call(ctx, 'PUT', `/api/events/${id}/guests/${ben.id}`, { checklist: 'quatsch' })).status, 200);
+  assert.strictEqual(db.events.find((e) => e.id === id).guests.find((g) => g.id === ben.id).checklist, 'read', 'ungültiger Wert ignoriert');
+  await call(ctx, 'PUT', `/api/events/${id}/guests/${ben.id}`, { checklist: 'edit' });
+  const before = JSON.parse(JSON.stringify(db.events.find((e) => e.id === id)));
+  r = await call(pub, 'POST', '/teilen/api/' + ben.token + '/check', { session: sessB2, id: itemId }, 'https://teilen.test');
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual(r.j.items[0].done, true);
+  const after = db.events.find((e) => e.id === id);
+  assert.strictEqual(after.checklist.items[0].done, true, 'im Planer abgehakt');
+  for (const k of ['dayRate', 'notes', 'contact', 'hotel', 'docs', 'guests', 'invoice', 'name', 'start'])
+    assert.deepStrictEqual(after[k], before[k], 'Abhaken ändert nichts anderes: ' + k);
+  assert.strictEqual((await call(pub, 'POST', '/teilen/api/' + ben.token + '/check', { session: sessB2, id: 'gibtsnicht' }, 'https://teilen.test')).status, 400);
+  assert.strictEqual((await call(pub, 'POST', '/teilen/api/' + ben.token + '/check', { id: itemId }, 'https://teilen.test')).status, 403, 'ohne Sitzung kein Abhaken');
+  r = await call(pub, 'POST', '/teilen/api/' + ben.token + '/check', { session: sessB2, id: itemId }, 'https://teilen.test');
+  assert.strictEqual(r.j.items[0].done, false, 'zurück auf offen');
+  // nicht zeigen: keine Punkte, kein Abhaken
+  await call(ctx, 'PUT', `/api/events/${id}/guests/${ben.id}`, { checklist: 'off' });
+  r = await open(ben.token, { session: sessB2 });
+  assert.deepStrictEqual([r.j.items, r.j.checklist], [[], 'off']);
+  assert.ok(!r.t.includes('Startliste prüfen'));
+  assert.strictEqual((await call(pub, 'POST', '/teilen/api/' + ben.token + '/check', { session: sessB2, id: itemId }, 'https://teilen.test')).status, 403);
+  await call(ctx, 'PUT', `/api/events/${id}/guests/${ben.id}`, { checklist: 'read' });
+  // unveränderte Vorlagen-Liste (noch nicht gespeichert) lässt sich ebenfalls abhaken
+  r = await call(ctx, 'POST', '/api/events', { name: 'Vorlage', start: '2027-06-10', role: 'jury', status: 'zusage' });
+  const vid = r.j.event.id;
+  r = await call(ctx, 'POST', `/api/events/${vid}/guests`, { name: 'Cora', password: 'cora-pass-11', checklist: 'edit' });
+  const cora = r.j.events.find((e) => e.id === vid).guests[0];
+  r = await open(cora.token, { password: 'cora-pass-11' });
+  assert.strictEqual(r.j.checklistName, 'Jurypräsident');
+  r = await call(pub, 'POST', '/teilen/api/' + cora.token + '/check', { session: r.j.session, id: r.j.items[1].id }, 'https://teilen.test');
+  assert.strictEqual(r.status, 200);
+  assert.ok(db.events.find((e) => e.id === vid).checklist.items[1].done && db.events.find((e) => e.id === vid).checklist.template === 'jury');
+  await call(ctx, 'DELETE', '/api/events/' + vid);
+
   // ---------- Entfernen: Link sofort tot, auch mit Sitzung
   await call(ctx, 'DELETE', `/api/events/${id}/guests/${anna.id}`);
   assert.strictEqual((await open(anna.token, { session: sessA })).status, 403);

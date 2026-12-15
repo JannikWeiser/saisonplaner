@@ -1056,10 +1056,11 @@ function renderGuests() {
   const note = S.data.mode === 'cloud' ? '' : '<p class="small warn-txt">Lokale Version: Links funktionieren nur auf diesem Mac. Zum Teilen die Cloud-Version nutzen.</p>';
   const np = S.newGuestPw;
   const todos = S.guestTodos && S.guestTodos.id === o.id ? S.guestTodos.items : null;
-  box.innerHTML = `<p class="muted small">Jede Person bekommt einen eigenen Link mit eigenem Passwort und sieht: Event mit Datum und Ort, die Checkliste (nur lesen), die gemeinsame Liste (kann eintragen), Halle, unter „Dokumente &amp; Ordner“ nur die mit „Für Eingeladene“ angehakten Links und – nur wenn angehakt – das Hotel. Nie: Preise, Notizen, Kontakte, Rechnung, Reisekosten. Änderungen am Event sehen sie nach dem Speichern.</p>${note}${S.data.settings.myName ? '' : '<p class="small warn-txt">Trag unter Einstellungen → Deine Angaben deinen Namen ein: Er steht als Verantwortlicher im Datenschutzhinweis der geteilten Seite.</p>'}
+  box.innerHTML = `<p class="muted small">Jede Person bekommt einen eigenen Link mit eigenem Passwort und sieht: Event mit Datum und Ort, die Checkliste (je Person: nicht zeigen, nur lesen oder abhaken erlaubt), die gemeinsame Liste (ihr könnt beide eintragen), Halle, unter „Dokumente &amp; Ordner“ nur die mit „Für Eingeladene“ angehakten Links und – nur wenn angehakt – das Hotel. Nie: Preise, Notizen, Kontakte, Rechnung, Reisekosten. Änderungen am Event sehen sie nach dem Speichern.</p>${note}${S.data.settings.myName ? '' : '<p class="small warn-txt">Trag unter Einstellungen → Deine Angaben deinen Namen ein: Er steht als Verantwortlicher im Datenschutzhinweis der geteilten Seite.</p>'}
     ${guests.length ? `<ul class="guest-list">${guests.map((g) => `<li class="guest-row" data-gid="${esc(g.id)}">
       <div class="guest-main"><b>${esc(g.name)}</b> <span class="muted small">seit ${esc(new Date(g.created).toLocaleDateString('de-DE'))}</span>
-        <label class="check small"><input type="checkbox" data-g="hotel" ${g.hotel ? 'checked' : ''}> Hotel zeigen</label></div>
+        <label class="check small"><input type="checkbox" data-g="hotel" ${g.hotel ? 'checked' : ''}> Hotel zeigen</label>
+        <label class="small guest-cl">Checkliste <select data-g="checklist" aria-label="Checkliste für ${esc(g.name)}">${[['off', 'nicht zeigen'], ['read', 'nur lesen'], ['edit', 'abhaken erlaubt']].map(([k, v]) => `<option value="${k}" ${(g.checklist || 'read') === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label></div>
       <div class="btn-row"><button type="button" class="btn ghost sm" data-g="copy" data-link="${esc(origin + '/teilen/' + g.token)}">Link kopieren</button>
         <button type="button" class="btn ghost sm" data-g="pw">Neues Passwort</button>
         <button type="button" class="link-btn danger-txt" data-g="del">Entfernen</button></div>
@@ -1086,7 +1087,7 @@ async function guestTodoAction(body) {
   renderGuests();
 }
 async function guestAction(e) {
-  const o = S.form, b = e.target.closest('button, input[type=checkbox]');
+  const o = S.form, b = e.target.closest('button, input[type=checkbox], select');
   if (!b || !o.id) return;
   const row = b.closest('[data-gid]'), gid = row && row.dataset.gid, base = `/api/events/${o.id}/guests`;
   try {
@@ -1115,6 +1116,9 @@ async function guestAction(e) {
     } else if (b.dataset.g === 'hotel') {
       setData(await api('PUT', `${base}/${gid}`, { hotel: b.checked }));
       toast(b.checked ? 'Hotel wird angezeigt' : 'Hotel wird nicht mehr angezeigt');
+    } else if (b.dataset.g === 'checklist') {
+      setData(await api('PUT', `${base}/${gid}`, { checklist: b.value }));
+      toast({ off: 'Checkliste wird nicht gezeigt', read: 'Checkliste nur lesen', edit: 'Checkliste: Abhaken erlaubt' }[b.value]);
     } else if (b.dataset.g === 'pw') {
       if (!confirm('Neues Passwort erzeugen? Das alte funktioniert danach nicht mehr, offene Sitzungen enden.')) return;
       const pw = randomPassword();
@@ -2433,7 +2437,7 @@ function bind() {
   });
   clBox.addEventListener('input', (e) => e.stopPropagation());
   $('#ev-guests').addEventListener('click', (e) => { if (e.target.closest('button')) guestAction(e); });
-  $('#ev-guests').addEventListener('change', (e) => { if (e.target.matches('input[type=checkbox][data-g], input[type=checkbox][data-t]')) guestAction(e); });
+  $('#ev-guests').addEventListener('change', (e) => { if (e.target.matches('input[type=checkbox][data-g], input[type=checkbox][data-t], select[data-g]')) guestAction(e); });
   $('#ev-guests').addEventListener('keydown', (e) => {
     if (e.key !== 'Enter') return;
     if (e.target.id === 'guest-name') { e.preventDefault(); $('#guest-add').click(); }

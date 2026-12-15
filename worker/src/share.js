@@ -1,6 +1,7 @@
 /*
  * Saisonplaner – öffentlicher Teilen-Worker (eigene Adresse, ohne Cloudflare Access).
- * Liefert ausschließlich die Seiten für eingeladene Personen aus: /teilen/<link> (Seite) und /teilen/api/<link> (Daten, nur mit Passwort oder Sitzung),
+ * Liefert ausschließlich die Seiten für eingeladene Personen aus: /teilen/<link> (Seite) und /teilen/api/<link> (Daten, nur mit Passwort oder Sitzung;
+ * schreiben nur: gemeinsame Liste und – falls freigegeben – Checklistenpunkte abhaken),
  * und das Kalender-Abo /kalender/<link>.ics (nur mit Benutzername + Passwort, ohne Preise).
  * Alles andere beantwortet core.js in diesem Modus mit 404 – Planerdaten, Preise oder Exporte sind hier nie erreichbar.
  */
@@ -15,6 +16,8 @@ function d1ShareStore(DB) {
       for (const r of rows.results || []) (r.kind === 'event' ? events : blockers).push(JSON.parse(r.data));
       return { settings: core.normalizeSettings(settings), events, blockers };
     },
+    // Nur für das Abhaken von Checklistenpunkten durch berechtigte Personen (core.js /check)
+    async putEvent(ev) { await DB.prepare("INSERT OR REPLACE INTO items (kind, id, data) VALUES ('event', ?, ?)").bind(ev.id, JSON.stringify(ev)).run(); },
     async getKv(k) { return kvGet('x:' + k); },
     async putKv(k, v) { await DB.prepare('INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)').bind('x:' + k, JSON.stringify(v)).run(); },
     // Fehlversuch atomar hochzählen (parallele Anfragen können sich nicht gegenseitig überschreiben)

@@ -21,6 +21,7 @@ const ext = (u, text) => (safeUrl(u) ? `<a href="${esc(u)}" target="_blank" rel=
 function showGuest(d) {
   $('#guest').hidden = false;
   $('#items-h').hidden = !d.items.length; $('#items').closest('.card').hidden = !d.items.length;
+  $('.cl-progress').hidden = !d.items.length;
   $('#todos').innerHTML = d.todos.map((t) => `<li class="cl-item ${t.done ? 'done' : ''}">
       <button type="button" class="cl-box" data-toggle="${esc(t.id)}" aria-label="${t.done ? 'Als offen markieren' : 'Abhaken'}">${t.done ? '✓' : ''}</button>
       <span class="cl-text">${esc(t.text)}</span>
@@ -49,12 +50,15 @@ function show(d) {
   $('#progress').textContent = `${done} von ${d.items.length} erledigt`;
   $('#bar').style.width = (d.items.length ? (done / d.items.length) * 100 : 0) + '%';
   $('.cl-progress').hidden = d.kind === 'guest' && !d.items.length;
+  const canCheck = d.kind === 'guest' && d.checklist === 'edit';
+  $('#items-h').innerHTML = esc(d.checklistName ? 'Checkliste ' + d.checklistName : 'Checkliste') + (d.kind === 'guest' ? ` <small class="muted">${canCheck ? '(abhaken möglich)' : '(nur lesen)'}</small>` : '');
+  $('#items').classList.toggle('readonly', !canCheck);
   $('#items').innerHTML = d.items.map((i) => {
     const over = !i.done && i.due && i.due < today;
     const open = i.termin && !i.fixed;
     const when = open ? 'Termin offen' : i.due ? L.fmtWd(i.due) + (i.termin ? ' · ' + i.time + ' Uhr' : '') : 'Datum offen';
     return `<li class="cl-item ${i.done ? 'done' : ''} ${over ? 'over' : ''}">
-      <span class="cl-box" aria-label="${i.done ? 'erledigt' : 'offen'}">${i.done ? '✓' : ''}</span>
+      ${canCheck ? `<button type="button" class="cl-box" data-check="${esc(i.id)}" aria-label="${i.done ? 'Als offen markieren' : 'Abhaken'}">${i.done ? '✓' : ''}</button>` : `<span class="cl-box" aria-label="${i.done ? 'erledigt' : 'offen'}">${i.done ? '✓' : ''}</span>`}
       <span class="cl-text">${esc(i.text)}${i.termin ? ' <span class="tag">Termin</span>' : ''}</span>
       <span class="cl-due"><b>${esc(when)}</b><small>${open ? (i.due ? 'Zeitraum ab ' + esc(L.fmtWd(i.due)) : '') : i.termin ? 'Termin steht' : i.fixed ? 'festes Datum' : esc(i.label)}${over ? ' · überfällig' : ''}</small></span></li>`;
   }).join('') || '<li class="empty">Keine Punkte.</li>';
@@ -97,6 +101,10 @@ $('#todo-form').addEventListener('submit', async (e) => {
   inp.disabled = true;
   await withSession('/todo', { op: 'add', text });
   inp.disabled = false; inp.value = ''; inp.focus();
+});
+$('#items').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-check]');
+  if (b) withSession('/check', { id: b.dataset.check });
 });
 $('#todos').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;

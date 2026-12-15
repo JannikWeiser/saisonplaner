@@ -140,10 +140,12 @@ function cleanShare(sh) {
 
 /** Personen-Freigabe: je Person eigener Link und eigenes Passwort (nur als Hash), Hotel nur wenn freigegeben. */
 const GUEST_MAX = 20;
+/** Checkliste für eine Person: nicht zeigen, nur lesen, abhaken erlaubt. */
+const GUEST_CL = { off: 'Nicht zeigen', read: 'Nur lesen', edit: 'Abhaken erlaubt' };
 function cleanGuests(list) {
   const seen = new Set();
   return (Array.isArray(list) ? list : []).filter((g) => g && typeof g === 'object' && midOk(g.id) && !seen.has(g.id) && seen.add(g.id) && cleanShare(g))
-    .slice(0, GUEST_MAX).map((g) => ({ id: g.id, name: str(g.name, 80) || 'Person', ...cleanShare(g), hotel: g.hotel === true }));
+    .slice(0, GUEST_MAX).map((g) => ({ id: g.id, name: str(g.name, 80) || 'Person', ...cleanShare(g), hotel: g.hotel === true, checklist: GUEST_CL[g.checklist] ? g.checklist : 'read' }));
 }
 
 /** existing === inp bedeutet: nur normalisieren (Laden/Import), Revision nicht erhöhen. */
@@ -1023,7 +1025,7 @@ function sameText(a, b) {
 /** Was der Browser vom Event sieht: ohne Passwort-Hash. */
 function viewEvent(ev) {
   return { ...ev,
-    guests: (ev.guests || []).map((g) => ({ id: g.id, name: g.name, token: g.token, created: g.created, hotel: g.hotel })) };
+    guests: (ev.guests || []).map((g) => ({ id: g.id, name: g.name, token: g.token, created: g.created, hotel: g.hotel, checklist: g.checklist })) };
 }
 /** Grundteil der Personen-Ansicht: Event und Checkliste – keine Preise, Notizen, Kontakte, Hotel oder Rechnung. */
 function sharedView(ev, settings) {
@@ -1031,7 +1033,7 @@ function sharedView(ev, settings) {
     name: ev.name, location: ev.location, start: ev.start, end: Lib.lastDay(ev), aufbauDays: ev.aufbauDays,
     meldeschluss: ev.meldeschluss, role: Lib.roleName(ev, settings), status: Lib.STATUS[ev.status].label, updated: ev.updated,
     items: Lib.checklistRows(ev, settings).map(({ it, due }) => ({
-      text: it.text, due, label: Lib.offsetLabel(it), fixed: !!it.date, done: !!it.done, termin: !!it.termin, time: it.time || '',
+      id: it.id, text: it.text, due, label: Lib.offsetLabel(it), fixed: !!it.date, done: !!it.done, termin: !!it.termin, time: it.time || '',
     })),
   };
 }
@@ -1096,6 +1098,11 @@ function guestView(ev, g, settings, todos) {
   const hotelAddr = h.address || '';
   return {
     ...sharedView(ev, settings), kind: 'guest', guest: g.name, owner: settings.myName || '',
+    ...(() => {
+      const cl = Lib.checklistOf(ev, settings);
+      if (g.checklist === 'off') return { items: [], checklist: 'off', checklistName: '' };
+      return { checklist: g.checklist, checklistName: cl && Lib.CHECKLIST_NAMES[cl.template] ? Lib.CHECKLIST_NAMES[cl.template] : '' };
+    })(),
     venue: v.name || v.address ? { name: v.name || '', address: v.address || '', maps: Lib.venueMaps(ev) } : null,
     hotel: g.hotel && h.status && h.status !== 'none' ? { status: Lib.HOTEL[h.status] || '', name: h.name || '', address: hotelAddr,
       maps: hotelAddr || h.name ? Lib.mapsLink([h.name, hotelAddr].filter(Boolean).join(', ')) : '' } : null,
@@ -1124,7 +1131,7 @@ async function shareRoute(request, ctx, url) {
   const p = url.pathname, store = ctx.store;
   const fm = p.match(/^\/kalender\/([A-Za-z0-9_-]{40,64})\.ics$/);
   if (fm && (request.method === 'GET' || request.method === 'HEAD')) return feedRoute(request, ctx, fm[1]);
-  const m = p.match(/^\/teilen\/api\/([A-Za-z0-9_-]{30,64})(\/todo)?$/);
+  const m = p.match(/^\/teilen\/api\/([A-Za-z0-9_-]{30,64})(\/todo|\/check)?$/);
   if (m && request.method === 'POST') {
     const token = m[1], kvKey = 'sharefail:' + token;
     const body = await readJson(request).catch(() => ({}));
@@ -1146,8 +1153,20 @@ async function shareRoute(request, ctx, url) {
       await store.putKv(kvKey, { n: 0, until: 0 });
       session = await guestSession(g);
     }
+    if (m[2] === '/check') {
+      // Checkliste abhaken – nur wenn für diese Person erlaubt; ändert ausschließlich „erledigt“ eines Punktes
+      if (g.checklist !== 'edit') return fail(403, 'Abhaken ist für dich nicht freigegeben.');
+      const cl = Lib.checklistOf(ev, db.settings);
+      const it = cl && cl.items.find((x) => typeof body.id === 'string' && x.id === body.id);
+      if (!it) return fail(400, 'Punkt nicht gefunden.');
+      const items = cl.items.map((x) => (x === it ? { ...x, done: !x.done } : x));
+      const next = cleanEvent({ ...ev, checklist: { template: cl.template || '', items } }, ev);
+      await store.putEvent(next);
+      ev = next;
+      await ctx.afterChange?.();
+    }
     const items = await loadGuestTodos(store, ev.id);
-    if (m[2]) {
+    if (m[2] === '/todo') {
       const err = applyGuestTodo(items, body, { id: g.id, name: g.name, owner: false });
       if (err) return fail(400, err);
       await store.putKv(guestTodoKey(ev.id), { items });
@@ -1385,7 +1404,7 @@ async function route(request, ctx) {
       if (!gid && method === 'POST') {
         const b = await readJson(request);
         if (ev.guests.length >= GUEST_MAX) return fail(400, `Höchstens ${GUEST_MAX} Personen je Event`);
-        const g = { id: newItemId(), name: str(b.name, 80) || 'Person', token: randomToken(30), created: new Date().toISOString(), hotel: b.hotel === true };
+        const g = { id: newItemId(), name: str(b.name, 80) || 'Person', token: randomToken(30), created: new Date().toISOString(), hotel: b.hotel === true, checklist: GUEST_CL[b.checklist] ? b.checklist : 'read' };
         await setPw(g, b.password);
         ev.guests.push(g);
       } else if (gid) {
@@ -1404,6 +1423,7 @@ async function route(request, ctx) {
           const b = await readJson(request);
           if ('name' in b) g.name = str(b.name, 80) || g.name;
           if ('hotel' in b) g.hotel = b.hotel === true;
+          if ('checklist' in b && GUEST_CL[b.checklist]) g.checklist = b.checklist;
           if ('password' in b) await setPw(g, b.password);
         } else return fail(405, 'Methode nicht erlaubt');
       } else return fail(405, 'Methode nicht erlaubt');
@@ -1600,5 +1620,5 @@ async function route(request, ctx) {
 
 module.exports = {
   Lib, defaultSettings, normalizeSettings, normalizeDb, cleanEvent, cleanBlocker,
-  calendarItems, taskItems, applyTaskDone, encryptBackup, backupJson, buildIcs, buildCsv, buildXlsx, buildTaxXlsx, printHtml, printTaxHtml, zipStore, crc32, Google, runGoogleSync, googleStatus, handle, sharedView, guestView, withGuestTodos, cleanGuests, cleanGuestTodos, applyGuestTodo, searchPlaces,
+  calendarItems, taskItems, applyTaskDone, encryptBackup, backupJson, buildIcs, buildCsv, buildXlsx, buildTaxXlsx, printHtml, printTaxHtml, zipStore, crc32, Google, runGoogleSync, googleStatus, handle, sharedView, guestView, withGuestTodos, GUEST_CL, cleanGuests, cleanGuestTodos, applyGuestTodo, searchPlaces,
 };
