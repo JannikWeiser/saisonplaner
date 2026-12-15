@@ -46,7 +46,7 @@ function show(d) {
   $('#pv-sep').hidden = d.kind !== 'guest';
   document.title = d.name + (d.kind === 'guest' ? ' – Saisonplaner' : ' – Checkliste');
   $('#ev-name').textContent = d.name;
-  const meta = [L.fmtRange(d.start, d.end) + ' ' + d.start.slice(0, 4), d.location, d.role,
+  const meta = [L.fmtRange(d.start, d.end) + ' ' + d.start.slice(0, 4), d.location,
     d.meldeschluss ? 'Meldeschluss ' + L.fmtWd(d.meldeschluss) : 'Meldeschluss noch offen'].filter(Boolean);
   $('#ev-meta').textContent = meta.join(' · ');
   const done = d.items.filter((i) => i.done).length, today = L.todayIso();
@@ -66,7 +66,7 @@ function show(d) {
       <span class="cl-due"><b>${esc(when)}</b><small>${open ? (i.due ? 'Zeitraum ab ' + esc(L.fmtWd(i.due)) : '') : i.termin ? 'Termin steht' : i.fixed ? 'festes Datum' : esc(i.label)}${over ? ' · überfällig' : ''}</small></span></li>`;
   }).join('') || '<li class="empty">Keine Punkte.</li>';
   $('#stand').textContent = 'Stand: ' + new Date(d.updated).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' });
-  if (d.kind === 'guest') { if (d.guest) $('#ev-meta').textContent += ' · Eingeladen: ' + d.guest; showGuest(d); }
+  if (d.kind === 'guest') showGuest(d);
 }
 
 async function openList(pw) {
