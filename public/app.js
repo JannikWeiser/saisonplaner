@@ -1200,7 +1200,7 @@ function openEvent(ev, title, openSection) {
   S.form.hotel = { ...blankEvent().hotel, ...(S.form.hotel || {}) };
   if (!S.form.times || typeof S.form.times !== 'object') S.form.times = {};
   S.form.travel = { ...(S.form.travel || {}) };
-  S.form.docs = { folder: '', folder2: '', folderGuest: false, folder2Guest: false, ...(S.form.docs || {}) };
+  S.form.docs = { folder: '', folder2: '', folderName: '', folder2Name: '', folderGuest: false, folder2Guest: false, ...(S.form.docs || {}) };
   S.form.feedback = { rating: 0, good: '', better: '', ...(S.form.feedback || {}) };
   S.form.docs.links = Array.isArray(S.form.docs.links) ? S.form.docs.links : [];
   renderEventDocs();
@@ -1956,7 +1956,7 @@ async function saveEventInner() {
   if (L.isValidIso(fe.end.value) && L.isValidIso(fe.start.value) && fe.end.value < fe.start.value) { fe.end.focus(); toast('„Bis“ liegt vor „Von“ – bitte das Enddatum anpassen.', true); return; }
   const badDoc = [o.docs.folder, o.docs.folder2, ...o.docs.links.map((x) => x.url)].some((u) => u.trim() && !isHttps(u));
   if (badDoc) { setFold($('#fs-docs'), true); toast('Dokument-Links müssen mit https:// beginnen.', true); return; }
-  o.docs = { folder: o.docs.folder.trim(), folder2: o.docs.folder2.trim(), folderGuest: !!o.docs.folderGuest, folder2Guest: !!o.docs.folder2Guest, links: o.docs.links.map((x) => ({ ...x, name: x.name.trim(), url: x.url.trim() })).filter((x) => x.url) };
+  o.docs = { folder: o.docs.folder.trim(), folder2: o.docs.folder2.trim(), folderName: (o.docs.folderName || '').trim(), folder2Name: (o.docs.folder2Name || '').trim(), folderGuest: !!o.docs.folderGuest, folder2Guest: !!o.docs.folder2Guest, links: o.docs.links.map((x) => ({ ...x, name: x.name.trim(), url: x.url.trim() })).filter((x) => x.url) };
   if (!confirmZusage({ ...o, id: o.id || '__new' }, o.id ? findEvent(o.id).status : null)) return;
   if (o.status === 'info') { o.dayRate = o.aufbauRate = o.anreiseFee = null; }
   try {

@@ -34,6 +34,7 @@ const todo = (token, body) => call(pub, 'POST', '/teilen/api/' + token + '/todo'
     notes: 'GEHEIMNOTIZ', contact: { name: 'Kontakt Person', phone: '0151 000', email: 'k@example.com' }, invoice: 'gestellt',
     hotel: { status: 'organizer', name: 'Hotel Zentral', address: 'Hotelweg 1, Augsburg', link: 'https://buchung.example/BUCHUNGSNR-777' },
     venue: { name: 'Kletterhalle Süd', address: 'Hallenstr. 5, Augsburg' },
+    vlLink: 'https://www.vertical-life.info/de/competitions/lead-cup',
     docs: { folder: 'https://drive.example/ordner', folderGuest: true, folder2: 'https://drive.example/RECHNUNGEN', links: [{ id: 'd1', name: 'Zeitplan', url: 'https://drive.example/zeitplan', guest: true }, { id: 'd2', name: 'Vertrag', url: 'https://drive.example/VERTRAG-HONORAR' }] },
     travel: { km: 100, bahn: 13579 },
     checklist: { template: 'jury', items: [{ id: 'c1', text: 'Startliste prüfen', anchor: 'wk', offset: -3 }] },
@@ -70,6 +71,11 @@ const todo = (token, body) => call(pub, 'POST', '/teilen/api/' + token + '/todo'
   assert.deepStrictEqual(v.items.map((i) => i.text), ['Startliste prüfen']);
   assert.strictEqual(v.venue.name, 'Kletterhalle Süd');
   assert.deepStrictEqual(v.docs.map((d) => d.name), ['Ordner', 'Zeitplan']);
+  assert.strictEqual(v.vl, 'https://www.vertical-life.info/de/competitions/lead-cup', 'Vertical Life oben beim Event');
+  // eigener Ordner-Name (ergänzt 15.12.2026)
+  { const e0 = db.events.find((e) => e.id === id); await call(ctx, 'PUT', `/api/events/${id}`, { ...e0, docs: { ...e0.docs, folderName: 'Unterlagen Jury' } });
+    const v2 = (await open(anna.token, { password: 'anna-pass-123' })).j;
+    assert.deepStrictEqual(v2.docs.map((d) => d.name), ['Unterlagen Jury', 'Zeitplan']); }
   assert.strictEqual(v.hotel, null, 'Hotel nur wenn freigegeben');
   for (const bad of ['98761', '87651', '65431', '13579', 'GEHEIMNOTIZ', 'Kontakt Person', '0151 000', 'k@example.com', 'gestellt', 'Hotel Zentral', 'BUCHUNGSNR', 'VERTRAG', 'Vertrag', 'RECHNUNGEN', ben.token, 'Ben'])
     assert.ok(!r.t.includes(bad), 'Gast sieht: ' + bad);

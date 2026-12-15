@@ -450,9 +450,11 @@
           <legend>Dokumente &amp; Ordner</legend>
           <p class="muted small">Links zu OneDrive, Google Drive oder Webseiten. Die Dateien bleiben dort – der Planer speichert nur den Link (nur https). Eingeladene Personen sehen nur, was mit „Für Eingeladene“ angehakt ist – Verträge, Buchungen oder Ordner mit Rechnungen nicht freigeben.</p>
           <label class="field"><span>Ordner</span>
+            <input name="docs.folderName" maxlength="80" placeholder="Name, z. B. Unterlagen Jury" aria-label="Name des Ordners" class="folder-name">
             <span class="link-input"><input name="docs.folder" type="url" maxlength="2000" placeholder="https://… OneDrive- oder Google-Drive-Ordner"><a class="btn ghost" id="ev-folder-open" target="_blank" rel="noopener noreferrer">Öffnen ↗</a></span></label>
           <label class="check small doc-guest"><input type="checkbox" name="docs.folderGuest"> Für Eingeladene sichtbar</label>
           <label class="field"><span>Zweiter Ordner <small class="muted">(optional)</small></span>
+            <input name="docs.folder2Name" maxlength="80" placeholder="Name, z. B. Fotos" aria-label="Name des zweiten Ordners" class="folder-name">
             <span class="link-input"><input name="docs.folder2" type="url" maxlength="2000" placeholder="https://…"><a class="btn ghost" id="ev-folder2-open" target="_blank" rel="noopener noreferrer">Öffnen ↗</a></span></label>
           <label class="check small doc-guest"><input type="checkbox" name="docs.folder2Guest"> Für Eingeladene sichtbar</label>
           <div id="ev-docs"></div>

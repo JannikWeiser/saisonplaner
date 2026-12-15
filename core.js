@@ -237,6 +237,8 @@ function cleanDocs(d) {
   return {
     folder: httpsUrl(d.folder, 2000),
     folder2: httpsUrl(d.folder2, 2000),
+    folderName: str(d.folderName, 80),
+    folder2Name: str(d.folder2Name, 80),
     // Für eingeladene Personen nur, was ausdrücklich freigegeben ist (Standard: nein)
     folderGuest: d.folderGuest === true,
     folder2Guest: d.folder2Guest === true,
@@ -1098,6 +1100,7 @@ function guestView(ev, g, settings, todos) {
   const hotelAddr = h.address || '';
   return {
     ...sharedView(ev, settings), kind: 'guest', guest: g.name, owner: settings.myName || '',
+    vl: /^https:\/\/\S+$/i.test(ev.vlLink || '') ? ev.vlLink : '',
     ...(() => {
       const cl = Lib.checklistOf(ev, settings);
       if (g.checklist === 'off') return { items: [], checklist: 'off', checklistName: '' };
@@ -1106,7 +1109,7 @@ function guestView(ev, g, settings, todos) {
     venue: v.name || v.address ? { name: v.name || '', address: v.address || '', maps: Lib.venueMaps(ev) } : null,
     hotel: g.hotel && h.status && h.status !== 'none' ? { status: Lib.HOTEL[h.status] || '', name: h.name || '', address: hotelAddr,
       maps: hotelAddr || h.name ? Lib.mapsLink([h.name, hotelAddr].filter(Boolean).join(', ')) : '' } : null,
-    docs: [d.folder && d.folderGuest && { name: 'Ordner', url: d.folder }, d.folder2 && d.folder2Guest && { name: 'Ordner 2', url: d.folder2 }]
+    docs: [d.folder && d.folderGuest && { name: d.folderName || 'Ordner', url: d.folder }, d.folder2 && d.folder2Guest && { name: d.folder2Name || 'Ordner 2', url: d.folder2 }]
       .filter(Boolean).concat((d.links || []).filter((x) => x.guest).map((x) => ({ name: x.name || 'Link', url: x.url }))),
     todos: todos.map((t) => ({ id: t.id, text: t.text, name: t.by === 'owner' ? (settings.myName || 'Organisation') : t.name || 'Entfernte Person', done: t.done, at: t.at, mine: t.by === g.id })),
   };

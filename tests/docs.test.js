@@ -6,7 +6,7 @@ const ev = core.cleanEvent({ name: 'X', start: '2026-05-01', docs: { folder: 'ht
 assert.equal(ev.docs.folder, 'https://1drv.ms/f/abc');
 assert.deepEqual(ev.docs.links.map((x) => x.name), ['Zeitplan']);
 assert.equal(core.cleanEvent({ name: 'X', start: '2026-05-01', docs: { folder: 'javascript:1' } }).docs.folder, '');
-assert.deepEqual(core.cleanEvent({ name: 'X', start: '2026-05-01' }).docs, { folder: '', folder2: '', folderGuest: false, folder2Guest: false, links: [] });
+assert.deepEqual(core.cleanEvent({ name: 'X', start: '2026-05-01' }).docs, { folder: '', folder2: '', folderName: '', folder2Name: '', folderGuest: false, folder2Guest: false, links: [] });
 // Freigabe für Eingeladene nur bei echtem true (geändert 15.12.2026)
 { const d = core.cleanEvent({ name: 'X', start: '2026-05-01', docs: { folder: 'https://a.de/f', folderGuest: 'true', folder2Guest: 1, links: [{ id: 'g1', name: 'a', url: 'https://a.de/1', guest: true }, { id: 'g2', name: 'b', url: 'https://a.de/2', guest: 'ja' }] } }).docs;
   assert.deepEqual([d.folderGuest, d.folder2Guest, d.links.map((x) => x.guest)], [false, false, [true, false]]); }

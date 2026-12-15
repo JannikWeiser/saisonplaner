@@ -27,8 +27,11 @@ function showGuest(d) {
       <span class="cl-text">${esc(t.text)}</span>
       <span class="cl-due"><small>${esc(t.name)}${t.at ? ' · ' + esc(L.fmt(t.at.slice(0, 10))) : ''}</small>${t.mine ? `<button type="button" class="link-btn danger-txt" data-del="${esc(t.id)}">Löschen</button>` : ''}</span></li>`).join('')
     || '<li class="empty">Noch keine Einträge.</li>';
-  $('#venue-box').hidden = !d.venue;
-  if (d.venue) $('#venue').innerHTML = `<b>${esc(d.venue.name)}</b>${d.venue.address ? `<div class="muted small">${esc(d.venue.address)}</div>` : ''}${safeUrl(d.venue.maps) ? `<p class="small">${ext(d.venue.maps, 'In Karte öffnen')}</p>` : ''}`;
+  // Halle und Vertical Life oben in der Event-Card
+  $('#venue').hidden = !d.venue;
+  if (d.venue) $('#venue').innerHTML = `<span class="muted small">Halle</span> <b>${esc(d.venue.name)}</b>${d.venue.address ? `${d.venue.name ? ', ' : ''}<span>${esc(d.venue.address)}</span>` : ''}${safeUrl(d.venue.maps) ? ` · ${ext(d.venue.maps, 'Karte')}` : ''}`;
+  $('#vl').hidden = !safeUrl(d.vl);
+  if (safeUrl(d.vl)) $('#vl').innerHTML = ext(d.vl, 'Event in Vertical Life öffnen ↗');
   $('#hotel-box').hidden = !d.hotel;
   if (d.hotel) $('#hotel').innerHTML = `<b>${esc(d.hotel.name || d.hotel.status)}</b>${d.hotel.name ? `<div class="muted small">${esc(d.hotel.status)}</div>` : ''}${d.hotel.address ? `<div class="muted small">${esc(d.hotel.address)}</div>` : ''}${safeUrl(d.hotel.maps) ? `<p class="small">${ext(d.hotel.maps, 'In Karte öffnen')}</p>` : ''}`;
   const docs = d.docs.filter((x) => safeUrl(x.url));

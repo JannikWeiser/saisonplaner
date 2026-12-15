@@ -26,6 +26,8 @@
       <div class="card pad">
         <h2 id="ev-name"></h2>
         <p class="muted small" id="ev-meta"></p>
+        <div class="share-venue" id="venue" hidden></div>
+        <p class="small share-vl" id="vl" hidden></p>
         <div class="cl-progress"><div class="cl-bar"><i id="bar"></i></div><span id="progress"></span></div>
       </div>
       <h3 class="share-h" id="items-h">Checkliste <small class="muted">(nur lesen)</small></h3>
@@ -37,7 +39,6 @@
           <form class="cl-add" id="todo-form" autocomplete="off"><input id="todo-text" maxlength="300" placeholder="Neuer Eintrag …" aria-label="Neuer Eintrag" required><button class="btn ghost" type="submit">Eintragen</button></form>
           <p class="muted small">Alle Eingeladenen sehen die Einträge mit deinem Namen. Abhaken geht bei allen, löschen nur bei deinen eigenen.</p>
         </div>
-        <div id="venue-box" hidden><h3 class="share-h">Halle</h3><div class="card pad" id="venue"></div></div>
         <div id="hotel-box" hidden><h3 class="share-h">Hotel</h3><div class="card pad" id="hotel"></div></div>
         <div id="docs-box" hidden><h3 class="share-h">Dateien</h3><div class="card pad"><ul class="share-docs" id="docs"></ul></div></div>
       </div>
