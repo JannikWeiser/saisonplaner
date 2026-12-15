@@ -15,7 +15,7 @@ assert.equal(many.docs.links.length, 20);
 // Freigabe-Ansicht und Druck ohne Links
 const db = core.normalizeDb({ events: [{ ...ev, status: 'zusage', checklist: { items: [{ text: 'a', offset: 0 }] } }] });
 assert.ok(!JSON.stringify(core.sharedView(db.events[0], db.settings)).includes('1drv'));
-for (const p of [true, false]) assert.ok(!core.printHtml('<script id="data"></script>', db, 2026, p).includes('1drv'), 'Druck enthält Link');
+for (const p of [true, false]) assert.ok(!core.printHtml('<script id="data">__DATA__</script>', db, 2026, p).includes('1drv'), 'Druck enthält Link');
 for (const v of ['voll', 'kompakt']) assert.ok(!core.buildIcs(db, v).includes('1drv'), 'ICS enthält Link');
 console.log('DOCS OK');
 {
@@ -24,7 +24,7 @@ console.log('DOCS OK');
   assert.deepEqual(e.feedback, { rating: 0, good: 'gut', better: 'b', skip: false });
   assert.equal(core.cleanEvent({ name: 'Y', start: '2026-05-01', feedback: { rating: '4' } }).feedback.rating, 4);
   const db2 = core.normalizeDb({ events: [{ ...e, status: 'zusage', feedback: { good: 'GEHEIMFEEDBACK' } }] });
-  for (const p of [true, false]) assert.ok(!core.printHtml('<script id="data"></script>', db2, 2026, p).includes('GEHEIMFEEDBACK'));
+  for (const p of [true, false]) assert.ok(!core.printHtml('<script id="data">__DATA__</script>', db2, 2026, p).includes('GEHEIMFEEDBACK'));
   assert.ok(!JSON.stringify(core.sharedView(db2.events[0], db2.settings)).includes('GEHEIMFEEDBACK'));
   assert.ok(!core.buildIcs(db2, 'voll').includes('GEHEIMFEEDBACK'));
   console.log('FEEDBACK OK');

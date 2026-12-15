@@ -119,6 +119,20 @@ function cleanItems(list, template) {
   }
   return out;
 }
+/** Weitere Einnahmen eines Events (z. B. Materialpauschale): höchstens 10, Betrag 0–100.000 €. */
+const EXTRAS_MAX = 10;
+function cleanEventExtras(list) {
+  const out = [], seen = new Set();
+  for (const x of (Array.isArray(list) ? list : []).slice(0, EXTRAS_MAX)) {
+    if (!x || typeof x !== 'object') continue;
+    const name = str(x.name, 80), amount = optNum(x.amount);
+    if (!name && !amount) continue;
+    const id = typeof x.id === 'string' && ITEM_ID_RE.test(x.id) && !seen.has(x.id) ? x.id : newId().slice(0, 12);
+    seen.add(id);
+    out.push({ id, name: name || 'Weitere Einnahme', amount: amount || 0 });
+  }
+  return out;
+}
 function cleanChecklist(cl) {
   if (!cl || typeof cl !== 'object' || !Array.isArray(cl.items)) return null;
   return { template: Lib.CHECKLIST_NAMES[cl.template] ? cl.template : '', items: cleanItems(cl.items, false) };
@@ -326,6 +340,7 @@ function cleanEvent(inp, existing) {
     aufbauRate: optNum(inp.aufbauRate),
     anreise: inp.anreise === true,
     anreiseFee: optNum(inp.anreiseFee),
+    extras: cleanEventExtras(inp.extras),
     hotel: {
       status: Lib.HOTEL[hotel.status] ? hotel.status : 'none',
       name: str(hotel.name, 200), address: str(hotel.address, 300), link: str(hotel.link, 1000),
@@ -637,7 +652,7 @@ function printHtml(template, db, year, prices) {
   const payload = {
     year, prices, generated: new Date().toISOString(),
     settings: prices ? { ...db.settings, people: [], msgTpls: [] } : { ...db.settings, people: [], msgTpls: [], roles: db.settings.roles.map((r) => ({ ...r, rate: 0, aufbauRate: 0 })), anreiseFee: 0, reportLink: '', loans: [], materials: [], extraIncome: [] },
-    events: prices ? db.events.map((e) => ({ ...e, guests: [], team: [], plan: [], mail: null, docs: null, feedback: null })) : db.events.map((e) => ({ ...e, guests: [], team: [], plan: [], mail: null, docs: null, feedback: null, travel: null, checklist: null, notes: '', invoice: 'offen', dayRate: null, aufbauRate: null, anreiseFee: null, contact: { name: '', phone: '', email: '' } })),
+    events: prices ? db.events.map((e) => ({ ...e, guests: [], team: [], plan: [], mail: null, docs: null, feedback: null })) : db.events.map((e) => ({ ...e, guests: [], team: [], plan: [], mail: null, docs: null, feedback: null, travel: null, checklist: null, notes: '', invoice: 'offen', dayRate: null, aufbauRate: null, anreiseFee: null, extras: [], contact: { name: '', phone: '', email: '' } })),
     blockers: prices ? db.blockers : db.blockers.map((b) => ({ ...b, reason: b.soft ? 'Evtl. belegt' : 'Nicht verfügbar' })),
   };
   const json = JSON.stringify(payload).replace(/</g, '\\u003c');

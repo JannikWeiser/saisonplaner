@@ -943,3 +943,8 @@ label.doc-guest { margin: 2px 0 8px; }
 .field .folder-name { margin-bottom: 6px; }
 .share-venue { font-size: 14px; margin: 8px 0 2px; }
 .share-vl { margin: 4px 0 12px; }
+
+/* Weitere Einnahmen je Event */
+.pay-extras { display: grid; gap: 6px; margin: 0 0 6px; }
+.pay-extras .extra-row input[data-k="name"] { min-width: 0; }
+#ev-extra-add { margin: 0 0 8px; }

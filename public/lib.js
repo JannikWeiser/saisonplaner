@@ -194,7 +194,7 @@
 
   const numOr = (v, d) => (v === null || v === undefined || v === '' || isNaN(Number(v)) ? d : Number(v));
 
-  /** Vergütung: Tagessatz × Wettkampftage + Aufbau-Tagessatz × Aufbautage + Anreisepauschale */
+  /** Vergütung: Tagessatz × Wettkampftage + Aufbau-Tagessatz × Aufbautage + Anreisepauschale + weitere Einnahmen des Events */
   function money(ev, settings) {
     const role = findRole(settings, ev.role);
     const days = diffDays(ev.start, lastDay(ev)) + 1;
@@ -204,9 +204,10 @@
     const dayRate = numOr(ev.dayRate, defRate);
     const aufbauRate = numOr(ev.aufbauRate, defAufbau);
     const anreiseFee = ev.anreise ? numOr(ev.anreiseFee, Number(settings.anreiseFee) || 0) : 0;
-    const total = dayRate * days + aufbauRate * aufbauDays + anreiseFee;
+    const extras = (Array.isArray(ev.extras) ? ev.extras : []).reduce((s, x) => s + (Number(x && x.amount) || 0), 0);
+    const total = dayRate * days + aufbauRate * aufbauDays + anreiseFee + extras;
     return {
-      days, aufbauDays, dayRate, aufbauRate, anreiseFee, total,
+      days, aufbauDays, dayRate, aufbauRate, anreiseFee, extras, total,
       defRate, defAufbau, defAnreise: Number(settings.anreiseFee) || 0,
       rateOverridden: ev.dayRate !== null && ev.dayRate !== undefined && ev.dayRate !== '',
       aufbauOverridden: ev.aufbauRate !== null && ev.aufbauRate !== undefined && ev.aufbauRate !== '',

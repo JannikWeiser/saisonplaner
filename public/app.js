@@ -1176,7 +1176,7 @@ function readTplRow(tr) {
 // ---------------------------------------------------------------- Event-Dialog
 const blankEvent = (start) => ({
   id: null, name: '', location: '', start: start || L.todayIso(), end: start || L.todayIso(), aufbauDays: 0, status: 'zusage',
-  role: '', roleOther: '', dayRate: null, aufbauRate: null, anreise: false, anreiseFee: null,
+  role: '', roleOther: '', dayRate: null, aufbauRate: null, anreise: false, anreiseFee: null, extras: [],
   venue: { name: '', address: '', mapsUrl: '' }, times: {},
   hotel: { status: 'none', name: '', address: '', link: '', room: '', from: '', to: '' }, contact: { name: '', phone: '', email: '' }, invoice: 'offen', notes: '', ignoredWarnings: [],
   meldeschluss: '', checklist: null, vlLink: '', travel: {}, docs: { folder: '', folder2: '', links: [] }, feedback: { rating: 0, good: '', better: '' },
@@ -1203,7 +1203,8 @@ function openEvent(ev, title, openSection) {
   S.form.docs = { folder: '', folder2: '', folderName: '', folder2Name: '', folderGuest: false, folder2Guest: false, ...(S.form.docs || {}) };
   S.form.feedback = { rating: 0, good: '', better: '', ...(S.form.feedback || {}) };
   S.form.docs.links = Array.isArray(S.form.docs.links) ? S.form.docs.links : [];
-  renderEventDocs();
+  S.form.extras = Array.isArray(S.form.extras) ? S.form.extras.map((x) => ({ ...x })) : [];
+  renderEventDocs(); renderEventExtras();
   renderGuests(); loadGuestTodos();
   $$('#event-form [data-fold]').forEach((fs) => setFold(fs, fs.id === openSection || (fs.id === 'fs-checklist' && !!(S.form.checklist && S.form.checklist.items && S.form.checklist.items.length))));
   S.timesSig = '';
@@ -1760,6 +1761,14 @@ function pickVenue(x) {
   syncEventForm();
 }
 
+/** Weitere Einnahmen des Events (Name + Betrag), zählen in die Summe. */
+function renderEventExtras() {
+  $('#ev-extras').innerHTML = S.form.extras.map((x, i) => `<div class="pay-row extra-row" data-i="${i}">
+      <input data-k="name" maxlength="80" placeholder="z. B. Materialpauschale" value="${esc(x.name || '')}" aria-label="Bezeichnung">
+      <span class="euro-input"><input type="number" min="0" step="1" data-k="amount" value="${x.amount === '' || x.amount === null || x.amount === undefined ? '' : esc(String(x.amount))}" aria-label="Betrag"><i>€</i></span>
+      <button type="button" class="link-btn" data-xdel="${i}" aria-label="Einnahme entfernen">Entfernen</button></div>`).join('');
+}
+
 function renderEventDocs() {
   const links = S.form.docs.links;
   $('#ev-docs').innerHTML = links.map((x, i) => `<div class="doc-row" data-i="${i}">
@@ -1775,7 +1784,7 @@ function formSig() {
   const f = $('#event-form'), o = S.form;
   return JSON.stringify([[...f.elements].filter((el) => el.name).map((el) => (el.type === 'checkbox' ? el.checked : el.value)),
     o.status, o.hotel && o.hotel.status, o.invoice, o.times, o.docs && o.docs.links, o.feedback && o.feedback.rating,
-    (o.material || []).map((x) => [x.mid, x.qty])]);
+    (o.material || []).map((x) => [x.mid, x.qty]), (o.extras || []).map((x) => [x.name, String(x.amount)])]);
 }
 function closeEventDialog() {
   const dirty = S.form && S.formSig && (formSig() !== S.formSig || (!S.form.id && S.form.name));
@@ -1862,6 +1871,7 @@ function syncEventForm() {
   const parts = [`${m.days} × ${L.euro(m.dayRate)}`];
   if (m.aufbauDays) parts.push(`${m.aufbauDays} × ${L.euro(m.aufbauRate)} Aufbau`);
   if (o.anreise) parts.push(`${L.euro(m.anreiseFee)} Anreise`);
+  for (const x of o.extras || []) if (Number(x.amount)) parts.push(`${L.euro(Number(x.amount))} ${x.name.trim() || 'Weitere'}`);
   $('#pay-formula').textContent = (m.roleMissing && !m.rateOverridden ? 'Rolle wählen für den Standardsatz · ' : '') + parts.join(' + ');
   $('#pay-total').textContent = L.euro(m.total);
 
@@ -1958,7 +1968,8 @@ async function saveEventInner() {
   if (badDoc) { setFold($('#fs-docs'), true); toast('Dokument-Links müssen mit https:// beginnen.', true); return; }
   o.docs = { folder: o.docs.folder.trim(), folder2: o.docs.folder2.trim(), folderName: (o.docs.folderName || '').trim(), folder2Name: (o.docs.folder2Name || '').trim(), folderGuest: !!o.docs.folderGuest, folder2Guest: !!o.docs.folder2Guest, links: o.docs.links.map((x) => ({ ...x, name: x.name.trim(), url: x.url.trim() })).filter((x) => x.url) };
   if (!confirmZusage({ ...o, id: o.id || '__new' }, o.id ? findEvent(o.id).status : null)) return;
-  if (o.status === 'info') { o.dayRate = o.aufbauRate = o.anreiseFee = null; }
+  o.extras = (o.extras || []).map((x) => ({ id: x.id, name: String(x.name || '').trim(), amount: Number(x.amount) || 0 })).filter((x) => x.name || x.amount);
+  if (o.status === 'info') { o.dayRate = o.aufbauRate = o.anreiseFee = null; o.extras = []; }
   try {
     let res;
     if (o.id) {
@@ -2267,6 +2278,25 @@ function bind() {
     const r = Number(b.dataset.r);
     S.form.feedback.rating = S.form.feedback.rating === r ? 0 : r;
     syncEventForm();
+  });
+  $('#ev-extra-add').onclick = () => {
+    if (S.form.extras.length >= 10) return toast('Höchstens 10 weitere Einnahmen pro Event.');
+    S.form.extras.push({ id: Math.random().toString(36).slice(2, 10), name: '', amount: '' });
+    renderEventExtras(); syncEventForm();
+    $('#ev-extras .extra-row:last-child input').focus();
+  };
+  $('#ev-extras').addEventListener('input', (e) => {
+    const row = e.target.closest('.extra-row'), k = e.target.dataset.k;
+    if (!row || !k) return;
+    e.stopPropagation();
+    S.form.extras[Number(row.dataset.i)][k] = e.target.value;
+    syncEventForm();
+  });
+  $('#ev-extras').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-xdel]');
+    if (!b) return;
+    S.form.extras.splice(Number(b.dataset.xdel), 1);
+    renderEventExtras(); syncEventForm();
   });
   $('#ev-doc-add').onclick = () => {
     if (S.form.docs.links.length >= 20) return toast('Höchstens 20 Dokumente pro Event.');
