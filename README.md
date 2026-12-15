@@ -105,6 +105,11 @@ npm run migrate   # Datenbank-Schema aktualisieren
 - Technik: Geteilte Links laufen über einen **eigenen Worker** `saisonplaner-teilen` (`https://saisonplaner-teilen.<subdomain>.workers.dev`, Code in `worker/src/share.js`, Konfiguration `worker/wrangler.teilen.jsonc`). Er beantwortet nur `/teilen/…` und liest dieselbe Datenbank. Der Planer selbst bleibt komplett hinter Cloudflare Access, ohne Ausnahme.
 - `npm run deploy` im Ordner `worker` veröffentlicht beide Worker.
 
+### Mit Personen teilen
+Im Event unter **Mit Personen teilen** einen Namen eingeben und **Einladen**: Die Person bekommt einen eigenen Link und ein zufälliges Passwort (wird nur einmal angezeigt – Link und Passwort getrennt schicken). Sie sieht Event, Datum, Ort, die Checkliste (nur lesen), eine **gemeinsame Liste** (eintragen, abhaken, eigene Einträge löschen), Halle, Dokumente & Ordner und – nur wenn „Hotel zeigen“ angehakt ist – Hotelname und Adresse (nie den Buchungslink). Nie: Preise, Notizen, Kontakte, Rechnung, Reisekosten, Links anderer Personen.
+
+Je Person einzeln: Hotel an/aus, **Neues Passwort** (beendet offene Anmeldungen sofort, hebt eine Sperre auf), **Entfernen** (Link sofort tot). Nach dem Passwort bleibt im Browser der Person nur eine 12-Stunden-Anmeldung für diesen Tab, kein Cookie und nicht das Passwort. 5 Fehlversuche sperren den Link 15 Minuten. Die gemeinsame Liste verwaltest du im Event mit (alles löschen möglich); sie wird mit dem Event gelöscht. Auf der Seite der Person steht ein Datenschutzhinweis mit deinem Namen aus Einstellungen → **Deine Angaben** als Verantwortlichem – bitte dort ausfüllen.
+
 ## Einsatzübersicht (Schiedsrichter-Excel in OneDrive)
 
 - Jede Zusage hat im Event den Bereich **Einsatzübersicht**: Ebene, Disziplin, Land/Ort, Rolle, Kommentar, Dauer. Leere Felder nehmen einen Vorschlag (Ebene und Disziplin aus dem Namen, Ort aus „Ort“, Rolle aus der Planer-Rolle, Dauer = Wettkampftage). Eine Vorschau zeigt die fertige Zeile.

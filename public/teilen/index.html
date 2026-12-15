@@ -5,17 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <meta name="robots" content="noindex, nofollow">
-  <title>Checkliste – Saisonplaner</title>
+  <title>Geteilt – Saisonplaner</title>
   <link rel="icon" href="/teilen/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/teilen/app.css">
 </head>
 <body class="share-page">
   <main class="share-main">
-    <div class="brand share-brand"><img src="/teilen/icon.svg" alt="" width="26" height="26"><span>Saisonplaner · Checkliste</span></div>
+    <div class="brand share-brand"><img src="/teilen/icon.svg" alt="" width="26" height="26"><span>Saisonplaner · Geteilt</span></div>
 
     <form class="card pad share-login" id="login" autocomplete="off">
-      <h2>Geteilte Checkliste</h2>
-      <p class="muted small">Diese Checkliste ist mit einem Passwort geschützt. Du kannst sie nur ansehen, nicht ändern.</p>
+      <h2>Geteilt mit dir</h2>
+      <p class="muted small">Diese Seite ist mit einem Passwort geschützt. Es werden keine Cookies und kein Tracking verwendet.</p>
       <label class="field"><span>Passwort</span><input type="password" id="pw" required autocomplete="current-password"></label>
       <p class="small share-err" id="err" hidden></p>
       <button class="btn primary" type="submit" id="go">Öffnen</button>
@@ -28,7 +28,25 @@
         <p class="muted small" id="ev-meta"></p>
         <div class="cl-progress"><div class="cl-bar"><i id="bar"></i></div><span id="progress"></span></div>
       </div>
+      <h3 class="share-h" id="items-h">Checkliste <small class="muted">(nur lesen)</small></h3>
       <div class="card pad share-list"><ul class="cl-list readonly" id="items"></ul></div>
+      <div id="guest" hidden>
+        <h3 class="share-h">Gemeinsame Liste</h3>
+        <div class="card pad share-list">
+          <ul class="cl-list" id="todos"></ul>
+          <form class="cl-add" id="todo-form" autocomplete="off"><input id="todo-text" maxlength="300" placeholder="Neuer Eintrag …" aria-label="Neuer Eintrag" required><button class="btn ghost" type="submit">Eintragen</button></form>
+          <p class="muted small">Alle Eingeladenen sehen die Einträge mit deinem Namen. Abhaken geht bei allen, löschen nur bei deinen eigenen.</p>
+        </div>
+        <div id="venue-box" hidden><h3 class="share-h">Halle</h3><div class="card pad" id="venue"></div></div>
+        <div id="hotel-box" hidden><h3 class="share-h">Hotel</h3><div class="card pad" id="hotel"></div></div>
+        <div id="docs-box" hidden><h3 class="share-h">Dateien</h3><div class="card pad"><ul class="share-docs" id="docs"></ul></div></div>
+        <details class="card pad share-privacy" id="privacy">
+          <summary>Datenschutz</summary>
+          <p class="small">Verantwortlich: <b id="pv-owner"></b> – die Person, die dir den Link geschickt hat. Sie hat dich mit deinem Namen eingeladen, um die Organisation dieses Events abzustimmen (Art. 6 Abs. 1 lit. f DSGVO).</p>
+          <p class="small">Gespeichert werden: dein Name, deine Einträge in der gemeinsamen Liste mit Zeitpunkt und ein verschlüsseltes Passwort. Dein Browser hält nur für diesen Tab eine Anmeldung (12 Stunden, kein Cookie). Der Dienst läuft bei Cloudflare (Auftragsverarbeiter), dabei fallen technisch Verbindungsdaten wie die IP-Adresse an. Kein Tracking, keine Weitergabe an andere.</p>
+          <p class="small">Gelöscht wird, sobald die Einladung oder das Event entfernt wird. Du kannst jederzeit Auskunft, Berichtigung oder Löschung verlangen – direkt bei der einladenden Person – und dich bei einer Datenschutz-Aufsichtsbehörde beschweren.</p>
+        </details>
+      </div>
       <p class="muted small share-foot"><span id="stand"></span> · <button class="link-btn" id="reload" type="button">Aktualisieren</button> · <button class="link-btn" id="logout" type="button">Schließen</button></p>
     </section>
   </main>

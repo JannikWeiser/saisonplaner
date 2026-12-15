@@ -903,3 +903,21 @@ table.tax small.tax-kind { display: block; color: var(--muted); }
 .extra-table input[data-k="name"] { min-width: 200px; }
 .extra-table input[data-k="amount"] { max-width: 120px; text-align: right; }
 .extra-table input[data-k="date"] { min-width: 140px; }
+
+/* Geteilte Seite: eingeladene Personen */
+.share-h { font-size: 15px; margin: 18px 0 8px; }
+.share-docs { margin: 0; padding-left: 18px; }
+.share-docs li { margin: 4px 0; }
+.share-privacy { margin-top: 18px; }
+.share-privacy summary { cursor: pointer; font-weight: 600; }
+.share-page .cl-due .link-btn { margin-left: 8px; }
+
+/* Mit Personen teilen (Event) */
+.guest-list { list-style: none; margin: 10px 0; padding: 0; }
+.guest-row { padding: 10px 12px; margin-bottom: 8px; border-radius: var(--radius); background: var(--surface-2); }
+.guest-main { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-bottom: 6px; }
+.guest-row .cl-add input { background: var(--surface); }
+.guest-h { margin: 16px 0 6px; font-size: 14px; }
+#ev-guests .cl-add .check { white-space: nowrap; }
+#ev-guests .cl-add input[type="checkbox"] { width: auto; height: auto; min-width: 0; flex: none; }
+#ev-guests .cl-add .check { display: inline-flex; align-items: center; gap: 6px; }

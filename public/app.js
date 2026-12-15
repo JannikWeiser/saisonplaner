@@ -1074,6 +1074,92 @@ function renderShare() {
     <button type="button" class="link-btn danger-txt" id="sh-stop">Teilen beenden</button></div></div>`;
 }
 
+// ---------- Mit Personen teilen: je Person eigener Link + Passwort, gemeinsame Liste
+function renderGuests() {
+  const o = S.form, box = $('#ev-guests');
+  if (!o.id) { box.innerHTML = '<p class="muted small">Teilen geht, sobald das Event gespeichert ist.</p>'; return; }
+  if (S.data.mode === 'cloud' && !S.data.shareOrigin) {
+    box.innerHTML = '<p class="muted small">In dieser Installation ist die Teilen-Seite noch nicht eingerichtet. Wie man sie nachrüstet, steht in INSTALL.md unter „Teilen-Seite nachrüsten“.</p>';
+    return;
+  }
+  const ev = findEvent(o.id), guests = (ev && ev.guests) || [], origin = S.data.shareOrigin || location.origin;
+  const note = S.data.mode === 'cloud' ? '' : '<p class="small warn-txt">Lokale Version: Links funktionieren nur auf diesem Mac. Zum Teilen die Cloud-Version nutzen.</p>';
+  const np = S.newGuestPw;
+  const todos = S.guestTodos && S.guestTodos.id === o.id ? S.guestTodos.items : null;
+  box.innerHTML = `<p class="muted small">Jede Person bekommt einen eigenen Link mit eigenem Passwort und sieht: Event mit Datum und Ort, die Checkliste (nur lesen), die gemeinsame Liste (kann eintragen), Halle, Dokumente &amp; Ordner und – nur wenn angehakt – das Hotel. Nie: Preise, Notizen, Kontakte, Rechnung, Reisekosten. Änderungen am Event sehen sie nach dem Speichern.</p>${note}${S.data.settings.myName ? '' : '<p class="small warn-txt">Trag unter Einstellungen → Deine Angaben deinen Namen ein: Er steht als Verantwortlicher im Datenschutzhinweis der geteilten Seite.</p>'}
+    ${guests.length ? `<ul class="guest-list">${guests.map((g) => `<li class="guest-row" data-gid="${esc(g.id)}">
+      <div class="guest-main"><b>${esc(g.name)}</b> <span class="muted small">seit ${esc(new Date(g.created).toLocaleDateString('de-DE'))}</span>
+        <label class="check small"><input type="checkbox" data-g="hotel" ${g.hotel ? 'checked' : ''}> Hotel zeigen</label></div>
+      <div class="btn-row"><button type="button" class="btn ghost sm" data-g="copy" data-link="${esc(origin + '/teilen/' + g.token)}">Link kopieren</button>
+        <button type="button" class="btn ghost sm" data-g="pw">Neues Passwort</button>
+        <button type="button" class="link-btn danger-txt" data-g="del">Entfernen</button></div>
+      ${np && np.gid === g.id ? `<div class="cl-add share-newpw"><input readonly value="${esc(np.pw)}" aria-label="Passwort für ${esc(g.name)}"><button type="button" class="btn ghost sm" data-g="copypw">Passwort kopieren</button></div>
+      <p class="small">Passwort für ${esc(g.name)} – wird nur jetzt angezeigt. Link und Passwort am besten getrennt schicken.</p>` : ''}</li>`).join('')}</ul>` : ''}
+    <div class="cl-add"><input id="guest-name" maxlength="80" placeholder="Name der Person" aria-label="Name der Person"><label class="check small"><input type="checkbox" id="guest-hotel"> Hotel zeigen</label><button type="button" class="btn ghost" id="guest-add">Einladen</button></div>
+    ${guests.length || (todos && todos.length) ? `<h4 class="guest-h">Gemeinsame Liste</h4>
+    ${todos === null ? '<p class="muted small">Wird geladen …</p>' : `<ul class="cl-list">${todos.map((t) => `<li class="cl-item ${t.done ? 'done' : ''}" data-tid="${esc(t.id)}">
+      <input type="checkbox" data-t="toggle" ${t.done ? 'checked' : ''} aria-label="Erledigt"><span class="cl-text">${esc(t.text)}</span>
+      <span class="cl-due"><small>${esc(t.by === 'owner' ? 'Ich' : t.name)}</small></span>
+      <button type="button" class="icon-btn" data-t="del" title="Eintrag löschen" aria-label="Eintrag löschen">✕</button></li>`).join('') || '<li class="empty muted small">Noch keine Einträge.</li>'}</ul>
+    <div class="cl-add"><input id="gtodo-text" maxlength="300" placeholder="Eintrag für alle …" aria-label="Eintrag für alle"><button type="button" class="btn ghost" id="gtodo-add">Eintragen</button></div>`}` : ''}`;
+}
+async function loadGuestTodos() {
+  const id = S.form && S.form.id;
+  if (!id || !(findEvent(id) || {}).guests || !findEvent(id).guests.length) { S.guestTodos = { id, items: [] }; return; }
+  try { S.guestTodos = { id, items: (await api('GET', `/api/events/${id}/guesttodos`)).items }; }
+  catch { S.guestTodos = { id, items: [] }; }
+  if (S.form && S.form.id === id) renderGuests();
+}
+async function guestTodoAction(body) {
+  const id = S.form.id;
+  S.guestTodos = { id, items: (await api('POST', `/api/events/${id}/guesttodos`, body)).items };
+  renderGuests();
+}
+async function guestAction(e) {
+  const o = S.form, b = e.target.closest('button, input[type=checkbox]');
+  if (!b || !o.id) return;
+  const row = b.closest('[data-gid]'), gid = row && row.dataset.gid, base = `/api/events/${o.id}/guests`;
+  try {
+    if (b.id === 'guest-add') {
+      const name = $('#guest-name').value.trim();
+      if (!name) { toast('Bitte einen Namen eingeben', true); $('#guest-name').focus(); return; }
+      const pw = randomPassword(), before = new Set(((findEvent(o.id) || {}).guests || []).map((g) => g.id));
+      setData(await api('POST', base, { name, password: pw, hotel: $('#guest-hotel').checked }));
+      const g = ((findEvent(o.id) || {}).guests || []).find((x) => !before.has(x.id));
+      S.newGuestPw = g ? { gid: g.id, pw } : null;
+      toast(`${name} eingeladen – Link und Passwort jetzt kopieren`);
+      if (!S.guestTodos || S.guestTodos.id !== o.id) S.guestTodos = { id: o.id, items: [] };
+    } else if (b.id === 'gtodo-add') {
+      const inp = $('#gtodo-text'), text = inp.value.trim();
+      if (!text) return;
+      await guestTodoAction({ op: 'add', text }); $('#gtodo-text').focus(); return;
+    } else if (b.dataset.t) {
+      const tid = b.closest('[data-tid]').dataset.tid;
+      if (b.dataset.t === 'del' && !confirm('Eintrag für alle löschen?')) return;
+      await guestTodoAction({ op: b.dataset.t, id: tid }); return;
+    } else if (b.dataset.g === 'copy' || b.dataset.g === 'copypw') {
+      const v = b.dataset.g === 'copy' ? b.dataset.link : b.previousElementSibling.value;
+      try { await navigator.clipboard.writeText(v); } catch { const t = document.createElement('textarea'); t.value = v; document.body.append(t); t.select(); document.execCommand('copy'); t.remove(); }
+      toast(b.dataset.g === 'copy' ? 'Link kopiert – das Passwort schickst du am besten getrennt' : 'Passwort kopiert');
+      return;
+    } else if (b.dataset.g === 'hotel') {
+      setData(await api('PUT', `${base}/${gid}`, { hotel: b.checked }));
+      toast(b.checked ? 'Hotel wird angezeigt' : 'Hotel wird nicht mehr angezeigt');
+    } else if (b.dataset.g === 'pw') {
+      if (!confirm('Neues Passwort erzeugen? Das alte funktioniert danach nicht mehr, offene Sitzungen enden.')) return;
+      const pw = randomPassword();
+      setData(await api('PUT', `${base}/${gid}`, { password: pw }));
+      S.newGuestPw = { gid, pw };
+    } else if (b.dataset.g === 'del') {
+      const g = ((findEvent(o.id) || {}).guests || []).find((x) => x.id === gid);
+      if (!confirm(`${g ? g.name : 'Person'} entfernen? Link und Passwort funktionieren danach nicht mehr. Ihre Einträge in der gemeinsamen Liste bleiben.`)) return;
+      setData(await api('DELETE', `${base}/${gid}`));
+      toast('Entfernt');
+    } else return;
+    renderGuests();
+  } catch (err) { toast(err.message, true); }
+}
+
 /** Gut lesbares Zufallspasswort ohne verwechselbare Zeichen, z. B. „h7kq-2mxp-wd9r“. */
 function randomPassword() {
   const abc = 'abcdefghjkmnpqrstuvwxyz23456789', r = crypto.getRandomValues(new Uint32Array(12));
@@ -1174,6 +1260,7 @@ function setFold(fs, open) {
 }
 function openEvent(ev, title, openSection) {
   S.newSharePw = null; // neues Passwort nur direkt nach dem Zurücksetzen zeigen
+  S.newGuestPw = null; S.guestTodos = null;
   S.form = JSON.parse(JSON.stringify(ev));
   if (!Array.isArray(S.form.ignoredWarnings)) S.form.ignoredWarnings = [];
   S.form.report = { ...blankEvent().report, ...(S.form.report || {}) };
@@ -1185,6 +1272,7 @@ function openEvent(ev, title, openSection) {
   S.form.feedback = { rating: 0, good: '', better: '', ...(S.form.feedback || {}) };
   S.form.docs.links = Array.isArray(S.form.docs.links) ? S.form.docs.links : [];
   renderEventDocs();
+  renderGuests(); loadGuestTodos();
   $$('#event-form [data-fold]').forEach((fs) => setFold(fs, fs.id === openSection || (fs.id === 'fs-checklist' && !!(S.form.checklist && S.form.checklist.items && S.form.checklist.items.length))));
   S.timesSig = '';
   if (!Array.isArray(S.form.material)) S.form.material = [];
@@ -2414,6 +2502,13 @@ function bind() {
   clBox.addEventListener('input', (e) => e.stopPropagation());
   const shBox = $('#ev-share');
   shBox.addEventListener('click', (e) => { const b = e.target.closest('button[id^="sh-"]'); if (b) shareAction(b.id); });
+  $('#ev-guests').addEventListener('click', (e) => { if (e.target.closest('button')) guestAction(e); });
+  $('#ev-guests').addEventListener('change', (e) => { if (e.target.matches('input[type=checkbox][data-g], input[type=checkbox][data-t]')) guestAction(e); });
+  $('#ev-guests').addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    if (e.target.id === 'guest-name') { e.preventDefault(); $('#guest-add').click(); }
+    if (e.target.id === 'gtodo-text') { e.preventDefault(); $('#gtodo-add').click(); }
+  });
   shBox.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'sh-pw') { e.preventDefault(); ($('#sh-create') || $('#sh-change')).click(); } });
   shBox.addEventListener('input', (e) => e.stopPropagation());
   shBox.addEventListener('change', (e) => e.stopPropagation());

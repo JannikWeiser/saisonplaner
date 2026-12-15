@@ -138,6 +138,14 @@ function cleanShare(sh) {
   return { token: sh.token, salt: sh.salt.slice(0, 100), hash: sh.hash.slice(0, 200), iter: Number(sh.iter) || 100000, created: str(sh.created, 30) };
 }
 
+/** Personen-Freigabe: je Person eigener Link und eigenes Passwort (nur als Hash), Hotel nur wenn freigegeben. */
+const GUEST_MAX = 20;
+function cleanGuests(list) {
+  const seen = new Set();
+  return (Array.isArray(list) ? list : []).filter((g) => g && typeof g === 'object' && midOk(g.id) && !seen.has(g.id) && seen.add(g.id) && cleanShare(g))
+    .slice(0, GUEST_MAX).map((g) => ({ id: g.id, name: str(g.name, 80) || 'Person', ...cleanShare(g), hotel: g.hotel === true }));
+}
+
 /** existing === inp bedeutet: nur normalisieren (Laden/Import), Revision nicht erhöhen. */
 function calTimes(c, d) {
   c = c || {};
@@ -331,6 +339,7 @@ function cleanEvent(inp, existing) {
     vlLink: /^https?:\/\/\S+$/i.test(str(inp.vlLink, 1000)) ? str(inp.vlLink, 1000) : '',
     checklist: cleanChecklist(inp.checklist),
     share: same ? cleanShare(inp.share) : existing ? cleanShare(existing.share) : null,
+    guests: same ? cleanGuests(inp.guests) : existing ? cleanGuests(existing.guests) : [],
     ignoredWarnings: (Array.isArray(inp.ignoredWarnings) ? inp.ignoredWarnings : [])
       .filter((k) => typeof k === 'string' && (/^[bdw]:[a-v0-9]{8,64}$/.test(k) || /^m:[a-z0-9]{1,20}$/.test(k))).slice(0, 100),
     rev: (Number(existing?.rev) || 0) + (same ? 0 : 1),
@@ -622,7 +631,7 @@ function printHtml(template, db, year, prices) {
   const payload = {
     year, prices, generated: new Date().toISOString(),
     settings: prices ? { ...db.settings, people: [], msgTpls: [] } : { ...db.settings, people: [], msgTpls: [], roles: db.settings.roles.map((r) => ({ ...r, rate: 0, aufbauRate: 0 })), anreiseFee: 0, reportLink: '', loans: [], materials: [], extraIncome: [] },
-    events: prices ? db.events.map((e) => ({ ...e, share: null, team: [], plan: [], mail: null, docs: null, feedback: null })) : db.events.map((e) => ({ ...e, share: null, team: [], plan: [], mail: null, docs: null, feedback: null, travel: null, checklist: null, notes: '', invoice: 'offen', dayRate: null, aufbauRate: null, anreiseFee: null, contact: { name: '', phone: '', email: '' } })),
+    events: prices ? db.events.map((e) => ({ ...e, share: null, guests: [], team: [], plan: [], mail: null, docs: null, feedback: null })) : db.events.map((e) => ({ ...e, share: null, guests: [], team: [], plan: [], mail: null, docs: null, feedback: null, travel: null, checklist: null, notes: '', invoice: 'offen', dayRate: null, aufbauRate: null, anreiseFee: null, contact: { name: '', phone: '', email: '' } })),
     blockers: prices ? db.blockers : db.blockers.map((b) => ({ ...b, reason: b.soft ? 'Evtl. belegt' : 'Nicht verfügbar' })),
   };
   const json = JSON.stringify(payload).replace(/</g, '\\u003c');
@@ -1011,7 +1020,8 @@ function sameText(a, b) {
 }
 /** Was der Browser vom Event sieht: ohne Passwort-Hash. */
 function viewEvent(ev) {
-  return { ...ev, share: ev.share ? { token: ev.share.token, created: ev.share.created } : null };
+  return { ...ev, share: ev.share ? { token: ev.share.token, created: ev.share.created } : null,
+    guests: (ev.guests || []).map((g) => ({ id: g.id, name: g.name, token: g.token, created: g.created, hotel: g.hotel })) };
 }
 /** Was eine geteilte Checkliste zeigt: keine Preise, Notizen, Kontakte, Hotel oder Rechnung. */
 function sharedView(ev, settings) {
@@ -1021,6 +1031,64 @@ function sharedView(ev, settings) {
     items: Lib.checklistRows(ev, settings).map(({ it, due }) => ({
       text: it.text, due, label: Lib.offsetLabel(it), fixed: !!it.date, done: !!it.done, termin: !!it.termin, time: it.time || '',
     })),
+  };
+}
+
+// ---------- Personen-Freigabe
+const GTODO_MAX = 200, GTODO_PER_GUEST = 50, GUEST_SESSION_MS = 12 * 3600000;
+const guestTodoKey = (evId) => 'gtodo:' + evId;
+function cleanGuestTodos(raw) {
+  const seen = new Set();
+  return (Array.isArray(raw && raw.items) ? raw.items : []).filter((t) => t && typeof t === 'object' && midOk(t.id) && !seen.has(t.id) && seen.add(t.id) && str(t.text, 300))
+    .slice(0, GTODO_MAX).map((t) => ({ id: t.id, text: str(t.text, 300), by: midOk(t.by) ? t.by : 'owner', name: str(t.name, 80), done: t.done === true, at: str(t.at, 30) }));
+}
+async function loadGuestTodos(store, evId) { return store.getKv ? cleanGuestTodos(await store.getKv(guestTodoKey(evId))) : []; }
+const newItemId = () => Array.from(crypto.getRandomValues(new Uint8Array(10)), (b) => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join('');
+/** Eintrag ändern. who = { id, name, owner }. Gibt eine Fehlermeldung zurück oder null. */
+function applyGuestTodo(items, op, who) {
+  op = op && typeof op === 'object' ? op : {};
+  if (op.op === 'add') {
+    const text = str(op.text, 300);
+    if (!text) return 'Bitte einen Text eingeben.';
+    if (items.length >= GTODO_MAX) return 'Die Liste ist voll.';
+    if (!who.owner && items.filter((t) => t.by === who.id).length >= GTODO_PER_GUEST) return 'Du hast schon sehr viele Einträge.';
+    items.push({ id: newItemId(), text, by: who.id, name: who.name, done: false, at: new Date().toISOString() });
+    return null;
+  }
+  const t = items.find((x) => x.id === op.id);
+  if (!t) return 'Eintrag nicht gefunden.';
+  if (op.op === 'toggle') { t.done = !t.done; return null; }
+  if (op.op === 'del') {
+    if (!who.owner && t.by !== who.id) return 'Nur eigene Einträge lassen sich löschen.';
+    items.splice(items.indexOf(t), 1);
+    return null;
+  }
+  return 'Unbekannte Aktion.';
+}
+async function hmacText(keyText, msg) {
+  const k = await crypto.subtle.importKey('raw', enc.encode(keyText), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return b64url(await crypto.subtle.sign('HMAC', k, enc.encode(msg)));
+}
+/** Sitzung nach richtigem Passwort: 12 Std. gültig, mit dem (geheimen) Passwort-Hash signiert – neues Passwort oder Entfernen beendet sie sofort. */
+async function guestSession(g) { const exp = Date.now() + GUEST_SESSION_MS; return exp + '.' + (await hmacText(g.hash, 'gs1.' + g.token + '.' + exp)); }
+async function guestSessionOk(g, s) {
+  if (typeof s !== 'string' || s.length > 200) return false;
+  const [e, sig] = s.split('.'), exp = Number(e);
+  if (!Number.isFinite(exp) || exp < Date.now() || exp > Date.now() + GUEST_SESSION_MS + 60000) return false;
+  return sameText(sig || '', await hmacText(g.hash, 'gs1.' + g.token + '.' + exp));
+}
+/** Was eine eingeladene Person sieht: Checkliste (lesen), Mitmachliste, Halle, Dateien-Links, Hotel nur wenn freigegeben. Keine Preise, Notizen, Kontakte, Rechnung, andere Links. */
+function guestView(ev, g, settings, todos) {
+  const v = ev.venue || {}, d = ev.docs || {}, h = ev.hotel || {};
+  const hotelAddr = h.address || '';
+  return {
+    ...sharedView(ev, settings), kind: 'guest', guest: g.name, owner: settings.myName || '',
+    venue: v.name || v.address ? { name: v.name || '', address: v.address || '', maps: Lib.venueMaps(ev) } : null,
+    hotel: g.hotel && h.status && h.status !== 'none' ? { status: Lib.HOTEL[h.status] || '', name: h.name || '', address: hotelAddr,
+      maps: hotelAddr || h.name ? Lib.mapsLink([h.name, hotelAddr].filter(Boolean).join(', ')) : '' } : null,
+    docs: [d.folder && { name: 'Ordner', url: d.folder }, d.folder2 && { name: 'Ordner 2', url: d.folder2 }]
+      .filter(Boolean).concat((d.links || []).map((x) => ({ name: x.name || 'Link', url: x.url }))),
+    todos: todos.map((t) => ({ id: t.id, text: t.text, name: t.by === 'owner' ? (settings.myName || 'Organisation') : t.name, done: t.done, at: t.at, mine: t.by === g.id })),
   };
 }
 
@@ -1043,21 +1111,37 @@ async function shareRoute(request, ctx, url) {
   const p = url.pathname, store = ctx.store;
   const fm = p.match(/^\/kalender\/([A-Za-z0-9_-]{40,64})\.ics$/);
   if (fm && (request.method === 'GET' || request.method === 'HEAD')) return feedRoute(request, ctx, fm[1]);
-  const m = p.match(/^\/teilen\/api\/([A-Za-z0-9_-]{30,64})$/);
+  const m = p.match(/^\/teilen\/api\/([A-Za-z0-9_-]{30,64})(\/todo)?$/);
   if (m && request.method === 'POST') {
     const token = m[1], kvKey = 'sharefail:' + token;
     const body = await readJson(request).catch(() => ({}));
     const password = typeof body.password === 'string' ? body.password.slice(0, 200) : '';
     const db = await store.load();
-    const ev = db.events.find((e) => e.share && sameText(e.share.token, token));
+    let ev = db.events.find((e) => e.share && sameText(e.share.token, token)), g = null;
+    if (!ev) for (const e of db.events) { const x = (e.guests || []).find((y) => sameText(y.token, token)); if (x) { ev = e; g = x; break; } }
     // Unbekannter Link: gleiche Antwort wie falsches Passwort (verrät nicht, ob es den Link gibt)
     if (!ev || !store.getKv || !store.putKv) return fail(403, 'Link oder Passwort stimmt nicht.');
-    const gate = await failGate(store, kvKey, MAX_FAILS, LOCK_MS);
-    if (gate.locked) return fail(429, lockedMsg(gate.locked));
-    const ok = password && sameText(await pbkdf2(password, ev.share.salt, ev.share.iter || SHARE_ITER), ev.share.hash);
-    if (!ok) return fail(403, 'Link oder Passwort stimmt nicht.');
-    await store.putKv(kvKey, { n: 0, until: 0 });
-    return json(sharedView(ev, db.settings));
+    const cred = g || ev.share;
+    let session = null;
+    if (g && !password && typeof body.session === 'string') {
+      // Angemeldete Person: Sitzung statt Passwort (das Passwort bleibt nicht im Browser liegen)
+      if (!(await guestSessionOk(g, body.session))) return fail(401, 'Sitzung abgelaufen – bitte das Passwort erneut eingeben.');
+    } else {
+      const gate = await failGate(store, kvKey, MAX_FAILS, LOCK_MS);
+      if (gate.locked) return fail(429, lockedMsg(gate.locked));
+      const ok = password && sameText(await pbkdf2(password, cred.salt, cred.iter || SHARE_ITER), cred.hash);
+      if (!ok) return fail(403, 'Link oder Passwort stimmt nicht.');
+      await store.putKv(kvKey, { n: 0, until: 0 });
+      if (g) session = await guestSession(g);
+    }
+    if (!g) return m[2] ? fail(404, 'Nicht gefunden') : json(sharedView(ev, db.settings));
+    const items = await loadGuestTodos(store, ev.id);
+    if (m[2]) {
+      const err = applyGuestTodo(items, body, { id: g.id, name: g.name, owner: false });
+      if (err) return fail(400, err);
+      await store.putKv(guestTodoKey(ev.id), { items });
+    }
+    return json({ ...guestView(ev, g, db.settings, items), ...(session ? { session } : {}) });
   }
   if (request.method === 'GET' || request.method === 'HEAD') {
     if (/^\/teilen\/[A-Za-z0-9_-]{30,64}$/.test(p)) { const r = await ctx.staticFile('/teilen/index.html'); if (r) return r; }
@@ -1257,6 +1341,8 @@ async function route(request, ctx) {
     if (method === 'DELETE') {
       if (store.putKv) await store.putKv('deleted', { at: new Date().toISOString(), event: cur });
       await store.delEvent(cur.id);
+      // Mitmachliste der eingeladenen Personen mit löschen
+      if (store.putKv) await store.putKv(guestTodoKey(cur.id), null);
       return changed();
     }
   }
@@ -1293,6 +1379,51 @@ async function route(request, ctx) {
       if (store.putKv) await store.putKv('sharefail:' + ev.share.token, { n: 0, until: 0 });
       return json(await fullData());
     }
+  }
+  if ((m = p.match(/^\/api\/events\/([a-v0-9]+)\/guests(?:\/([a-z0-9]{1,20}))?$/))) {
+    const db = await store.load();
+    const cur = db.events.find((e) => e.id === m[1]);
+    if (!cur) return fail(404, 'Event nicht gefunden');
+    const ev = cleanEvent(cur, cur), gid = m[2];
+    const setPw = async (g, password) => {
+      if (typeof password !== 'string' || password.length < 8) throw Object.assign(new Error('Das Passwort braucht mindestens 8 Zeichen'), { status: 400 });
+      if (password.length > 200) throw Object.assign(new Error('Das Passwort ist zu lang'), { status: 400 });
+      g.salt = randomToken(16); g.hash = await pbkdf2(password, g.salt, SHARE_ITER); g.iter = SHARE_ITER;
+      if (store.putKv) await store.putKv('sharefail:' + g.token, { n: 0, until: 0 });
+    };
+    try {
+      if (!gid && method === 'POST') {
+        const b = await readJson(request);
+        if (ev.guests.length >= GUEST_MAX) return fail(400, `Höchstens ${GUEST_MAX} Personen je Event`);
+        const g = { id: newItemId(), name: str(b.name, 80) || 'Person', token: randomToken(30), created: new Date().toISOString(), hotel: b.hotel === true };
+        await setPw(g, b.password);
+        ev.guests.push(g);
+      } else if (gid) {
+        const g = ev.guests.find((x) => x.id === gid);
+        if (!g) return fail(404, 'Person nicht gefunden');
+        if (method === 'DELETE') ev.guests = ev.guests.filter((x) => x !== g);
+        else if (method === 'PUT') {
+          const b = await readJson(request);
+          if ('name' in b) g.name = str(b.name, 80) || g.name;
+          if ('hotel' in b) g.hotel = b.hotel === true;
+          if ('password' in b) await setPw(g, b.password);
+        } else return fail(405, 'Methode nicht erlaubt');
+      } else return fail(405, 'Methode nicht erlaubt');
+    } catch (e) { if (e.status) return fail(e.status, e.message); throw e; }
+    ev.guests = cleanGuests(ev.guests);
+    await store.putEvent(ev);
+    return json(await fullData());
+  }
+  if ((m = p.match(/^\/api\/events\/([a-v0-9]+)\/guesttodos$/)) && store.getKv) {
+    const db = await store.load();
+    if (!db.events.some((e) => e.id === m[1])) return fail(404, 'Event nicht gefunden');
+    const items = await loadGuestTodos(store, m[1]);
+    if (method === 'POST') {
+      const err = applyGuestTodo(items, await readJson(request), { id: 'owner', name: db.settings.myName || '', owner: true });
+      if (err) return fail(400, err);
+      await store.putKv(guestTodoKey(m[1]), { items });
+    } else if (method !== 'GET') return fail(405, 'Methode nicht erlaubt');
+    return json({ items });
   }
   if (p === '/api/blockers' && method === 'POST') {
     const b = cleanBlocker(await readJson(request), null);
@@ -1468,5 +1599,5 @@ async function route(request, ctx) {
 
 module.exports = {
   Lib, defaultSettings, normalizeSettings, normalizeDb, cleanEvent, cleanBlocker,
-  calendarItems, taskItems, applyTaskDone, encryptBackup, backupJson, buildIcs, buildCsv, buildXlsx, buildTaxXlsx, printHtml, printTaxHtml, zipStore, crc32, Google, runGoogleSync, googleStatus, handle, sharedView, searchPlaces,
+  calendarItems, taskItems, applyTaskDone, encryptBackup, backupJson, buildIcs, buildCsv, buildXlsx, buildTaxXlsx, printHtml, printTaxHtml, zipStore, crc32, Google, runGoogleSync, googleStatus, handle, sharedView, guestView, cleanGuests, cleanGuestTodos, applyGuestTodo, searchPlaces,
 };
