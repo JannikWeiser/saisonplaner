@@ -2,7 +2,7 @@
  * Saisonplaner – Cloud-Version (Cloudflare Worker + D1).
  * Zugriff nur über Cloudflare Access: Jede Anfrage muss ein gültiges Access-Token tragen,
  * sonst antwortet der Worker mit 403 (auch wenn Access versehentlich abgeschaltet würde).
- * Geteilte Checklisten laufen über einen eigenen Worker (src/share.js), nicht über diesen.
+ * Links für eingeladene Personen laufen über einen eigenen Worker (src/share.js), nicht über diesen.
  */
 import core from '../../core.js';
 import { EmailMessage } from 'cloudflare:email';

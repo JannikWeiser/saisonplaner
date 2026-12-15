@@ -1,6 +1,6 @@
 /*
  * Saisonplaner – öffentlicher Teilen-Worker (eigene Adresse, ohne Cloudflare Access).
- * Liefert ausschließlich geteilte Checklisten aus: /teilen/<link> (Seite) und /teilen/api/<link> (Daten, nur mit Passwort),
+ * Liefert ausschließlich die Seiten für eingeladene Personen aus: /teilen/<link> (Seite) und /teilen/api/<link> (Daten, nur mit Passwort oder Sitzung),
  * und das Kalender-Abo /kalender/<link>.ics (nur mit Benutzername + Passwort, ohne Preise).
  * Alles andere beantwortet core.js in diesem Modus mit 404 – Planerdaten, Preise oder Exporte sind hier nie erreichbar.
  */

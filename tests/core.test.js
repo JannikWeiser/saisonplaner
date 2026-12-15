@@ -91,13 +91,15 @@ const call = async (c, method, path, body, headers = H) => {
   assert.equal(tsv.split('\t').length, 8); assert.ok(tsv.startsWith('15./16.05.2027\tDM Lead 2027\tNational\tGER/ Augsburg\tL\tJurypräsident\tKommentar mit Tab\t3'), tsv);
   r = await call(ctx, 'PUT', '/api/settings', { reportLink: 'javascript:alert(1)' }); assert.equal(r.j.settings.reportLink, '');
   r = await call(ctx, 'PUT', '/api/settings', { reportLink: 'https://onedrive.live.com/x' }); assert.equal(r.j.settings.reportLink, 'https://onedrive.live.com/x');
-  // Teilen
-  r = await call(ctx, 'POST', `/api/events/${id}/share`, { password: 'kurz' }); assert.equal(r.status, 400);
-  r = await call(ctx, 'POST', `/api/events/${id}/share`, { password: 'geheim123' }); assert.equal(r.status, 200);
+  // Teilen (seit 15.12.2026 nur noch je Person; die alte Checklisten-Freigabe ist entfernt)
+  assert.equal((await call(ctx, 'POST', `/api/events/${id}/share`, { password: 'geheim123' })).status, 404, 'alte Freigabe entfernt');
+  r = await call(ctx, 'POST', `/api/events/${id}/guests`, { name: 'Gast', password: 'kurz' }); assert.equal(r.status, 400);
+  r = await call(ctx, 'POST', `/api/events/${id}/guests`, { name: 'Gast', password: 'geheim123' }); assert.equal(r.status, 200);
   const evView = r.j.events.find((e) => e.id === id);
-  assert.ok(evView.share.token && !evView.share.hash && !evView.share.salt, 'kein Hash im Browser');
-  const token = evView.share.token;
-  assert.ok(db.events[0].share.hash);
+  assert.ok(evView.guests[0].token && !evView.guests[0].hash && !evView.guests[0].salt, 'kein Hash im Browser');
+  assert.ok(!('share' in evView), 'kein altes Teilen-Feld');
+  const token = evView.guests[0].token, gid = evView.guests[0].id;
+  assert.ok(db.events[0].guests[0].hash);
   // Seite + Assets öffentlich
   for (const c of [pub, ctx]) {
     assert.equal((await call(c, 'GET', '/teilen/' + token, null, {})).j, 'SHAREPAGE');
@@ -110,47 +112,44 @@ const call = async (c, method, path, body, headers = H) => {
     assert.ok(x.status === 404 && !JSON.stringify(x.j).includes('GEHEIM'), 'öffentlich gesperrt: ' + p + ' ' + x.status);
   }
   assert.equal((await call(pub, 'PUT', '/api/events/' + id, { name: 'hack' })).status, 404);
-  assert.equal((await call(pub, 'POST', `/api/events/${id}/share`, { password: 'neuesPasswort' })).status, 404);
+  assert.equal((await call(pub, 'PUT', `/api/events/${id}/guests/${gid}`, { password: 'neuesPasswort' })).status, 404);
   // ohne Header
   assert.equal((await call(pub, 'POST', '/teilen/api/' + token, { password: 'geheim123' }, { 'Content-Type': 'application/json' })).status, 403);
   // falsches Passwort, richtiges Passwort
   r = await call(pub, 'POST', '/teilen/api/' + token, { password: 'falsch' }); assert.equal(r.status, 403);
   r = await call(pub, 'POST', '/teilen/api/' + token, { password: 'geheim123' }); assert.equal(r.status, 200);
-  const txt = JSON.stringify(r.j);
-  for (const leak of ['999', 'GEHEIM', 'Herr X', 'hash', 'salt', 'token', 'invoice', 'dayRate', 'hotel', 'Kommentar', 'report', 'vlLink']) assert.ok(!txt.includes(leak), 'Leak: ' + leak);
+  const { session: _s, ...shown } = r.j;
+  const txt = JSON.stringify(shown);
+  for (const leak of ['999', 'GEHEIM', 'Herr X', 'hash', 'salt', 'token', 'invoice', 'dayRate', 'Kommentar', 'report', 'vlLink']) assert.ok(!txt.includes(leak), 'Leak: ' + leak);
+  assert.equal(r.j.hotel, null, 'Hotel nur mit Freigabe');
   assert.equal(r.j.items.length, 7); assert.equal(r.j.name, 'DM Lead 2027'); assert.ok(r.j.items.some((i) => i.done));
   // Sperre nach 5 Fehlversuchen
   for (let i = 0; i < 5; i++) await call(pub, 'POST', '/teilen/api/' + token, { password: 'falsch' + i });
   r = await call(pub, 'POST', '/teilen/api/' + token, { password: 'geheim123' }); assert.equal(r.status, 429, 'gesperrt');
-  // Zurücksetzen hebt die Sperre sofort auf, Link bleibt gleich
-  await call(ctx, 'POST', `/api/events/${id}/share`, { password: 'reset-pw-123' });
-  assert.equal(db.events[0].share.token, token);
+  // Neues Passwort hebt die Sperre sofort auf, Link bleibt gleich
+  await call(ctx, 'PUT', `/api/events/${id}/guests/${gid}`, { password: 'reset-pw-123' });
+  assert.equal(db.events[0].guests[0].token, token);
   r = await call(pub, 'POST', '/teilen/api/' + token, { password: 'reset-pw-123' }); assert.equal(r.status, 200, 'nach Reset offen');
   r = await call(pub, 'POST', '/teilen/api/' + token, { password: 'geheim123' }); assert.equal(r.status, 403, 'altes Passwort ungültig');
   kv.clear();
-  // Passwort ändern behält Link, neuer Link ändert ihn
-  await call(ctx, 'POST', `/api/events/${id}/share`, { password: 'anderes123' });
-  assert.equal(db.events[0].share.token, token);
-  assert.equal((await call(pub, 'POST', '/teilen/api/' + token, { password: 'geheim123' })).status, 403);
-  assert.equal((await call(pub, 'POST', '/teilen/api/' + token, { password: 'anderes123' })).status, 200);
-  await call(ctx, 'POST', `/api/events/${id}/share`, { password: 'anderes123', newLink: true });
-  assert.notEqual(db.events[0].share.token, token);
-  assert.equal((await call(pub, 'POST', '/teilen/api/' + token, { password: 'anderes123' })).status, 403);
-  // normales PUT darf Share nicht überschreiben / setzen
-  const t2 = db.events[0].share.token;
-  await call(ctx, 'PUT', '/api/events/' + id, { share: { token: 'A'.repeat(40), salt: 'x', hash: 'y' } });
-  assert.equal(db.events[0].share.token, t2);
-  // Backup + Import erhalten Share
+  // normales PUT darf Personen nicht überschreiben / setzen, alte Freigabe nicht wieder einschleusen
+  await call(ctx, 'PUT', '/api/events/' + id, { guests: [{ id: 'evil', name: 'X', token: 'A'.repeat(40), salt: 'x', hash: 'y', created: '' }], share: { token: 'B'.repeat(40), salt: 'x', hash: 'y' } });
+  assert.equal(db.events[0].guests.length, 1); assert.equal(db.events[0].guests[0].token, token);
+  assert.ok(!('share' in db.events[0]));
+  // Backup + Import erhalten Personen; eine alte Freigabe aus einer Sicherung wird verworfen
   const backup = (await call(ctx, 'GET', '/export/backup', null, {})).j;
+  backup.events[0].share = { token: 'C'.repeat(40), salt: 'c2FsdA', hash: 'x', iter: 1000, created: '' };
   r = await call(ctx, 'POST', '/api/import', backup); assert.equal(r.status, 200);
-  assert.equal(db.events[0].share.token, t2); assert.ok(db.events[0].share.hash);
+  assert.equal(db.events[0].guests[0].token, token); assert.ok(db.events[0].guests[0].hash);
+  assert.ok(!('share' in db.events[0]));
+  assert.equal((await call(pub, 'POST', '/teilen/api/' + 'C'.repeat(40), { password: 'egal-egal' })).status, 403);
   // Druck enthält keinen Hash
   const pr = (await call(ctx, 'GET', '/print?year=2027&prices=1', null, {})).j;
-  assert.ok(!String(pr).includes(db.events[0].share.hash));
-  // Teilen beenden
-  await call(ctx, 'DELETE', `/api/events/${id}/share`);
-  assert.equal(db.events[0].share, null);
-  assert.equal((await call(pub, 'POST', '/teilen/api/' + t2, { password: 'anderes123' })).status, 403);
+  assert.ok(!String(pr).includes(db.events[0].guests[0].hash) && !String(pr).includes(token));
+  // Person entfernen
+  await call(ctx, 'DELETE', `/api/events/${id}/guests/${gid}`);
+  assert.deepEqual(db.events[0].guests, []);
+  assert.equal((await call(pub, 'POST', '/teilen/api/' + token, { password: 'reset-pw-123' })).status, 403);
   // CSV unverändert lesbar
   assert.ok(core.buildCsv(db, 2027).includes('DM Lead 2027'));
   // --- Absicherungen (Runde 2) ---

@@ -119,12 +119,8 @@ const todo = (token, body) => call(pub, 'POST', '/teilen/api/' + token + '/todo'
   for (let i = 0; i < 50; i++) await todo(anna.token, { session: sessA, op: 'add', text: 'n' + i });
   assert.strictEqual((await todo(anna.token, { session: sessA, op: 'add', text: 'zu viel' })).status, 400);
 
-  // ---------- Normaler Checklisten-Link kann nichts eintragen
-  r = await call(ctx, 'POST', `/api/events/${id}/share`, { password: 'share-pass-1' });
-  const shareToken = r.j.events.find((e) => e.id === id).share.token;
-  assert.strictEqual((await todo(shareToken, { password: 'share-pass-1', op: 'add', text: 'x' })).status, 404);
-  r = await open(shareToken, { password: 'share-pass-1' });
-  assert.ok(!('todos' in r.j) && !('venue' in r.j) && !('session' in r.j), 'Checklisten-Link bleibt wie bisher');
+  // ---------- Die alte Checklisten-Freigabe ist entfernt (Entscheidung 15.12.2026)
+  assert.strictEqual((await call(ctx, 'POST', `/api/events/${id}/share`, { password: 'share-pass-1' })).status, 404);
 
   // ---------- Sperre nach Fehlversuchen gilt auch für Personen-Links
   const tries = await Promise.all(Array.from({ length: 20 }, (_, i) => open(ben.token, { password: 'falsch' + i })));

@@ -338,7 +338,6 @@ function cleanEvent(inp, existing) {
     report: cleanReport(inp.report),
     vlLink: /^https?:\/\/\S+$/i.test(str(inp.vlLink, 1000)) ? str(inp.vlLink, 1000) : '',
     checklist: cleanChecklist(inp.checklist),
-    share: same ? cleanShare(inp.share) : existing ? cleanShare(existing.share) : null,
     guests: same ? cleanGuests(inp.guests) : existing ? cleanGuests(existing.guests) : [],
     ignoredWarnings: (Array.isArray(inp.ignoredWarnings) ? inp.ignoredWarnings : [])
       .filter((k) => typeof k === 'string' && (/^[bdw]:[a-v0-9]{8,64}$/.test(k) || /^m:[a-z0-9]{1,20}$/.test(k))).slice(0, 100),
@@ -631,7 +630,7 @@ function printHtml(template, db, year, prices) {
   const payload = {
     year, prices, generated: new Date().toISOString(),
     settings: prices ? { ...db.settings, people: [], msgTpls: [] } : { ...db.settings, people: [], msgTpls: [], roles: db.settings.roles.map((r) => ({ ...r, rate: 0, aufbauRate: 0 })), anreiseFee: 0, reportLink: '', loans: [], materials: [], extraIncome: [] },
-    events: prices ? db.events.map((e) => ({ ...e, share: null, guests: [], team: [], plan: [], mail: null, docs: null, feedback: null })) : db.events.map((e) => ({ ...e, share: null, guests: [], team: [], plan: [], mail: null, docs: null, feedback: null, travel: null, checklist: null, notes: '', invoice: 'offen', dayRate: null, aufbauRate: null, anreiseFee: null, contact: { name: '', phone: '', email: '' } })),
+    events: prices ? db.events.map((e) => ({ ...e, guests: [], team: [], plan: [], mail: null, docs: null, feedback: null })) : db.events.map((e) => ({ ...e, guests: [], team: [], plan: [], mail: null, docs: null, feedback: null, travel: null, checklist: null, notes: '', invoice: 'offen', dayRate: null, aufbauRate: null, anreiseFee: null, contact: { name: '', phone: '', email: '' } })),
     blockers: prices ? db.blockers : db.blockers.map((b) => ({ ...b, reason: b.soft ? 'Evtl. belegt' : 'Nicht verfügbar' })),
   };
   const json = JSON.stringify(payload).replace(/</g, '\\u003c');
@@ -1020,10 +1019,10 @@ function sameText(a, b) {
 }
 /** Was der Browser vom Event sieht: ohne Passwort-Hash. */
 function viewEvent(ev) {
-  return { ...ev, share: ev.share ? { token: ev.share.token, created: ev.share.created } : null,
+  return { ...ev,
     guests: (ev.guests || []).map((g) => ({ id: g.id, name: g.name, token: g.token, created: g.created, hotel: g.hotel })) };
 }
-/** Was eine geteilte Checkliste zeigt: keine Preise, Notizen, Kontakte, Hotel oder Rechnung. */
+/** Grundteil der Personen-Ansicht: Event und Checkliste – keine Preise, Notizen, Kontakte, Hotel oder Rechnung. */
 function sharedView(ev, settings) {
   return {
     name: ev.name, location: ev.location, start: ev.start, end: Lib.lastDay(ev), aufbauDays: ev.aufbauDays,
@@ -1117,24 +1116,22 @@ async function shareRoute(request, ctx, url) {
     const body = await readJson(request).catch(() => ({}));
     const password = typeof body.password === 'string' ? body.password.slice(0, 200) : '';
     const db = await store.load();
-    let ev = db.events.find((e) => e.share && sameText(e.share.token, token)), g = null;
-    if (!ev) for (const e of db.events) { const x = (e.guests || []).find((y) => sameText(y.token, token)); if (x) { ev = e; g = x; break; } }
+    let ev = null, g = null;
+    for (const e of db.events) { const x = (e.guests || []).find((y) => sameText(y.token, token)); if (x) { ev = e; g = x; break; } }
     // Unbekannter Link: gleiche Antwort wie falsches Passwort (verrät nicht, ob es den Link gibt)
     if (!ev || !store.getKv || !store.putKv) return fail(403, 'Link oder Passwort stimmt nicht.');
-    const cred = g || ev.share;
     let session = null;
-    if (g && !password && typeof body.session === 'string') {
+    if (!password && typeof body.session === 'string') {
       // Angemeldete Person: Sitzung statt Passwort (das Passwort bleibt nicht im Browser liegen)
       if (!(await guestSessionOk(g, body.session))) return fail(401, 'Sitzung abgelaufen – bitte das Passwort erneut eingeben.');
     } else {
       const gate = await failGate(store, kvKey, MAX_FAILS, LOCK_MS);
       if (gate.locked) return fail(429, lockedMsg(gate.locked));
-      const ok = password && sameText(await pbkdf2(password, cred.salt, cred.iter || SHARE_ITER), cred.hash);
+      const ok = password && sameText(await pbkdf2(password, g.salt, g.iter || SHARE_ITER), g.hash);
       if (!ok) return fail(403, 'Link oder Passwort stimmt nicht.');
       await store.putKv(kvKey, { n: 0, until: 0 });
-      if (g) session = await guestSession(g);
+      session = await guestSession(g);
     }
-    if (!g) return m[2] ? fail(404, 'Nicht gefunden') : json(sharedView(ev, db.settings));
     const items = await loadGuestTodos(store, ev.id);
     if (m[2]) {
       const err = applyGuestTodo(items, body, { id: g.id, name: g.name, owner: false });
@@ -1357,28 +1354,6 @@ async function route(request, ctx) {
     await store.putKv('deleted', null);
     await ctx.afterChange?.();
     return json({ event: viewEvent(ev), ...(await fullData()) });
-  }
-  if ((m = p.match(/^\/api\/events\/([a-v0-9]+)\/share$/))) {
-    const db = await store.load();
-    const cur = db.events.find((e) => e.id === m[1]);
-    if (!cur) return fail(404, 'Event nicht gefunden');
-    const ev = cleanEvent(cur, cur);
-    if (method === 'DELETE') { ev.share = null; await store.putEvent(ev); return json(await fullData()); }
-    if (method === 'POST') {
-      const b = await readJson(request);
-      const password = typeof b.password === 'string' ? b.password : '';
-      if (password.length < 8) return fail(400, 'Das Passwort braucht mindestens 8 Zeichen');
-      if (password.length > 200) return fail(400, 'Das Passwort ist zu lang');
-      const salt = randomToken(16);
-      ev.share = {
-        token: cur.share && !b.newLink ? cur.share.token : randomToken(30), salt,
-        hash: await pbkdf2(password, salt, SHARE_ITER), iter: SHARE_ITER, created: new Date().toISOString(),
-      };
-      await store.putEvent(ev);
-      // Neues Passwort hebt eine Sperre nach Fehlversuchen sofort auf
-      if (store.putKv) await store.putKv('sharefail:' + ev.share.token, { n: 0, until: 0 });
-      return json(await fullData());
-    }
   }
   if ((m = p.match(/^\/api\/events\/([a-v0-9]+)\/guests(?:\/([a-z0-9]{1,20}))?$/))) {
     const db = await store.load();

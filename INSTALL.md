@@ -84,7 +84,7 @@ Das Setup zeigt dir die genaue Adresse an und wartet, bis du fertig bist.
 5. Speichern. Dann in der Anwendung (Übersicht bzw. „Overview“) den Wert **Application Audience (AUD) Tag** kopieren (64 Zeichen) und im Setup einfügen.
 6. Die **Team-Domain** (`meinname.cloudflareaccess.com`) steht unter **Zero Trust → Settings** (je nach Version unter „Custom Pages“ oder „Team name and domain“). Ebenfalls im Setup einfügen.
 
-**Wichtig:** Die Teilen-Seite `saisonplaner-teilen…` bekommt **keine** Access-Anwendung. Sie ist öffentlich, zeigt aber nur geteilte Checklisten und das Kalender-Abo, jeweils mit eigenem Link und Passwort und ohne Preise.
+**Wichtig:** Die Teilen-Seite `saisonplaner-teilen…` bekommt **keine** Access-Anwendung. Sie ist öffentlich, zeigt aber nur die Seiten für eingeladene Personen und das Kalender-Abo, jeweils mit eigenem Link und Passwort und ohne Preise.
 
 ## Weg A: Deploy-Button
 
@@ -111,7 +111,7 @@ Das Setup zeigt dir die genaue Adresse an und wartet, bis du fertig bist.
 
 ### Teilen-Seite nachrüsten (Weg A)
 
-Geteilte Checklisten und das Kalender-Abo brauchen einen zweiten, öffentlichen Worker. In `wrangler.jsonc` deiner GitHub-Kopie eintragen:
+„Mit Personen teilen“ und das Kalender-Abo brauchen einen zweiten, öffentlichen Worker. In `wrangler.jsonc` deiner GitHub-Kopie eintragen:
 
 ```jsonc
 "SHARE_ORIGIN": "https://saisonplaner-teilen.<subdomain>.workers.dev"

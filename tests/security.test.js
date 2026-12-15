@@ -47,11 +47,11 @@ async function call(c, method, path, body, headers = H, host = 'https://planer.t
   // ---------- Browser bekommt keine Geheimnisse
   r = await call(ctx, 'GET', '/api/data', undefined, {});
   for (const secret of ['GSECRET-xyz', 'RTOKEN-abc', 'ATOKEN-def']) assert.ok(!r.t.includes(secret), 'Google-Geheimnis im Browser: ' + secret);
-  await call(ctx, 'POST', `/api/events/${id}/share`, { password: 'geheim-123' });
+  await call(ctx, 'POST', `/api/events/${id}/guests`, { name: 'Gast', password: 'geheim-123' });
   r = await call(ctx, 'GET', '/api/data', undefined, {});
   const ev = r.j.events.find((e) => e.id === id);
-  assert.ok(ev.share.token && !('hash' in ev.share) && !('salt' in ev.share), 'kein Passwort-Hash im Browser');
-  const token = ev.share.token;
+  assert.ok(ev.guests[0].token && !('hash' in ev.guests[0]) && !('salt' in ev.guests[0]), 'kein Passwort-Hash im Browser');
+  const token = ev.guests[0].token;
   // Kalender-Abo: Passwort nur einmal in der Antwort, danach nie wieder
   r = await call(ctx, 'POST', '/api/calfeed/voll', {});
   const feedPw = r.j.feedSecret.password, feedUrl = r.j.calfeed.voll.url;
@@ -76,15 +76,16 @@ async function call(c, method, path, body, headers = H, host = 'https://planer.t
     assert.ok(x.status === 404 || x.status === 400, 'öffentlich erreichbar: ' + p + ' → ' + x.status);
     assert.ok(!x.t.includes('Lead Cup') && !x.t.includes('98761'), 'Daten öffentlich: ' + p);
   }
-  for (const [m, p] of [['PUT', '/api/settings'], ['POST', '/api/events'], ['POST', '/api/import'], ['DELETE', '/api/events/' + id], ['POST', `/api/events/${id}/share`], ['POST', '/api/calfeed/voll']]) {
+  for (const [m, p] of [['PUT', '/api/settings'], ['POST', '/api/events'], ['POST', '/api/import'], ['DELETE', '/api/events/' + id], ['POST', `/api/events/${id}/guests`], ['POST', `/api/events/${id}/guesttodos`], ['POST', '/api/calfeed/voll']]) {
     assert.strictEqual((await call(pub, m, p, {}, H, 'https://teilen.test')).status, 404, 'öffentlich schreibbar: ' + m + ' ' + p);
   }
   assert.strictEqual(db.events.length, 1);
 
-  // ---------- Geteilte Checkliste: nur Checkliste, keine Preise/Notizen/Kontakte/Hotel
+  // ---------- Personen-Link: keine Preise/Notizen/Kontakte, Hotel nur mit Freigabe
   r = await call(pub, 'POST', '/teilen/api/' + token, { password: 'geheim-123' }, H, 'https://teilen.test');
   assert.strictEqual(r.status, 200);
-  for (const bad of ['98761', '87651', 'GEHEIMNOTIZ', 'Kontakt Person', '0151', 'k@example.com', 'Hotel Z', 'share', 'hash', '13579']) assert.ok(!r.t.includes(bad), 'geteilt sichtbar: ' + bad);
+  const shownTxt = JSON.stringify({ ...r.j, session: '' });
+  for (const bad of ['98761', '87651', 'GEHEIMNOTIZ', 'Kontakt Person', '0151', 'k@example.com', 'Hotel Z', 'share', 'hash', '13579']) assert.ok(!shownTxt.includes(bad), 'geteilt sichtbar: ' + bad);
   // unbekannter Link: gleiche Antwort wie falsches Passwort
   const unknown = await call(pub, 'POST', '/teilen/api/' + 'Z'.repeat(40), { password: 'geheim-123' }, H, 'https://teilen.test');
   const wrong = await call(pub, 'POST', '/teilen/api/' + token, { password: 'falsch-0' }, H, 'https://teilen.test');

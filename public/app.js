@@ -2351,7 +2351,7 @@ function bind() {
     const copy = {
       ...o, id: null, name: o.name.replace(new RegExp(y0, 'g'), y1).replace(new RegExp("'" + y0.slice(2) + '\\b', 'g'), "'" + y1.slice(2)),
       start: sh(o.start), end: sh(o.end), meldeschluss: sh(o.meldeschluss), times, status: 'angefragt',
-      invoice: 'offen', ignoredWarnings: [], checklist: null, share: null, vlLink: '',
+      invoice: 'offen', ignoredWarnings: [], checklist: null, vlLink: '',
       material: (o.material || []).map((x) => ({ ...x, packed: false, back: false })),
       report: { ...blankEvent().report }, travel: travelCopy(o.travel), docs: { folder: '', folder2: '', links: [] }, feedback: {},
       notes: o.feedback && o.feedback.better ? `Vom letzten Mal (${y0}): ${o.feedback.better}` + (o.notes ? '\n\n' + o.notes : '') : o.notes,
@@ -2368,7 +2368,7 @@ function bind() {
   };
   $('#ev-duplicate').onclick = () => {
     const o = readEventForm();
-    const copy = { ...o, id: null, invoice: 'offen', ignoredWarnings: [], checklist: null, share: null, travel: travelCopy(o.travel), docs: { folder: '', folder2: '', links: [] }, feedback: {}, hotel: { ...o.hotel, room: '', from: '', to: '' } };
+    const copy = { ...o, id: null, invoice: 'offen', ignoredWarnings: [], checklist: null, travel: travelCopy(o.travel), docs: { folder: '', folder2: '', links: [] }, feedback: {}, hotel: { ...o.hotel, room: '', from: '', to: '' } };
     $('#dlg-event').close();
     openEvent(copy, 'Event duplizieren');
   };

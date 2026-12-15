@@ -1,11 +1,9 @@
 'use strict';
-/* Geteilte Seite. Checkliste: nur lesen, Passwort nur in diesem Tab (sessionStorage).
-   Eingeladene Person: nach dem Passwort nur eine 12-Std.-Sitzung im Tab, das Passwort selbst wird nicht gespeichert. */
+/* Geteilte Seite für eingeladene Personen: nach dem Passwort nur eine 12-Std.-Sitzung im Tab (sessionStorage), das Passwort selbst wird nie gespeichert. */
 const L = window.Lib;
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const token = location.pathname.split('/').pop();
-const KEY = 'share:' + token;
 
 const SKEY = 'guest:' + token;
 async function post(path, body) {
@@ -71,10 +69,10 @@ async function openList(pw) {
     const d = await load(pw);
     show(d);
     // Eingeladene Person: nur die Sitzung merken, nie das Passwort
-    if (d.session) { sessionStorage.setItem(SKEY, d.session); sessionStorage.removeItem(KEY); } else sessionStorage.setItem(KEY, pw);
+    if (d.session) sessionStorage.setItem(SKEY, d.session);
     $('#err').hidden = true;
   } catch (e) {
-    sessionStorage.removeItem(KEY); sessionStorage.removeItem(SKEY);
+    sessionStorage.removeItem(SKEY);
     $('#view').hidden = true; $('#login').hidden = false; $('#foot').hidden = true; $('#logout').hidden = true; $('#privacy').hidden = true;
     $('#err').textContent = e.message; $('#err').hidden = false;
   } finally { btn.disabled = false; }
@@ -89,8 +87,8 @@ async function withSession(path, body) {
     if (!$('#view').hidden) alert(e.message);
   }
 }
-$('#reload').onclick = () => (sessionStorage.getItem(SKEY) ? withSession('', {}) : openList(sessionStorage.getItem(KEY) || ''));
-$('#logout').onclick = () => { sessionStorage.removeItem(KEY); sessionStorage.removeItem(SKEY); location.reload(); };
+$('#reload').onclick = () => withSession('', {});
+$('#logout').onclick = () => { sessionStorage.removeItem(SKEY); location.reload(); };
 $('#pv-btn').onclick = () => { const p = $('#privacy'); p.hidden = !p.hidden; if (!p.hidden) p.scrollIntoView({ behavior: 'smooth', block: 'end' }); };
 $('#todo-form').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -105,5 +103,4 @@ $('#todos').addEventListener('click', (e) => {
   if (b.dataset.toggle) withSession('/todo', { op: 'toggle', id: b.dataset.toggle });
   if (b.dataset.del && confirm('Eintrag löschen?')) withSession('/todo', { op: 'del', id: b.dataset.del });
 });
-const saved = sessionStorage.getItem(KEY);
-if (sessionStorage.getItem(SKEY)) withSession('', {}); else if (saved) openList(saved); else $('#pw').focus();
+if (sessionStorage.getItem(SKEY)) withSession('', {}); else $('#pw').focus();
