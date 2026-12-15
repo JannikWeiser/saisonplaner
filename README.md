@@ -97,18 +97,12 @@ npm run migrate   # Datenbank-Schema aktualisieren
 - Ansicht **To-dos**: alle offenen Punkte deiner anstehenden Zusagen nach Frist (überfällig, diese Woche, nächste 4 Wochen, später) oder die komplette Liste eines einzelnen Events. Die Zahl am Reiter zeigt die überfälligen Punkte.
 - Termine wie das **Briefing Schiedsrichter** stehen zuerst auf „Termin offen“ (Zeitraum ab WK − 7, also die Woche davor). Sobald du im Event Datum und Uhrzeit einträgst, kommt der Termin in die ICS-Datei und den Google-Kalender. „Termin offen“ nimmt ihn wieder heraus.
 
-### Teilen (nur lesen)
-
-- Im Event-Dialog unter „Checkliste“ ein Passwort (mind. 8 Zeichen) festlegen → **Link erstellen**. Link und Passwort am besten getrennt verschicken.
-- Gäste sehen nur Event, Datum, Ort, Rolle, Meldeschluss und die Checkliste mit Stand. Keine Preise, Notizen, Kontakte, Hotel oder Rechnung.
-- Das Passwort wird nur als Hash gespeichert (PBKDF2). Nach 5 Fehlversuchen ist der Link 15 Minuten gesperrt. Jederzeit möglich: Passwort ändern, neuen Link erzeugen (der alte geht dann nicht mehr), Teilen beenden.
-- Technik: Geteilte Links laufen über einen **eigenen Worker** `saisonplaner-teilen` (`https://saisonplaner-teilen.<subdomain>.workers.dev`, Code in `worker/src/share.js`, Konfiguration `worker/wrangler.teilen.jsonc`). Er beantwortet nur `/teilen/…` und liest dieselbe Datenbank. Der Planer selbst bleibt komplett hinter Cloudflare Access, ohne Ausnahme.
-- `npm run deploy` im Ordner `worker` veröffentlicht beide Worker.
-
 ### Mit Personen teilen
 Im Event unter **Mit Personen teilen** einen Namen eingeben und **Einladen**: Die Person bekommt einen eigenen Link und ein zufälliges Passwort (wird nur einmal angezeigt – Link und Passwort getrennt schicken). Sie sieht Event, Datum, Ort, die Checkliste (nur lesen), eine **gemeinsame Liste** (eintragen, abhaken, eigene Einträge löschen), Halle, Dokumente & Ordner und – nur wenn „Hotel zeigen“ angehakt ist – Hotelname und Adresse (nie den Buchungslink). Nie: Preise, Notizen, Kontakte, Rechnung, Reisekosten, Links anderer Personen.
 
 Je Person einzeln: Hotel an/aus, **Neues Passwort** (beendet offene Anmeldungen sofort, hebt eine Sperre auf), **Entfernen** (Link sofort tot). Nach dem Passwort bleibt im Browser der Person nur eine 12-Stunden-Anmeldung für diesen Tab, kein Cookie und nicht das Passwort. 5 Fehlversuche sperren den Link 15 Minuten. Die gemeinsame Liste verwaltest du im Event mit (alles löschen möglich); sie wird mit dem Event gelöscht. Auf der Seite der Person steht ein Datenschutzhinweis mit deinem Namen aus Einstellungen → **Deine Angaben** als Verantwortlichem – bitte dort ausfüllen.
+
+Technik: Geteilte Links laufen über einen **eigenen Worker** `saisonplaner-teilen` (`https://saisonplaner-teilen.<subdomain>.workers.dev`, Code in `worker/src/share.js`, Konfiguration `worker/wrangler.teilen.jsonc`). Er beantwortet nur `/teilen/…` und das Kalender-Abo und liest dieselbe Datenbank. Der Planer selbst bleibt komplett hinter Cloudflare Access, ohne Ausnahme. `npm run deploy` im Ordner `worker` veröffentlicht beide Worker. (Die frühere Freigabe „Teilen (nur lesen)“ für die Checkliste allein ist seit 15.12.2026 aus dem Planer genommen.)
 
 ## Einsatzübersicht (Schiedsrichter-Excel in OneDrive)
 

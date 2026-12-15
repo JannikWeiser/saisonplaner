@@ -994,7 +994,6 @@ function renderEventChecklist() {
     box.innerHTML = `<p class="muted small">Für diese Rolle gibt es keine automatische Checkliste (Vorlagen in den Einstellungen). Bei Bedarf eine anlegen:</p>
       <div class="btn-row">${tpls.map((k) => `<button type="button" class="btn ghost" data-cl-new="${k}">Vorlage ${esc(L.CHECKLIST_NAMES[k])}</button>`).join('')}
       <button type="button" class="btn ghost" data-cl-new="">Leere Liste</button></div>`;
-    $('#ev-share').innerHTML = '';
     return;
   }
   const today = L.todayIso();
@@ -1020,7 +1019,6 @@ function renderEventChecklist() {
       <button type="button" class="btn ghost" id="cl-new-add">Hinzufügen</button></div>
     ${cl.virtual ? '' : '<div class="btn-row"><button type="button" class="link-btn" data-cl-reset>Checkliste auf Vorlage zurücksetzen</button></div>'}`;
   paintBars(box);
-  renderShare();
 }
 
 /** Änderung an der Checkliste im Dialog: lokal übernehmen und bei bestehenden Events sofort speichern. */
@@ -1044,34 +1042,6 @@ function setItemDate(it, date, ev) {
   it.date = '';
   if (it.anchor === 'ms' && ev.meldeschluss) it.offset = L.diffDays(ev.meldeschluss, date);
   else { it.anchor = 'wk'; it.offset = L.diffDays(ev.start, date); }
-}
-
-function renderShare() {
-  const o = S.form, box = $('#ev-share');
-  if (!o.id) { box.innerHTML = '<p class="muted small">Teilen geht, sobald das Event gespeichert ist.</p>'; return; }
-  const ev = findEvent(o.id), sh = ev && ev.share;
-  const note = S.data.mode === 'cloud' ? '' : '<p class="small warn-txt">Lokale Version: Der Link funktioniert nur auf diesem Mac. Zum Teilen die Cloud-Version nutzen.</p>';
-  // Cloud ohne Teilen-Worker (z. B. per Deploy-Button installiert): Links würden hinter Access landen und für Gäste nicht gehen
-  if (S.data.mode === 'cloud' && !S.data.shareOrigin) {
-    box.innerHTML = '<div class="share-box"><b>Teilen (nur lesen)</b><p class="muted small">In dieser Installation ist die Teilen-Seite noch nicht eingerichtet. Wie man sie nachrüstet, steht in INSTALL.md unter „Teilen-Seite nachrüsten“.</p></div>';
-    return;
-  }
-  if (!sh) {
-    box.innerHTML = `<div class="share-box"><b>Teilen (nur lesen)</b>
-      <p class="muted small">Wer Link und Passwort hat, sieht Event, Datum, Ort, Rolle und diese Checkliste mit Stand. Keine Preise, Notizen, Kontakte, Hotel oder Rechnung.</p>${note}
-      <div class="cl-add"><input type="password" id="sh-pw" placeholder="Passwort festlegen (mind. 8 Zeichen)" autocomplete="new-password"><button type="button" class="btn ghost" id="sh-create">Link erstellen</button></div></div>`;
-    return;
-  }
-  const link = (S.data.shareOrigin || location.origin) + '/teilen/' + sh.token;
-  box.innerHTML = `<div class="share-box"><b>Geteilt (nur lesen)</b> <span class="muted small">seit ${esc(new Date(sh.created).toLocaleDateString('de-DE'))}</span>${note}
-    <div class="cl-add"><input readonly id="sh-link" value="${esc(link)}" aria-label="Link"><button type="button" class="btn ghost" id="sh-copy">Link kopieren</button></div>
-    <p class="muted small">Das Passwort ist nur verschlüsselt gespeichert und lässt sich nicht mehr anzeigen. Hat jemand es vergessen: zurücksetzen und das neue schicken. Der Link bleibt gleich, eine Sperre nach Fehlversuchen ist sofort aufgehoben.</p>
-    ${S.newSharePw && S.newSharePw.id === o.id ? `<div class="cl-add share-newpw"><input readonly id="sh-newpw" value="${esc(S.newSharePw.pw)}" aria-label="Neues Passwort"><button type="button" class="btn ghost" id="sh-copypw">Passwort kopieren</button></div>
-    <p class="small">Neues Passwort – wird nur jetzt angezeigt.</p>` : ''}
-    <div class="btn-row"><button type="button" class="btn ghost" id="sh-reset">Passwort zurücksetzen</button></div>
-    <div class="cl-add"><input type="password" id="sh-pw" placeholder="Oder eigenes Passwort (mind. 8 Zeichen)" autocomplete="new-password"><button type="button" class="btn ghost" id="sh-change">Passwort ändern</button></div>
-    <div class="btn-row"><button type="button" class="link-btn" id="sh-renew">Neuen Link erzeugen (alter geht nicht mehr)</button>
-    <button type="button" class="link-btn danger-txt" id="sh-stop">Teilen beenden</button></div></div>`;
 }
 
 // ---------- Mit Personen teilen: je Person eigener Link + Passwort, gemeinsame Liste
@@ -1165,47 +1135,6 @@ function randomPassword() {
   const abc = 'abcdefghjkmnpqrstuvwxyz23456789', r = crypto.getRandomValues(new Uint32Array(12));
   return [0, 4, 8].map((s) => Array.from(r.slice(s, s + 4), (n) => abc[n % abc.length]).join('')).join('-');
 }
-async function shareAction(id) {
-  const o = S.form;
-  try {
-    if (id === 'sh-copy') {
-      try { await navigator.clipboard.writeText($('#sh-link').value); } catch { $('#sh-link').select(); document.execCommand('copy'); }
-      toast('Link kopiert – das Passwort schickst du am besten getrennt');
-      return;
-    }
-    if (id === 'sh-copypw') {
-      try { await navigator.clipboard.writeText($('#sh-newpw').value); } catch { $('#sh-newpw').select(); document.execCommand('copy'); }
-      toast('Passwort kopiert');
-      return;
-    }
-    if (id === 'sh-reset') {
-      if (!confirm('Passwort zurücksetzen? Das alte Passwort funktioniert danach nicht mehr.')) return;
-      const pw = randomPassword();
-      setData(await api('POST', `/api/events/${o.id}/share`, { password: pw }));
-      S.newSharePw = { id: o.id, pw };
-      toast('Neues Passwort erstellt – jetzt kopieren und schicken');
-    }
-    if (id === 'sh-stop') {
-      if (!confirm('Teilen beenden? Der Link funktioniert danach nicht mehr.')) return;
-      setData(await api('DELETE', `/api/events/${o.id}/share`)); toast('Teilen beendet');
-    }
-    if (id === 'sh-renew') {
-      const np = prompt('Neuer Link: Bitte ein Passwort festlegen (mind. 8 Zeichen).');
-      if (!np) return;
-      setData(await api('POST', `/api/events/${o.id}/share`, { password: np, newLink: true }));
-      toast('Neuer Link erstellt – der alte funktioniert nicht mehr');
-    }
-    if (id === 'sh-create' || id === 'sh-change') {
-      S.newSharePw = null;
-      const pw = $('#sh-pw').value;
-      if (pw.length < 8) { toast('Das Passwort braucht mindestens 8 Zeichen', true); return; }
-      setData(await api('POST', `/api/events/${o.id}/share`, { password: pw }));
-      toast(id === 'sh-create' ? 'Link erstellt – jetzt kopieren und teilen' : 'Passwort geändert');
-    }
-    renderShare();
-  } catch (err) { toast(err.message, true); }
-}
-
 // ---------- Vorlagen in den Einstellungen
 const ANCHORS = { 'wk-': 'vor dem Wettkampf', 'wk+': 'nach WK-Beginn', 'ms-': 'vor Meldeschluss', 'ms+': 'nach Meldeschluss' };
 function renderTemplates() {
@@ -1259,7 +1188,6 @@ function setFold(fs, open) {
   lg.setAttribute('aria-expanded', String(open)); lg.setAttribute('role', 'button'); lg.tabIndex = 0;
 }
 function openEvent(ev, title, openSection) {
-  S.newSharePw = null; // neues Passwort nur direkt nach dem Zurücksetzen zeigen
   S.newGuestPw = null; S.guestTodos = null;
   S.form = JSON.parse(JSON.stringify(ev));
   if (!Array.isArray(S.form.ignoredWarnings)) S.form.ignoredWarnings = [];
@@ -2500,8 +2428,6 @@ function bind() {
     });
   });
   clBox.addEventListener('input', (e) => e.stopPropagation());
-  const shBox = $('#ev-share');
-  shBox.addEventListener('click', (e) => { const b = e.target.closest('button[id^="sh-"]'); if (b) shareAction(b.id); });
   $('#ev-guests').addEventListener('click', (e) => { if (e.target.closest('button')) guestAction(e); });
   $('#ev-guests').addEventListener('change', (e) => { if (e.target.matches('input[type=checkbox][data-g], input[type=checkbox][data-t]')) guestAction(e); });
   $('#ev-guests').addEventListener('keydown', (e) => {
@@ -2509,9 +2435,6 @@ function bind() {
     if (e.target.id === 'guest-name') { e.preventDefault(); $('#guest-add').click(); }
     if (e.target.id === 'gtodo-text') { e.preventDefault(); $('#gtodo-add').click(); }
   });
-  shBox.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'sh-pw') { e.preventDefault(); ($('#sh-create') || $('#sh-change')).click(); } });
-  shBox.addEventListener('input', (e) => e.stopPropagation());
-  shBox.addEventListener('change', (e) => e.stopPropagation());
 
   // To-do-Ansicht
   $('#todo-event').onchange = (e) => { S.todoEvent = e.target.value; S.todoDone = S.todoEvent !== 'all'; renderTodos(); paintBars($('#todo-body')); };
