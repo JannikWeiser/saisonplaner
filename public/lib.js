@@ -387,6 +387,20 @@
     return ev.status === 'zusage' && lastDay(ev) < today && (ev.invoice || 'offen') === 'offen' && money(ev, settings).total > 0;
   }
   const loansDue = (settings, today) => ((featureOn(settings, 'material') && settings && settings.loans) || []).filter((l) => !l.back && (l.end || l.start) < today);
+  /** Weitere Einnahmen (ohne Event), z. B. Kurse oder Vorträge: Datum, Bezeichnung, Betrag, fest oder möglich. */
+  const EXTRA_STATUS = { fest: 'Fest', moeglich: 'Möglich' };
+  const EXTRA_ID = /^[a-z0-9]{1,20}$/;
+  function cleanExtraIncome(list) {
+    const seen = new Set();
+    return (Array.isArray(list) ? list : []).filter((x) => x && typeof x === 'object' && typeof x.id === 'string' && EXTRA_ID.test(x.id) && !seen.has(x.id) && seen.add(x.id) && isValidIso(x.date))
+      .slice(0, 500).map((x) => {
+        const a = Math.round((Number(x.amount) || 0) * 100) / 100;
+        return { id: x.id, date: x.date, name: String(x.name == null ? '' : x.name).trim().slice(0, 200),
+          amount: Math.max(0, Math.min(1e7, a)), status: EXTRA_STATUS[x.status] ? x.status : 'fest' };
+      }).sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+  }
+  /** Weitere Einnahmen eines Jahres, nach Datum. */
+  const extraIn = (settings, y) => ((settings && settings.extraIncome) || []).filter((x) => x.date.startsWith(String(y)));
   /** Kennzahlen einer Saison (nur Zusagen) für den Saisonvergleich. */
   function seasonStats(events, blockers, settings, y) {
     const evs = eventsInYear(events, y).filter((e) => e.status === 'zusage');
@@ -407,8 +421,10 @@
     let weekends = 0;
     for (let d = y + '-01-01'; d <= y + '-12-31'; d = addDays(d, 1)) if (dow(d) === 6) weekends++;
     const free = (blockers || []).filter((b) => b.free && inY(b.start)).length;
+    // Weitere Einnahmen (nur feste) zählen zu den Einnahmen, aber nicht in den Schnitt pro Einsatztag.
+    const extra = extraIn(settings, y).filter((x) => x.status === 'fest').reduce((s, x) => s + x.amount, 0);
     return { year: y, count: evs.filter((e) => e.start.startsWith(String(y))).length, days: days.size, compDays: compDays.size, travel,
-      weekendsUsed: wk.size, weekends, weekendsFree: weekends - wk.size, protectedFree: free, income,
+      weekendsUsed: wk.size, weekends, weekendsFree: weekends - wk.size, protectedFree: free, income: income + extra, eventIncome: income, extra,
       perDay: days.size ? income / days.size : 0, byRole, byLevel, byDisc };
   }
   const daySpan = (dates) => dates.length === 1 ? fmtWd(dates[0]) : fmt(dates[0]) + '–' + fmt(dates[dates.length - 1]);
@@ -1016,7 +1032,7 @@
     isActive, firstDay, lastDay, eventDays, roleName, findRole, money, euro, conflicts, worstLevel,
     eventsInYear, sortEvents, weekendKey,
     DEFAULT_CHECKLISTS, CHECKLIST_NAMES, terminOpen, weekendStreak, myRoom, featureOn,
-    seasonStats, MAIL_SECTIONS, TEAM_POSITIONS, MAIL_DEFAULTS, mailSections, mailDefaults, mailRules, officialMail, teamSorted, nights, MSG_DEFAULTS, MSG_VARS, templateMsg, planLines,
+    seasonStats, EXTRA_STATUS, cleanExtraIncome, extraIn, MAIL_SECTIONS, TEAM_POSITIONS, MAIL_DEFAULTS, mailSections, mailDefaults, mailRules, officialMail, teamSorted, nights, MSG_DEFAULTS, MSG_VARS, templateMsg, planLines,
     materialWindow, materialConflicts, eventMaterial, packDue, backDue, invoiceDue, loansDue,
     TIME_RE, CAL_DEFAULTS, calendarDays, venueText, venueMaps, mapsLink,
     REPORT_LEVELS, REPORT_DISCIPLINES, guessLevel, guessDiscipline, reportDate, reportRow, reportTsv, reportDue, checklistOf, dueDate, offsetLabel, checklistRows, checklistSummary,

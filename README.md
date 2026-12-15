@@ -197,6 +197,9 @@ Im Event unter **Fahrt & Steuer** (nur Zusagen): gefahrene Pkw-km (hin und zurü
 
 Rechnung (Inland, Standardsätze – anpassbar, siehe unten): 14 € für An- und Abreisetag sowie eintägige Einsätze über 8 Stunden, 28 € je vollem Tag. Gestellte Mahlzeiten kürzen: Frühstück 5,60 € (ab dem zweiten Reisetag), Mittag- und Abendessen je 11,20 € an Einsatztagen. Pkw 0,30 € je km, Tickets mit dem tatsächlichen Preis. Auslandsreisen: Land im Event wählen (siehe unten). „Fürs nächste Jahr“ und „Duplizieren“ übernehmen nur Land, km und Mahlzeiten, keine Tickets.
 
+### Weitere Einnahmen
+Unter **Finanzen → Weitere Einnahmen** lassen sich Einnahmen ohne Event erfassen (z. B. Kurse, Schulungen, Vorträge): Datum, Bezeichnung, Betrag und Status. „Fest“ zählt in den Einnahmen des Monats und im Saisonvergleich mit (eigene Zeile „davon weitere“), „Möglich“ wie eine Anfrage. Der Schnitt pro Einsatztag rechnet nur mit Events. Im PDF mit Preisen stehen sie in einer eigenen Liste; nie im Kalender, beim Teilen oder im PDF ohne Preise.
+
 ### Wettkämpfe im Ausland
 Im Event unter **Fahrt & Steuer → Land** das Zielland wählen (Standard: Deutschland/Inland). Dann gilt an allen Reisetagen die Verpflegungspauschale dieses Landes (BMF: Anreise = Land, das vor 24 Uhr erreicht wird; Abreise = letzter Tätigkeitsort), gestellte Mahlzeiten kürzen um 20 % bzw. 40 % des dortigen vollen Tagessatzes. km-Pauschale wie im Inland.
 

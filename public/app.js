@@ -416,7 +416,8 @@ function renderList() {
 
 // ---------- Finanzen
 function renderSeason() {
-  const st = S.data.settings, years = [...new Set(S.data.events.filter((e) => e.status === 'zusage').map((e) => Number(e.start.slice(0, 4))))].sort();
+  const st = S.data.settings, years = [...new Set(S.data.events.filter((e) => e.status === 'zusage').map((e) => Number(e.start.slice(0, 4)))
+    .concat((st.extraIncome || []).filter((x) => x.status === 'fest').map((x) => Number(x.date.slice(0, 4)))))].sort();
   if (!years.length) { $('#season-table').innerHTML = '<tbody><tr><td class="muted">Noch keine Zusagen.</td></tr></tbody>'; return; }
   const ss = years.map((y) => L.seasonStats(S.data.events, S.data.blockers, st, y));
   const delta = (i, k, fmt) => {
@@ -432,7 +433,7 @@ function renderSeason() {
   $('#season-table').innerHTML = `<thead><tr><th></th>${ss.map((s) => `<th class="num">${s.year}${s.year === new Date().getFullYear() ? ' <small>(läuft)</small>' : s.year > new Date().getFullYear() ? ' <small>(Planung)</small>' : ''}</th>`).join('')}</tr></thead><tbody>
     ${row('Einsätze', 'count')}${row('Einsatztage', 'days')}${row('davon Wettkampftage', 'compDays')}${row('Anreisen am Vortag', 'travel')}
     ${row('Wochenenden mit Einsatz', 'weekendsUsed')}${row('Freie Wochenenden', 'weekendsFree')}${row('davon bewusst frei gehalten', 'protectedFree')}
-    ${row('Einnahmen', 'income', L.euro)}${row('Ø pro Einsatztag', 'perDay', L.euro)}
+    ${row('Einnahmen', 'income', L.euro)}${ss.some((s) => s.extra) ? row('davon weitere Einnahmen', 'extra', L.euro) : ''}${row('Ø pro Einsatztag <small>(nur Events)</small>', 'perDay', L.euro)}
     ${mix('Rollen', 'byRole')}${mix('Ebene', 'byLevel')}${mix('Disziplin', 'byDisc')}</tbody>`;
 }
 
@@ -470,7 +471,7 @@ function renderMoney() {
   renderSeason();
   if (L.featureOn(S.data.settings, 'travel')) renderTax();
   const st = S.data.settings;
-  const rows = L.MONTHS.map(() => ({ days: 0, z: 0, a: 0, offen: 0, gestellt: 0, bezahlt: 0, n: 0 }));
+  const rows = L.MONTHS.map(() => ({ days: 0, z: 0, x: 0, a: 0, offen: 0, gestellt: 0, bezahlt: 0, n: 0 }));
   let noRole = 0;
   for (const ev of yearEvents()) {
     if (!L.isActive(ev) || !ev.start.startsWith(S.year)) continue;
@@ -479,19 +480,57 @@ function renderMoney() {
     if (ev.status === 'zusage') { r.z += m.total; r.days += m.days + m.aufbauDays; r[ev.invoice] += m.total; r.n++; }
     else r.a += m.total;
   }
+  const extras = L.extraIn(st, S.year);
+  for (const x of extras) {
+    const r = rows[Number(x.date.slice(5, 7)) - 1];
+    if (x.status === 'fest') { r.z += x.amount; r.x += x.amount; } else r.a += x.amount;
+  }
   const max = Math.max(1, ...rows.map((r) => r.z + r.a));
   const tot = rows.reduce((t, r) => { for (const k in r) t[k] = (t[k] || 0) + r[k]; return t; }, {});
-  $('#money-table').innerHTML = `<thead><tr><th>Monat</th><th class="num">Zusagen</th><th class="num">Tage</th><th class="num">Einnahmen</th><th class="num">Angefragt</th>
+  $('#money-table').innerHTML = `<thead><tr><th>Monat</th><th class="num">Zusagen</th><th class="num">Tage</th><th class="num">Einnahmen</th><th class="num">davon weitere</th><th class="num">Angefragt</th>
     <th class="num">Offen</th><th class="num">Gestellt</th><th class="num">Bezahlt</th><th></th></tr></thead><tbody>` +
     rows.map((r, i) => `<tr data-month="${i}"><td>${L.MONTHS[i]}</td><td class="num">${r.n || ''}</td><td class="num">${r.days || ''}</td>
-      <td class="num"><b>${r.z ? L.euro(r.z) : ''}</b></td><td class="num muted">${r.a ? L.euro(r.a) : ''}</td>
+      <td class="num"><b>${r.z ? L.euro(r.z) : ''}</b></td><td class="num">${r.x ? L.euro(r.x) : ''}</td><td class="num muted">${r.a ? L.euro(r.a) : ''}</td>
       <td class="num">${r.offen ? L.euro(r.offen) : ''}</td><td class="num">${r.gestellt ? L.euro(r.gestellt) : ''}</td><td class="num">${r.bezahlt ? L.euro(r.bezahlt) : ''}</td>
       <td class="bar-cell"><div class="bar"><i class="z" data-w="${(r.z / max) * 100}"></i><i class="a" data-w="${(r.a / max) * 100}"></i></div></td></tr>`).join('') +
-    `</tbody><tfoot><tr><td>Summe ${S.year}</td><td class="num">${tot.n}</td><td class="num">${tot.days}</td><td class="num">${L.euro(tot.z)}</td><td class="num">${L.euro(tot.a)}</td>
+    `</tbody><tfoot><tr><td>Summe ${S.year}</td><td class="num">${tot.n}</td><td class="num">${tot.days}</td><td class="num">${L.euro(tot.z)}</td><td class="num">${L.euro(tot.x)}</td><td class="num">${L.euro(tot.a)}</td>
       <td class="num">${L.euro(tot.offen)}</td><td class="num">${L.euro(tot.gestellt)}</td><td class="num">${L.euro(tot.bezahlt)}</td><td></td></tr></tfoot>`;
   $$('#money-table [data-w]').forEach((i) => (i.style.width = i.dataset.w + '%'));
-  $('#money-note').textContent = 'Beträge sind brutto und werden dem Monat des ersten Wettkampftags zugeordnet. Grün: Zusagen, Orange: Anfragen.' +
+  $('#money-note').textContent = 'Beträge sind brutto und werden dem Monat des ersten Wettkampftags zugeordnet (weitere Einnahmen ihrem Datum). Grün: Zusagen und feste weitere Einnahmen, Orange: Anfragen und mögliche.' +
     (noRole ? ` ${noRole} Event(s) ohne Rolle werden mit 0 € gerechnet.` : '');
+  renderExtra(extras);
+}
+function renderExtra(extras) {
+  $('#extra-title').textContent = `Weitere Einnahmen ${S.year}`;
+  // Beim Tippen nicht neu zeichnen (sonst springt der Cursor); nur wenn sich Zeilen, Datum oder Status geändert haben.
+  const tbl = $('#extra-table'), act = document.activeElement, sig = S.year + extras.map((x) => x.id + x.date + x.status).join('|');
+  const inside = act && tbl.contains(act), keep = inside && act.closest('tr') && { id: act.closest('tr').dataset.xid, k: act.dataset.k };
+  if (inside && tbl.dataset.sig === sig) return;
+  tbl.dataset.sig = sig;
+  tbl.innerHTML = extras.length ? '<thead><tr><th>Datum</th><th>Bezeichnung</th><th class="num">Betrag (€)</th><th>Status</th><th></th></tr></thead><tbody>' + extras.map((x) => `<tr data-xid="${esc(x.id)}">
+    <td><input type="date" data-k="date" value="${esc(x.date)}" aria-label="Datum"></td>
+    <td><input data-k="name" value="${esc(x.name)}" maxlength="200" placeholder="z. B. Kursleitung" aria-label="Bezeichnung"></td>
+    <td class="num"><input type="number" data-k="amount" min="0" step="0.01" value="${x.amount}" aria-label="Betrag in Euro"></td>
+    <td><select data-k="status" aria-label="Status">${Object.entries(L.EXTRA_STATUS).map(([k, v]) => `<option value="${k}" ${k === x.status ? 'selected' : ''}>${v}</option>`).join('')}</select></td>
+    <td><button type="button" class="link-btn danger-txt" data-xdel="${esc(x.id)}">Löschen</button></td></tr>`).join('') + '</tbody>'
+    : `<tbody><tr><td class="muted small">Keine weiteren Einnahmen in ${S.year}.</td></tr></tbody>`;
+  if (keep) { const el = tbl.querySelector(`tr[data-xid="${CSS.escape(keep.id || '')}"] [data-k="${keep.k}"]`); if (el) el.focus(); }
+}
+let extraTimer = 0;
+/** Speichert die Zeilen des angezeigten Jahres; andere Jahre bleiben unverändert. */
+async function saveExtra(list) {
+  clearTimeout(extraTimer);
+  const st = S.data.settings;
+  if (!list) {
+    const shown = [...$$('#extra-table tr[data-xid]')].map((tr) => {
+      const v = (k) => tr.querySelector(`[data-k=${k}]`).value;
+      return { id: tr.dataset.xid, date: v('date'), name: v('name').trim(), amount: Number(v('amount')) || 0, status: v('status') };
+    }).filter((x) => L.isValidIso(x.date));
+    const ids = new Set([...$$('#extra-table tr[data-xid]')].map((tr) => tr.dataset.xid));
+    list = (st.extraIncome || []).filter((x) => !ids.has(x.id)).concat(shown);
+  }
+  try { setData(await api('PUT', '/api/settings', { extraIncome: list })); }
+  catch (err) { toast(err.message, true); }
 }
 
 // ---------- Einstellungen
@@ -2164,6 +2203,20 @@ function bind() {
   // Material in den Einstellungen
   $('#mat-add').onclick = () => addMaterial().catch((err) => toast(err.message, true));
   $('#loan-add').onclick = () => addLoan().catch((err) => toast(err.message, true));
+  $('#extra-add').onclick = async () => {
+    const t = L.todayIso(), date = t.startsWith(S.year) ? t : S.year + '-01-01';
+    const id = newMid();
+    await saveExtra([...(S.data.settings.extraIncome || []), { id, date, name: '', amount: 0, status: 'fest' }]);
+    const inp = $(`#extra-table tr[data-xid="${id}"] [data-k=name]`); if (inp) inp.focus();
+  };
+  $('#extra-table').addEventListener('input', (e) => { if (e.target.dataset.k === 'name' || e.target.dataset.k === 'amount') { clearTimeout(extraTimer); extraTimer = setTimeout(() => saveExtra(), 700); } });
+  $('#extra-table').addEventListener('change', (e) => { if (e.target.dataset.k === 'date' || e.target.dataset.k === 'status') saveExtra(); });
+  $('#extra-table').addEventListener('click', (e) => {
+    const id = e.target.dataset.xdel; if (!id) return;
+    const x = (S.data.settings.extraIncome || []).find((y) => y.id === id);
+    if (x && (x.name || x.amount) && !confirm(`„${x.name || 'Einnahme'}“ löschen?`)) return;
+    saveExtra((S.data.settings.extraIncome || []).filter((y) => y.id !== id));
+  });
   $('#mat-card').addEventListener('input', (e) => { clearTimeout(matTimer); matTimer = setTimeout(() => saveMaterialSettings(false), 700); });
   $('#mat-card').addEventListener('change', (e) => { if (e.target.matches('select, input[type=checkbox], input[type=date], #mat-buffer')) saveMaterialSettings(false); });
   $('#mat-card').addEventListener('click', async (e) => {

@@ -38,6 +38,7 @@ function defaultSettings() {
     homeAddress: '',
     features: { travel: true, material: true },
     materials: [], loans: [], materialBuffer: 1,
+    extraIncome: [],
     checklists: JSON.parse(JSON.stringify(Lib.DEFAULT_CHECKLISTS)),
   };
 }
@@ -72,6 +73,7 @@ function normalizeSettingsInner(s) {
     googleKompakt: bool(s.googleKompakt, false),
     ...(() => { const materials = cleanMaterials(s.materials); return { materials, loans: cleanLoans(s.loans, materials) }; })(),
     materialBuffer: Math.max(0, Math.min(7, Math.round(num(s.materialBuffer, d.materialBuffer)))),
+    extraIncome: Lib.cleanExtraIncome(s.extraIncome),
     reportLink: /^https:\/\/\S+$/i.test(str(s.reportLink, 2000)) ? str(s.reportLink, 2000) : '',
     mailTpl: cleanMailTpl(s.mailTpl),
     msgTpls: cleanMsgTpls(s.msgTpls),
@@ -619,7 +621,7 @@ function buildTaxXlsx(db, year) {
 function printHtml(template, db, year, prices) {
   const payload = {
     year, prices, generated: new Date().toISOString(),
-    settings: prices ? { ...db.settings, people: [], msgTpls: [] } : { ...db.settings, people: [], msgTpls: [], roles: db.settings.roles.map((r) => ({ ...r, rate: 0, aufbauRate: 0 })), anreiseFee: 0, reportLink: '', loans: [], materials: [] },
+    settings: prices ? { ...db.settings, people: [], msgTpls: [] } : { ...db.settings, people: [], msgTpls: [], roles: db.settings.roles.map((r) => ({ ...r, rate: 0, aufbauRate: 0 })), anreiseFee: 0, reportLink: '', loans: [], materials: [], extraIncome: [] },
     events: prices ? db.events.map((e) => ({ ...e, share: null, team: [], plan: [], mail: null, docs: null, feedback: null })) : db.events.map((e) => ({ ...e, share: null, team: [], plan: [], mail: null, docs: null, feedback: null, travel: null, checklist: null, notes: '', invoice: 'offen', dayRate: null, aufbauRate: null, anreiseFee: null, contact: { name: '', phone: '', email: '' } })),
     blockers: prices ? db.blockers : db.blockers.map((b) => ({ ...b, reason: b.soft ? 'Evtl. belegt' : 'Nicht verfügbar' })),
   };

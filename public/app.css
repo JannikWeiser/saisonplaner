@@ -896,3 +896,10 @@ tr.tax-miss td:first-child { box-shadow: inset 3px 0 0 var(--anfrage); }
 #travel-route-note { margin: 0 0 8px; }
 table.tax td.muted small { display: block; }
 table.tax small.tax-kind { display: block; color: var(--muted); }
+
+/* Weitere Einnahmen (Finanzen) */
+#extra-card { margin-bottom: 6px; }
+.extra-table input, .extra-table select { width: 100%; min-width: 0; }
+.extra-table input[data-k="name"] { min-width: 200px; }
+.extra-table input[data-k="amount"] { max-width: 120px; text-align: right; }
+.extra-table input[data-k="date"] { min-width: 140px; }

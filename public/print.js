@@ -77,19 +77,22 @@
 
   let money = '';
   if (P) {
+    const xs = L.extraIn(st, y), xsum = (st2, m) => xs.filter((x) => x.status === st2 && (!m || Number(x.date.slice(5, 7)) === m)).reduce((s, x) => s + x.amount, 0);
     const mrows = L.MONTHS.map((name, i) => {
       const inM = active.filter((e) => Number(e.start.slice(5, 7)) === i + 1 && e.start.startsWith(y));
-      const zz = sum(inM.filter((e) => e.status === 'zusage')), aa = sum(inM.filter((e) => e.status === 'angefragt'));
+      const zz = sum(inM.filter((e) => e.status === 'zusage')) + xsum('fest', i + 1), aa = sum(inM.filter((e) => e.status === 'angefragt')) + xsum('moeglich', i + 1);
       return zz || aa ? `<tr><td>${name}</td><td class="num">${L.euro(zz)}</td><td class="num">${aa ? L.euro(aa) : ''}</td></tr>` : '';
     }).join('');
-    money = `<h2>Einnahmen ${y} (brutto)</h2><table class="list small money"><thead><tr><th>Monat</th><th class="num">Zusagen</th><th class="num">Angefragt</th></tr></thead>
-      <tbody>${mrows}</tbody><tfoot><tr><td>Summe</td><td class="num">${L.euro(sum(z))}</td><td class="num">${L.euro(sum(a))}</td></tr></tfoot></table>`;
+    const xList = xs.length ? `<h2>Weitere Einnahmen ${y}</h2><table class="list small money"><thead><tr><th>Datum</th><th>Bezeichnung</th><th>Status</th><th class="num">Betrag</th></tr></thead>
+      <tbody>${xs.map((x) => `<tr><td>${L.fmtWd(x.date)}</td><td>${esc(x.name)}</td><td>${esc(L.EXTRA_STATUS[x.status])}</td><td class="num">${L.euro(x.amount)}</td></tr>`).join('')}</tbody></table>` : '';
+    money = `<h2>Einnahmen ${y} (brutto${xs.length ? ', inkl. weiterer Einnahmen' : ''})</h2><table class="list small money"><thead><tr><th>Monat</th><th class="num">Zusagen</th><th class="num">Angefragt</th></tr></thead>
+      <tbody>${mrows}</tbody><tfoot><tr><td>Summe</td><td class="num">${L.euro(sum(z) + xsum('fest'))}</td><td class="num">${L.euro(sum(a) + xsum('moeglich'))}</td></tr></tfoot></table>` + xList;
   }
 
   document.title = `Saisonplanung ${y}`;
   document.getElementById('root').innerHTML = `
     <section class="page landscape">
-      <header class="ph"><h1>Saisonplanung ${y}</h1><div class="meta">${z.length} Zusagen · ${a.length} angefragt${P ? ' · ' + L.euro(sum(z)) + ' zugesagt' : ''} · Stand ${stand}</div></header>
+      <header class="ph"><h1>Saisonplanung ${y}</h1><div class="meta">${z.length} Zusagen · ${a.length} angefragt${P ? ' · ' + L.euro(sum(z) + L.extraIn(st, y).filter((x) => x.status === 'fest').reduce((s, x) => s + x.amount, 0)) + ' zugesagt' : ''} · Stand ${stand}</div></header>
       ${legend}${grid}
     </section>
     <section class="page list-page">
