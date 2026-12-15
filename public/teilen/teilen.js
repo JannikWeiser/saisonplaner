@@ -40,7 +40,8 @@ function showGuest(d) {
 
 function show(d) {
   $('#login').hidden = true;
-  $('#view').hidden = false;
+  $('#view').hidden = false; $('#foot').hidden = false; $('#logout').hidden = false;
+  $('#pv-sep').hidden = d.kind !== 'guest';
   document.title = d.name + (d.kind === 'guest' ? ' – Saisonplaner' : ' – Checkliste');
   $('#ev-name').textContent = d.name;
   const meta = [L.fmtRange(d.start, d.end) + ' ' + d.start.slice(0, 4), d.location, d.role,
@@ -74,7 +75,7 @@ async function openList(pw) {
     $('#err').hidden = true;
   } catch (e) {
     sessionStorage.removeItem(KEY); sessionStorage.removeItem(SKEY);
-    $('#view').hidden = true; $('#login').hidden = false;
+    $('#view').hidden = true; $('#login').hidden = false; $('#foot').hidden = true; $('#logout').hidden = true; $('#privacy').hidden = true;
     $('#err').textContent = e.message; $('#err').hidden = false;
   } finally { btn.disabled = false; }
 }
@@ -83,13 +84,14 @@ $('#login').addEventListener('submit', (e) => { e.preventDefault(); openList($("
 async function withSession(path, body) {
   try { show(await post(path, { ...body, session: sessionStorage.getItem(SKEY) || '' })); $('#err').hidden = true; }
   catch (e) {
-    if (e.status === 401 || e.status === 403) { sessionStorage.removeItem(SKEY); $('#view').hidden = true; $('#login').hidden = false; $('#guest').hidden = true; }
+    if (e.status === 401 || e.status === 403) { sessionStorage.removeItem(SKEY); $('#view').hidden = true; $('#login').hidden = false; $('#guest').hidden = true; $('#foot').hidden = true; $('#logout').hidden = true; $('#privacy').hidden = true; }
     $('#err').textContent = e.message; $('#err').hidden = false;
     if (!$('#view').hidden) alert(e.message);
   }
 }
 $('#reload').onclick = () => (sessionStorage.getItem(SKEY) ? withSession('', {}) : openList(sessionStorage.getItem(KEY) || ''));
 $('#logout').onclick = () => { sessionStorage.removeItem(KEY); sessionStorage.removeItem(SKEY); location.reload(); };
+$('#pv-btn').onclick = () => { const p = $('#privacy'); p.hidden = !p.hidden; if (!p.hidden) p.scrollIntoView({ behavior: 'smooth', block: 'end' }); };
 $('#todo-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const inp = $('#todo-text'), text = inp.value.trim();

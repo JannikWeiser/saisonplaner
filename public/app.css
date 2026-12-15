@@ -909,7 +909,6 @@ table.tax small.tax-kind { display: block; color: var(--muted); }
 .share-docs { margin: 0; padding-left: 18px; }
 .share-docs li { margin: 4px 0; }
 .share-privacy { margin-top: 18px; }
-.share-privacy summary { cursor: pointer; font-weight: 600; }
 .share-page .cl-due .link-btn { margin-left: 8px; }
 
 /* Mit Personen teilen (Event) */
@@ -921,3 +920,12 @@ table.tax small.tax-kind { display: block; color: var(--muted); }
 #ev-guests .cl-add .check { white-space: nowrap; }
 #ev-guests .cl-add input[type="checkbox"] { width: auto; height: auto; min-width: 0; flex: none; }
 #ev-guests .cl-add .check { display: inline-flex; align-items: center; gap: 6px; }
+
+/* Geteilte Seite: Kopf mit Schließen, Fußzeile immer unten */
+.share-page { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
+.share-page .share-main { flex: 1; width: 100%; box-sizing: border-box; }
+.share-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.share-top .share-brand { margin-bottom: 0; }
+.share-footer { position: sticky; bottom: 0; text-align: center; font-size: 12px; color: var(--muted); padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--border); }
+.share-footer .link-btn { font-size: 12px; }
+.share-privacy .share-h { margin-top: 0; }

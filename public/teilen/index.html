@@ -11,7 +11,7 @@
 </head>
 <body class="share-page">
   <main class="share-main">
-    <div class="brand share-brand"><img src="/teilen/icon.svg" alt="" width="26" height="26"><span>Saisonplaner · Geteilt</span></div>
+    <header class="share-top"><div class="brand share-brand"><img src="/teilen/icon.svg" alt="" width="26" height="26"><span>Saisonplaner · Geteilt</span></div><button class="link-btn" id="logout" type="button" hidden>Schließen</button></header>
 
     <form class="card pad share-login" id="login" autocomplete="off">
       <h2>Geteilt mit dir</h2>
@@ -40,16 +40,16 @@
         <div id="venue-box" hidden><h3 class="share-h">Halle</h3><div class="card pad" id="venue"></div></div>
         <div id="hotel-box" hidden><h3 class="share-h">Hotel</h3><div class="card pad" id="hotel"></div></div>
         <div id="docs-box" hidden><h3 class="share-h">Dateien</h3><div class="card pad"><ul class="share-docs" id="docs"></ul></div></div>
-        <details class="card pad share-privacy" id="privacy">
-          <summary>Datenschutz</summary>
+      </div>
+    </section>
+    <section class="card pad share-privacy" id="privacy" hidden>
+          <h3 class="share-h">Datenschutz</h3>
           <p class="small">Verantwortlich: <b id="pv-owner"></b> – die Person, die dir den Link geschickt hat. Sie hat dich mit deinem Namen eingeladen, um die Organisation dieses Events abzustimmen (Art. 6 Abs. 1 lit. f DSGVO).</p>
           <p class="small">Gespeichert werden: dein Name, deine Einträge in der gemeinsamen Liste mit Zeitpunkt und ein verschlüsseltes Passwort. Dein Browser hält nur für diesen Tab eine Anmeldung (12 Stunden, kein Cookie). Der Dienst läuft bei Cloudflare (Auftragsverarbeiter), dabei fallen technisch Verbindungsdaten wie die IP-Adresse an. Kein Tracking, keine Weitergabe an andere.</p>
           <p class="small">Gelöscht wird, sobald die Einladung oder das Event entfernt wird. Du kannst jederzeit Auskunft, Berichtigung oder Löschung verlangen – direkt bei der einladenden Person – und dich bei einer Datenschutz-Aufsichtsbehörde beschweren.</p>
-        </details>
-      </div>
-      <p class="muted small share-foot"><span id="stand"></span> · <button class="link-btn" id="reload" type="button">Aktualisieren</button> · <button class="link-btn" id="logout" type="button">Schließen</button></p>
-    </section>
+        </section>
   </main>
+  <footer class="share-footer" id="foot" hidden><span id="stand"></span> · <button class="link-btn" id="reload" type="button">Aktualisieren</button><span id="pv-sep" hidden> · <button class="link-btn" id="pv-btn" type="button">Datenschutz</button></span></footer>
   <script src="/teilen/lib.js"></script>
   <script src="/teilen/teilen.js"></script>
 </body>
