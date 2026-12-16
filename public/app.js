@@ -2004,16 +2004,18 @@ async function saveEvent(e) {
     // Felder der Checkliste (ohne name) werden sofort gespeichert und blockieren nie.
     // Halb ausgefüllte, freiwillige Datums-/Zeitfelder (z. B. „16.mm.jjjj“ nach einem versehentlichen Pfeil- oder Scroll-Tastendruck)
     // blockieren nie: Sie werden geleert und kurz gemeldet. Pflichtfelder (Von) werden weiter geprüft.
-    const halfDone = [...$('#event-form').elements].filter((el) => el.name && !el.disabled && !el.required
-      && ['date', 'time', 'datetime-local', 'month'].includes(el.type) && el.validity.badInput);
-    for (const el of halfDone) { el.value = ''; el.dispatchEvent(new Event('input', { bubbles: true })); }
+    const optDate = (el) => el.name && !el.disabled && !el.required && ['date', 'time', 'datetime-local', 'month'].includes(el.type);
+    const halfDone = [...$('#event-form').elements].filter((el) => optDate(el) && el.validity.badInput);
+    // Safari setzt bei value = '' die halb getippten Teile nicht zurück – Typwechsel baut das Feld leer neu auf.
+    for (const el of halfDone) { const t = el.type; el.value = ''; el.type = 'text'; el.value = ''; el.type = t; el.dispatchEvent(new Event('input', { bubbles: true })); }
     if (halfDone.length) {
       const names = halfDone.map((el) => { const lb = el.closest('label') ? el.closest('label').cloneNode(true) : null; if (lb) lb.querySelectorAll('button, small, input, select, textarea').forEach((x) => x.remove()); return ((lb && lb.textContent.trim()) || el.name).split('\n')[0].trim(); });
       S.halfNote = 'Unvollständiges Datum geleert: ' + names.join(', ');
     }
     // Nur echte Fehler blockieren: eine „krumme“ Zahl (z. B. 270,50 € oder 123,5 km bei step=1) ist erlaubt, der Server rundet wo nötig.
     const onlyStep = (el) => { const v = el.validity; return v.stepMismatch && !v.badInput && !v.valueMissing && !v.rangeUnderflow && !v.rangeOverflow && !v.typeMismatch && !v.patternMismatch && !v.tooLong && !v.customError; };
-    const bad = [...$('#event-form').elements].find((el) => el.name && !el.disabled && !el.checkValidity() && !onlyStep(el));
+    // Freiwillige Datums-/Zeitfelder blockieren nie – auch wenn ein Browser sie nach dem Leeren weiter als ungültig meldet (gespeichert wird dann „leer“).
+    const bad = [...$('#event-form').elements].find((el) => el.name && !el.disabled && !el.checkValidity() && !onlyStep(el) && !(optDate(el) && !el.value));
     if (bad) {
       const fs = bad.closest('fieldset[data-fold]');
       if (fs) setFold(fs, true);
