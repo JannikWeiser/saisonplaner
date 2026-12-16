@@ -125,6 +125,8 @@ Im Event (nur Zusagen) unter „Rückblick“: Sterne 1–5, „Lief gut“, „
 Einstellungen → Darstellung: Automatisch (wie das System), Hell oder Dunkel – pro Gerät gespeichert. Farben, Schrift und Abstände folgen dem gemeinsamen Design-System (`../Design-System/DESIGN.md`, Teal).
 
 
+**Privat-Modus** (Auge oben rechts, am Rechner auch Taste **P**): für den Blick über die Schulter. Die Kennzahlen-Karten (Zusagen, Anfragen, Einnahmen, Rechnungen, Warnungen) und die Warnungsliste verschwinden, Beträge werden unscharf: Spalte „Betrag“ in der Liste, Beträge bei „Rechnung schreiben“ in den To-dos, die ganze Ansicht Finanzen, die Preistabelle in den Einstellungen und im Event „Rolle & Vergütung“. Im Event zeigt ein Antippen der unscharfen Beträge sie bis zum Schließen. Unscharfe Felder lassen sich nicht bearbeiten, auch nicht per Tab-Taste. Der Modus bleibt pro Gerät gespeichert, bis du das Auge wieder antippst. Er ist ein Sichtschutz am Bildschirm, kein Zugriffsschutz, und ändert nichts an Exporten oder Teilen-Links.
+
 **Bereiche** (Einstellungen → Darstellung & Bereiche): „Fahrt & Reisekosten“ und „Material & Verleih“ lassen sich ausblenden – im Event-Dialog, in Finanzen, Export, Woche, Tagesansicht und To-dos. Standard: beide sichtbar. Daten bleiben beim Ausblenden erhalten.
 
 ## Tagesansicht (Event-Tag)

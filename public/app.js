@@ -294,6 +294,23 @@ const yearEvents = () => L.sortEvents(L.eventsInYear(S.data.events, S.year));
 const yearBlockers = () => S.data.blockers.filter((b) => b.end >= S.year + '-01-01' && b.start <= S.year + '-12-31')
   .sort((a, b) => (a.start < b.start ? -1 : 1));
 
+// Privat-Modus: Kennzahlen und Warnungen weg, Beträge unscharf – für den Blick über die Schulter. Gilt pro Gerät.
+function setPriv(on) {
+  document.body.classList.toggle('privat', on);
+  try { localStorage.setItem('privat', on ? '1' : '0'); } catch {}
+  const b = $('#priv-btn');
+  b.setAttribute('aria-pressed', String(on));
+  b.title = on ? 'Privat-Modus aus: Übersicht und Beträge wieder zeigen (Taste P)' : 'Privat-Modus: Übersicht und Beträge ausblenden (Taste P)';
+  $('#fs-role').classList.remove('reveal');
+  syncPriv();
+}
+// Unscharfe Felder sind auch per Tab-Taste nicht erreichbar – nichts wird „blind“ geändert.
+const PRIV_BLOCKS = '#view-finanzen .card, #price-table, #set-anreise, #fs-role .pay-grid, #ev-extras, #ev-extra-add, #fs-role .pay-total';
+function syncPriv() {
+  const on = document.body.classList.contains('privat'), shown = $('#fs-role').classList.contains('reveal');
+  $$(PRIV_BLOCKS).forEach((el) => { el.inert = on && !(shown && el.closest('#fs-role')); });
+}
+
 function renderStats() {
   const st = S.data.settings, evs = yearEvents();
   const z = evs.filter((e) => e.status === 'zusage'), a = evs.filter((e) => e.status === 'angefragt');
@@ -434,7 +451,7 @@ function renderList() {
       <td><select class="inline s-${ev.status}" data-field="status">${options({ zusage: 'Zusage', angefragt: 'Angefragt', info: 'Kalenderinfo' }, ev.status)}</select></td>
       <td>${active ? `<select class="inline h-${ev.hotel.status}" data-field="hotel" aria-label="Hotel">${options(HOTEL_SHORT, ev.hotel.status)}</select>` : ''}</td>
       <td>${ev.status === 'zusage' ? `<select class="inline i-${ev.invoice}${ev.invoice === 'offen' && L.lastDay(ev) >= today ? '-later' : ''}" data-field="invoice">${options({ offen: 'Offen', gestellt: 'Gestellt', bezahlt: 'Bezahlt' }, ev.invoice)}</select>` : ''}</td>
-      <td class="num">${active ? (m.roleMissing && !m.rateOverridden ? '<span class="muted">–</span>' : L.euro(m.total)) : ''}</td>
+      <td class="num priv">${active ? (m.roleMissing && !m.rateOverridden ? '<span class="muted">–</span>' : L.euro(m.total)) : ''}</td>
       <td>${todoTags(ev)}</td></tr>`;
   }
   if (!evs.length) html += `<tr><td colspan="8" class="empty">Keine Events gefunden.</td></tr>`;
@@ -987,7 +1004,7 @@ function afterEventTodos(st, today) {
   }
   const inv = evs.filter((e) => L.invoiceDue(e, st, today));
   if (inv.length) html += `<h2 class="section-title">Rechnung schreiben <span class="muted">${inv.length}</span></h2><div class="card pad"><ul class="cl-list">${inv.map((e) =>
-    item(`data-invoice="${e.id}" aria-label="Rechnung gestellt"`, `${esc(L.fmtRange(e.start, L.lastDay(e)))} · ${esc(e.name)}<small class="muted"> – ${esc(L.euro(L.money(e, st).total))}</small>`, e)).join('')}</ul></div>`;
+    item(`data-invoice="${e.id}" aria-label="Rechnung gestellt"`, `${esc(L.fmtRange(e.start, L.lastDay(e)))} · ${esc(e.name)}<small class="muted priv"> – ${esc(L.euro(L.money(e, st).total))}</small>`, e)).join('')}</ul></div>`;
   return html;
 }
 async function quickUpdate(evId, patch, msg) {
@@ -1228,6 +1245,7 @@ function setFold(fs, open) {
   lg.setAttribute('aria-expanded', String(open)); lg.setAttribute('role', 'button'); lg.tabIndex = 0;
 }
 function openEvent(ev, title, openSection) {
+  $('#fs-role').classList.remove('reveal'); syncPriv();
   S.newGuestPw = null; S.guestTodos = null;
   S.form = JSON.parse(JSON.stringify(ev));
   if (!Array.isArray(S.form.ignoredWarnings)) S.form.ignoredWarnings = [];
@@ -2102,6 +2120,20 @@ function route() {
 function closePop() { $('#day-pop').hidden = true; }
 
 function bind() {
+  let priv = false; try { priv = localStorage.getItem('privat') === '1'; } catch {}
+  setPriv(priv);
+  $('#priv-btn').onclick = () => setPriv(!document.body.classList.contains('privat'));
+  document.addEventListener('keydown', (e) => {
+    if ((e.key !== 'p' && e.key !== 'P') || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+    if (e.target.closest && e.target.closest('input, textarea, select, [contenteditable]')) return;
+    e.preventDefault(); setPriv(!document.body.classList.contains('privat'));
+  });
+  // Im offenen Event: Antippen der unscharfen Beträge zeigt sie – nur bis das Event geschlossen wird
+  $('#fs-role').addEventListener('click', (e) => {
+    const fs = $('#fs-role');
+    if (!document.body.classList.contains('privat') || fs.classList.contains('reveal') || e.target.closest('.grid2')) return;
+    fs.classList.add('reveal'); syncPriv();
+  });
   window.addEventListener('hashchange', route);
   setTheme(getTheme());
   $('#theme-seg').addEventListener('click', (e) => { const b = e.target.closest('[data-theme-v]'); if (b) setTheme(b.dataset.themeV); });

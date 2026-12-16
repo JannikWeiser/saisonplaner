@@ -948,3 +948,17 @@ label.doc-guest { margin: 2px 0 8px; }
 .pay-extras { display: grid; gap: 6px; margin: 0 0 6px; }
 .pay-extras .extra-row input[data-k="name"] { min-width: 0; }
 #ev-extra-add { margin: 0 0 8px; }
+
+/* ---------- Privat-Modus (Auge oben rechts / Taste P) ---------- */
+.priv-btn { display: inline-grid; place-items: center; flex: none; }
+.priv-btn .slash { display: none; }
+body.privat .priv-btn { color: var(--accent); background: var(--surface-2); }
+body.privat .priv-btn .slash { display: inline; }
+body.privat #stats, body.privat #warnings { display: none; }
+body.privat .priv, body.privat #view-finanzen .card, body.privat #price-table, body.privat #set-anreise,
+body.privat #fs-role:not(.reveal) :is(.pay-grid, #ev-extras, #ev-extra-add, .pay-total) {
+  filter: blur(7px); user-select: none; -webkit-user-select: none;
+}
+body.privat #fs-role:not(.reveal) { cursor: pointer; }
+body.privat #fs-role:not(.reveal) > legend::after { content: " · Beträge verborgen – antippen zum Zeigen"; font-weight: 400; color: var(--muted); font-size: 12px; }
+@media (max-width: 700px) { .priv-btn { width: 40px; height: 40px; } }
