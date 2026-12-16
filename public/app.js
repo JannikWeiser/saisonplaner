@@ -41,8 +41,11 @@ async function api(method, url, body) {
     throw new Error(navigator.onLine === false ? 'Offline – nichts gespeichert. Bitte mit Netz erneut versuchen.' : 'Keine Verbindung zum Planer – bitte erneut versuchen.');
   }
   // Cloudflare Access leitet nach Ablauf der Anmeldung um: dann neu laden statt kryptischer Fehler
-  if (res.type === 'opaqueredirect' || res.status === 401 || res.status === 302) {
-    const e = new Error('Anmeldung abgelaufen – Seite neu laden und erneut anmelden.'); e.status = 401; throw e;
+  // (403 als HTML-Seite = Token vom Worker abgelehnt, z. B. gerade abgelaufen; eigene Fehler kommen immer als JSON)
+  if (res.type === 'opaqueredirect' || res.status === 401 || res.status === 302
+    || (res.status === 403 && !/json/i.test(res.headers.get('content-type') || ''))) {
+    sessionExpired(url !== '/api/ping');
+    const e = new Error('Abgemeldet – bitte neu anmelden.'); e.status = 401; throw e;
   }
   const j = await res.json().catch(() => null);
   if (!res.ok) { const e = new Error((j && j.error) || 'Fehler ' + res.status); e.status = res.status; throw e; }
@@ -53,6 +56,36 @@ async function api(method, url, body) {
     if (ev && Number(ev.rev) === (Number(S.form.rev) || 0) + 1) S.form.rev = ev.rev;
   }
   return j;
+}
+
+// ---------------------------------------------------------------- Anmeldung abgelaufen
+const DRAFT_KEY = 'planer:draft';
+/** Hinweis „Du wurdest abgemeldet“. Beim ersten Mal immer, danach nur bei eigenen Aktionen (nicht beim Hintergrund-Ping). */
+function sessionExpired(byUser) {
+  const d = $('#dlg-session');
+  if (d.open || (S.expired && !byUser)) return;
+  S.expired = true;
+  const ev = $('#dlg-event').open && S.form;
+  $('#session-note').textContent = [
+    ev ? 'Deine Eingaben im offenen Event werden mitgenommen und nach der Anmeldung wieder geöffnet – dann nur noch speichern.' : '',
+    S.setDirty || S.tplDirty ? 'Ungespeicherte Einstellungen gehen beim Neuladen verloren.' : '',
+  ].filter(Boolean).join(' ');
+  d.showModal();
+  $('#session-relogin').focus();
+}
+/** Offenes Event nur in diesem Tab zwischenspeichern (sessionStorage), dann neu laden → Cloudflare-Anmeldung. */
+function relogin() {
+  try { if ($('#dlg-event').open && S.form) sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ at: Date.now(), ev: readEventForm() })); } catch { /* privat */ }
+  location.reload();
+}
+/** Nach dem Neuladen: zwischengespeichertes Event wieder öffnen (einmalig, höchstens 24 h alt). */
+function restoreDraft() {
+  let d = null;
+  try { d = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || 'null'); sessionStorage.removeItem(DRAFT_KEY); } catch { return; }
+  if (!d || !d.ev || typeof d.ev !== 'object' || !(Date.now() - d.at < 86400000)) return;
+  if (d.ev.id && !findEvent(d.ev.id)) { toast('Das Event wurde inzwischen gelöscht – Entwurf verworfen', true); return; }
+  openEvent(d.ev, 'Wiederhergestellt – bitte speichern');
+  S.formSig = 'wiederhergestellt'; // gilt als ungespeichert → Schließen fragt nach
 }
 
 function setData(d) {
@@ -2588,6 +2621,8 @@ function bind() {
     markSettingsDirty(true);
   });
   $('#settings-discard').onclick = () => { S.tplDirty = false; S.tpl = null; markSettingsDirty(false); fillSettingsForm(S.data.settings); renderTemplates(); };
+  $('#session-relogin').onclick = relogin;
+  $('#session-later').onclick = () => $('#dlg-session').close();
   window.addEventListener('beforeunload', (e) => { if (S.setDirty || S.tplDirty) { e.preventDefault(); e.returnValue = ''; } });
   $('#import-btn').onclick = () => $('#import-file').click();
   $('#backup-form').onsubmit = setBackupPassword;
@@ -2699,6 +2734,7 @@ async function init() {
     S.data = d;
     S.conf = L.conflicts(d.events, d.blockers, null, d.settings);
     route();
+    restoreDraft();
     if (d.google.syncing) pollGoogle();
     // Gerätezone dem Server melden (für „heute“ bei Erinnerungen und Google Aufgaben), nur wenn sie sich geändert hat
     const dev = L.deviceTimeZone();

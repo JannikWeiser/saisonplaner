@@ -649,6 +649,16 @@
     <button data-act="free" id="pop-free">Wochenende frei halten</button>
   </div>
 
+  <!-- Cloudflare-Anmeldung abgelaufen -->
+  <dialog id="dlg-session" class="dlg small" aria-labelledby="session-title">
+    <header class="dlg-head"><h2 id="session-title">Du wurdest abgemeldet</h2></header>
+    <div class="dlg-body">
+      <p>Deine Cloudflare-Anmeldung ist abgelaufen. Bis du dich neu anmeldest, kann nichts gespeichert werden.</p>
+      <p class="small" id="session-note"></p>
+    </div>
+    <footer class="dlg-foot"><span class="spacer"></span><button type="button" class="btn ghost" id="session-later">Später</button><button type="button" class="btn primary" id="session-relogin">Neu anmelden</button></footer>
+  </dialog>
+
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="/lib.js"></script>
