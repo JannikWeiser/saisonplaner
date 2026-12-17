@@ -110,6 +110,8 @@ npm run clone:deploy                          # neuen Stand des Planers in den C
 
 Ohne `CF_ACCESS_TOKEN` (API-Token mit „Access: Apps and Policies – Edit“) zeigt `clone:einladen`/`clone:entfernen`, welche Adresse in der Access-Richtlinie im Dashboard nachzutragen ist. Der Worker lässt nur Adressen hinein, die in **beiden** stehen.
 
+**Anmeldung für Eingeladene:** Die Access-Anwendung des Clons braucht als Anmeldeverfahren **One-time PIN** (Einmal-Code per Mail), sonst können sich Eingeladene ohne eigenes Cloudflare-Konto nicht anmelden. Gibt es im Konto schon ein anderes Verfahren (z. B. „Cloudflare“), unter Zero Trust → Integrations → Identity providers „One-time PIN“ hinzufügen und in der Clon-Anwendung unter Login methods nur „One-time PIN“ auswählen. Der eigene Planer bleibt bei seinem Verfahren.
+
 ## Checklisten (wiederkehrende Aufgaben pro Rolle)
 
 - Jedes Event (Zusage oder Anfrage) bekommt automatisch die Checkliste seiner Rolle. Für **Event Delegate** und **Jurypräsident** sind Punkte mitgeliefert; für **DAV-Schiedsrichter, VAR/Technik, Livestream** und **Sonstiges** legst du sie selbst an (z. B. „Fahrkarte buchen – 21 Tage vor dem Wettkampf“). Rollen ohne Punkte bekommen keine Liste. Die Vorlagen stehen in den **Einstellungen → Checklisten-Vorlagen**. Änderungen gelten für alle Checklisten, die noch nicht angefasst wurden.

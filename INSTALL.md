@@ -176,7 +176,7 @@ npm run deploy
 
 ## Clon für mehrere Personen (optional)
 
-Wer den Planer zusätzlich anderen anbieten will (jede Person mit eigenen, getrennten Daten), richtet im Ordner `worker` mit `npm run clone:einrichten` eine zweite Installation ein: eigene Adresse, eigene D1-Datenbank, eigene Access-Anwendung, in deren Richtlinie nur die eingeladenen E-Mail-Adressen stehen. Weitere Personen: `npm run clone:einladen -- name@beispiel.de`. Updates: `npm run clone:deploy`. Details in der README unter „Clon für mehrere Personen“. Google und Mail-Sicherung sind im Clon abgeschaltet.
+Wer den Planer zusätzlich anderen anbieten will (jede Person mit eigenen, getrennten Daten), richtet im Ordner `worker` mit `npm run clone:einrichten` eine zweite Installation ein: eigene Adresse, eigene D1-Datenbank, eigene Access-Anwendung, in deren Richtlinie nur die eingeladenen E-Mail-Adressen stehen. Weitere Personen: `npm run clone:einladen -- name@beispiel.de`. Updates: `npm run clone:deploy`. Details in der README unter „Clon für mehrere Personen“. Google und Mail-Sicherung sind im Clon abgeschaltet. Die Access-Anwendung des Clons muss als Anmeldeverfahren „One-time PIN“ haben (falls im Konto noch nicht vorhanden: Zero Trust → Integrations → Identity providers → One-time PIN hinzufügen und in der Clon-Anwendung unter Login methods nur dieses auswählen), sonst brauchen Eingeladene ein eigenes Cloudflare-Konto.
 
 ## Kosten und Grenzen (Free-Tarif)
 
