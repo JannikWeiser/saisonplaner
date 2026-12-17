@@ -1105,6 +1105,7 @@ function setItemDate(it, date, ev) {
 function renderGuests() {
   const o = S.form, box = $('#ev-guests');
   if (!o.id) { box.innerHTML = '<p class="muted small">Teilen geht, sobald das Event gespeichert ist.</p>'; return; }
+  if (S.data.multiUser) { box.innerHTML = '<p class="muted small">In dieser Installation gibt es kein Teilen mit anderen Personen.</p>'; return; }
   if (S.data.mode === 'cloud' && !S.data.shareOrigin) {
     box.innerHTML = '<p class="muted small">In dieser Installation ist die Teilen-Seite noch nicht eingerichtet. Wie man sie nachrüstet, steht in INSTALL.md unter „Teilen-Seite nachrüsten“.</p>';
     return;

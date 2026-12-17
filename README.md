@@ -96,6 +96,8 @@ Eine zweite Installation im selben Cloudflare-Konto, zu der man andere per Einla
 
 - **Nicht im Clon:** Google Kalender/Aufgaben, Sicherung per Mail, Teilen-Seite und Kalender-Abo. Sicherungen lädt jede Person selbst herunter (Einstellungen → Daten).
 - **Hinweis beim ersten Login:** Nur du siehst deine Daten; wer die Installation betreibt, könnte technisch in die Datenbank schauen.
+- **Keine gespeicherten Protokolle:** Workers Logs sind im Clon aus (`observability.enabled: false`), damit Adressen und Suchbegriffe der Eingeladenen nicht im Cloudflare-Log landen. `clone:deploy` lehnt eine Konfiguration ohne diese Einstellung ab.
+- **Kartendienste:** Ortssuche und Kilometer-Berechnung fragen OpenStreetMap-Dienste an (ohne Name/E-Mail); der Hinweis beim ersten Login sagt das.
 - **Updates:** nur per Befehl, nicht automatisch. Vorher laufen alle Tests.
 
 Befehle (im Ordner `worker/`, Konfiguration in `worker/wrangler.clone.jsonc`, nicht im Repo):

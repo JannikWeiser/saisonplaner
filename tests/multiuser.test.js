@@ -153,6 +153,8 @@ function fakeD1() {
   assert.ok(bad((t) => t.replace('"database_name": "saisonplaner-team"', '"database_name": "saisonplaner"')), 'eigene Datenbank abgelehnt');
   assert.ok(bad((t) => t.replace('"MULTI_USER": "1",', '"MULTI_USER": "1", "DEV_BYPASS_ACCESS": "1",')), 'Testmodus abgelehnt');
   assert.ok(bad((t) => t.replace('"run_worker_first": true', '"run_worker_first": false')), 'Dateien ohne Zugangsprüfung abgelehnt');
+  assert.ok(bad((t) => t.replace(/("observability": \{\s*"enabled": )false/, '$1true')), 'gespeicherte Protokolle abgelehnt');
+  assert.ok(bad((t) => t.replace(/"observability": \{[^}]*\}/, '"x": 1')), 'fehlende Protokoll-Einstellung abgelehnt');
   // Die echte Clon-Konfiguration (falls eingerichtet) muss alle Regeln erfüllen und ist nicht im Repo
   const real = path.join(W, 'wrangler.clone.jsonc');
   if (fs.existsSync(real)) assert.deepStrictEqual(C.checkCloneConfig(fs.readFileSync(real, 'utf8')), [], 'worker/wrangler.clone.jsonc');
@@ -163,5 +165,7 @@ function fakeD1() {
   assert.match(app, /\$\('#google-card'\)\.hidden = !!g\.disabled/);
   assert.match(app, /p\.hidden = !!g\.disabled/);
   assert.match(fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8'), /id="dlg-multi"[\s\S]*Deine Termine, Preise und Notizen siehst nur du/);
+  assert.match(fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8'), /id="dlg-multi"[\s\S]*OpenStreetMap[\s\S]*<\/dialog>/, 'Hinweis nennt die Kartendienste');
+  assert.match(app, /if \(S\.data\.multiUser\) \{[^}]*kein Teilen/, 'Clon bietet kein Teilen an');
   console.log('multiuser ok');
 })().catch((e) => { console.error(e); process.exit(1); });

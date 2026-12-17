@@ -165,5 +165,6 @@ export function checkCloneConfig(text) {
   if (v.SHARE_ORIGIN || c.send_email || c.triggers) err.push('Clon ohne Teilen-Seite, Mailversand und Cron');
   if (c.preview_urls !== false) err.push('"preview_urls": false fehlt');
   if (c.assets?.run_worker_first !== true) err.push('run_worker_first muss true sein (Zugangsprüfung vor jeder Datei)');
+  if (c.observability?.enabled !== false) err.push('"observability": { "enabled": false } fehlt (keine gespeicherten Protokolle mit Daten der Eingeladenen)');
   return err;
 }

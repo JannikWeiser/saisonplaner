@@ -26,5 +26,6 @@
     // Wird den Eingeladenen im Datenschutz-Hinweis als Betreiber genannt
     "OPERATOR_NAME": "__OPERATOR_NAME__"
   },
-  "observability": { "enabled": true }
+  // Keine gespeicherten Aufruf-Protokolle: Adressen und Suchbegriffe der Eingeladenen landen nicht im Cloudflare-Log
+  "observability": { "enabled": false }
 }
