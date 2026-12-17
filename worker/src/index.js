@@ -7,52 +7,10 @@
 import core from '../../core.js';
 import { EmailMessage } from 'cloudflare:email';
 import { verifyAccess } from './access.mjs';
+import { d1Store, tenantOf } from './store.mjs';
 
-// =====================================================================
-// Speicher: D1
-// =====================================================================
-function d1Store(DB) {
-  let cache = null;
-  const kvGet = async (k) => { const r = await DB.prepare('SELECT v FROM kv WHERE k = ?').bind(k).first(); return r ? JSON.parse(r.v) : null; };
-  const kvPut = (k, v) => DB.prepare('INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)').bind(k, JSON.stringify(v));
-  const itemPut = (kind, it) => DB.prepare('INSERT OR REPLACE INTO items (kind, id, data) VALUES (?, ?, ?)').bind(kind, it.id, JSON.stringify(it));
-  return {
-    async load() {
-      if (cache) return cache;
-      const [rows, settings] = await Promise.all([DB.prepare('SELECT kind, data FROM items').all(), kvGet('settings')]);
-      const events = [], blockers = [];
-      for (const r of rows.results || []) (r.kind === 'event' ? events : blockers).push(JSON.parse(r.data));
-      cache = { settings: core.normalizeSettings(settings), events, blockers };
-      return cache;
-    },
-    async putEvent(ev) { cache = null; await itemPut('event', ev).run(); },
-    async delEvent(id) { cache = null; await DB.prepare("DELETE FROM items WHERE kind = 'event' AND id = ?").bind(id).run(); },
-    async putBlocker(b) { cache = null; await itemPut('blocker', b).run(); },
-    async delBlocker(id) { cache = null; await DB.prepare("DELETE FROM items WHERE kind = 'blocker' AND id = ?").bind(id).run(); },
-    async putSettings(s) { cache = null; await kvPut('settings', s).run(); },
-    async replaceAll(db) {
-      cache = null;
-      await DB.batch([
-        DB.prepare('DELETE FROM items'),
-        kvPut('settings', db.settings),
-        ...db.events.map((e) => itemPut('event', e)),
-        ...db.blockers.map((b) => itemPut('blocker', b)),
-      ]);
-    },
-    async getGoogle() { return (await kvGet('google')) || {}; },
-    async putGoogle(cfg) { await kvPut('google', cfg).run(); },
-    async getKv(k) { return kvGet('x:' + k); },
-    async putKv(k, v) { await kvPut('x:' + k, v).run(); },
-    // Fehlversuch atomar hochzählen (parallele Anfragen können sich nicht gegenseitig überschreiben)
-    async incrKv(k) {
-      const r = await DB.prepare(`INSERT INTO kv (k, v) VALUES (?1, '{"n":1,"until":0}')
-        ON CONFLICT(k) DO UPDATE SET v = CASE WHEN json_valid(v) AND json_type(v) = 'object'
-          THEN json_set(v, '$.n', COALESCE(json_extract(v, '$.n'), 0) + 1) ELSE '{"n":1,"until":0}' END
-        RETURNING v`).bind('x:' + k).first();
-      return Number(JSON.parse(r.v).n) || 1;
-    },
-  };
-}
+// Speicher: D1 (store.mjs; im Clon mit getrennten Bereichen je Person)
+const multi = (env) => env.MULTI_USER === '1';
 
 // Kostenloser Tarif: höchstens 50 externe Aufrufe pro Anfrage – Rest erledigt der Cron
 const MAX_GOOGLE_OPS = 35;
@@ -118,6 +76,19 @@ export default {
   async fetch(request, env, ctx) {
     const auth = await verifyAccess(request, env);
     if (auth.error) return forbidden(auth.error);
+    if (multi(env)) {
+      // Clon mit mehreren Personen: jede sieht nur ihren eigenen Bereich. Ohne Google, ohne Mail, ohne Teilen-Seite.
+      const store = d1Store(env.DB, await tenantOf(auth.email));
+      return core.handle(request, {
+        store, mode: 'cloud', user: auth.email, shareOrigin: '', noGoogle: true, multiUser: true,
+        operator: env.OPERATOR_NAME || '',
+        staticFile: async (p) => {
+          const res = await env.ASSETS.fetch(new Request(new URL(p, request.url)));
+          return res.ok ? res : null;
+        },
+        template: async () => (await env.ASSETS.fetch(new Request(new URL('/print.html', request.url)))).text(),
+      });
+    }
     const store = d1Store(env.DB);
     return core.handle(request, {
       store, mode: 'cloud', user: auth.email, shareOrigin: env.SHARE_ORIGIN || '',
@@ -134,6 +105,7 @@ export default {
 
   // Regelmäßig: unterbrochene oder fällige Google-Abgleiche nachholen
   async scheduled(event, env, ctx) {
+    if (multi(env)) return; // Clon: kein Google-Abgleich, keine Mail-Sicherung
     const store = d1Store(env.DB);
     // Wöchentliche Sicherung (frühestens 7 Tage nach der letzten; nach Fehler erst am nächsten Tag erneut)
     const [bk, last] = [await store.getKv('backupKey'), (await store.getKv('backupLast')) || {}];

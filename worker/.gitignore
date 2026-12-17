@@ -4,3 +4,4 @@ node_modules/
 wrangler.jsonc
 wrangler.teilen.jsonc
 *.local.*
+wrangler.clone.jsonc

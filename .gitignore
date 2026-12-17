@@ -6,6 +6,7 @@ tools/import-excel-2027.js
 MEINE-INSTALLATION.md
 worker/wrangler.jsonc
 worker/wrangler.teilen.jsonc
+worker/wrangler.clone.jsonc
 worker/.dev.vars
 .env
 *.local.*

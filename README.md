@@ -90,6 +90,26 @@ npm run deploy    # veröffentlichen
 npm run migrate   # Datenbank-Schema aktualisieren
 ```
 
+### Clon für mehrere Personen (eine Datenbank, getrennte Daten)
+
+Eine zweite Installation im selben Cloudflare-Konto, zu der man andere per Einladung lässt. Alle nutzen eine Datenbank, jede Person sieht und ändert aber nur ihre eigenen Daten: Der Worker leitet aus der angemeldeten E-Mail einen festen Bereich ab (`t_` + Hash), und jede Abfrage läuft nur in diesem Bereich (`worker/src/store.mjs`, geprüft in `tests/multiuser.test.js`). Der eigene Planer bleibt davon unberührt.
+
+- **Nicht im Clon:** Google Kalender/Aufgaben, Sicherung per Mail, Teilen-Seite und Kalender-Abo. Sicherungen lädt jede Person selbst herunter (Einstellungen → Daten).
+- **Hinweis beim ersten Login:** Nur du siehst deine Daten; wer die Installation betreibt, könnte technisch in die Datenbank schauen.
+- **Updates:** nur per Befehl, nicht automatisch. Vorher laufen alle Tests.
+
+Befehle (im Ordner `worker/`, Konfiguration in `worker/wrangler.clone.jsonc`, nicht im Repo):
+
+```bash
+npm run clone:einrichten                      # einmalig: Datenbank, Access-Anwendung (AUD), Konfiguration, veröffentlichen
+npm run clone:einladen -- name@beispiel.de    # Zugang geben (Access-Richtlinie + ALLOWED_EMAILS), veröffentlicht neu
+npm run clone:entfernen -- name@beispiel.de   # Zugang wegnehmen; mit --daten-loeschen auch die Daten der Person
+npm run clone:liste                           # Eingeladene und Zahl ihrer Termine
+npm run clone:deploy                          # neuen Stand des Planers in den Clon übernehmen
+```
+
+Ohne `CF_ACCESS_TOKEN` (API-Token mit „Access: Apps and Policies – Edit“) zeigt `clone:einladen`/`clone:entfernen`, welche Adresse in der Access-Richtlinie im Dashboard nachzutragen ist. Der Worker lässt nur Adressen hinein, die in **beiden** stehen.
+
 ## Checklisten (wiederkehrende Aufgaben pro Rolle)
 
 - Jedes Event (Zusage oder Anfrage) bekommt automatisch die Checkliste seiner Rolle. Für **Event Delegate** und **Jurypräsident** sind Punkte mitgeliefert; für **DAV-Schiedsrichter, VAR/Technik, Livestream** und **Sonstiges** legst du sie selbst an (z. B. „Fahrkarte buchen – 21 Tage vor dem Wettkampf“). Rollen ohne Punkte bekommen keine Liste. Die Vorlagen stehen in den **Einstellungen → Checklisten-Vorlagen**. Änderungen gelten für alle Checklisten, die noch nicht angefasst wurden.

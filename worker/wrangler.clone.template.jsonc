@@ -1,0 +1,30 @@
+// Vorlage für einen Clon mit mehreren eingeladenen Personen (jede sieht nur ihre eigenen Daten).
+// "npm run clone:einrichten" erzeugt daraus wrangler.clone.jsonc (lokal, wird nicht veröffentlicht).
+// Ohne Google-Abgleich, ohne Mail-Sicherung, ohne Teilen-Seite. Kommentare nur als ganze Zeilen.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "__NAME__",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "__DOMAIN__", "custom_domain": true }],
+  "assets": {
+    "directory": "../public",
+    "binding": "ASSETS",
+    "run_worker_first": true,
+    "html_handling": "none"
+  },
+  "d1_databases": [{ "binding": "DB", "database_name": "__DB_NAME__", "database_id": "__D1_ID__", "migrations_dir": "migrations" }],
+  "vars": {
+    // Getrennte Bereiche je angemeldeter E-Mail-Adresse
+    "MULTI_USER": "1",
+    "ACCESS_TEAM_DOMAIN": "__ACCESS_TEAM_DOMAIN__",
+    "ACCESS_AUD": "__ACCESS_AUD__",
+    // Eingeladene Personen, kommagetrennt (npm run clone:einladen / clone:entfernen)
+    "ALLOWED_EMAILS": "__ALLOWED_EMAILS__",
+    // Wird den Eingeladenen im Datenschutz-Hinweis als Betreiber genannt
+    "OPERATOR_NAME": "__OPERATOR_NAME__"
+  },
+  "observability": { "enabled": true }
+}

@@ -1331,11 +1331,14 @@ async function route(request, ctx) {
   // Geteilte Checklisten: nur diese Pfade, sonst nichts (in der Cloud ohne Cloudflare-Anmeldung erreichbar)
   if (ctx.public || p.startsWith('/teilen/') || p.startsWith('/kalender/')) return shareRoute(request, ctx, url);
 
+  // Clon mit mehreren Personen (ctx.noGoogle): kein Google – Status meldet „abgeschaltet“, alle Google-Wege antworten 404
+  const gStatus = async () => (ctx.noGoogle ? { disabled: true, configured: false, connected: false } : googleStatus((await store.getGoogle()) || {}, redirectUri));
   const fullData = async (db) => {
     db = db || (await store.load());
     return {
       settings: db.settings, events: db.events.map(viewEvent), blockers: db.blockers,
-      google: googleStatus((await store.getGoogle()) || {}, redirectUri),
+      google: await gStatus(),
+      multiUser: !!ctx.multiUser, operator: ctx.multiUser ? String(ctx.operator || '').slice(0, 100) : '',
       mode: ctx.mode, user: ctx.user || '', pdf: !!ctx.pdf, exportDir: ctx.exportDir || '',
       shareOrigin: ctx.shareOrigin || '',
       calfeed: ctx.shareOrigin && store.getKv ? feedStatus(await store.getKv('calfeed'), ctx.shareOrigin) : null,
@@ -1344,6 +1347,7 @@ async function route(request, ctx) {
   };
   const changed = async () => { await ctx.afterChange?.(); return json(await fullData()); };
 
+  if (ctx.noGoogle && (p.startsWith('/api/google/') || p === '/oauth/callback')) return fail(404, 'Nicht gefunden');
   if (p === '/api/health') return json({ ok: true, app: 'saisonplaner' });
   if (p === '/api/data' && method === 'GET') return json(await fullData());
   if (p === '/api/places' && method === 'GET') {
@@ -1361,7 +1365,7 @@ async function route(request, ctx) {
       return json({ km: r.km, link: Lib.routeLink(home, to) });
     } catch (e) { console.error('route', e.message); return fail(502, 'Streckenberechnung gerade nicht erreichbar – später erneut versuchen.'); }
   }
-  if (p === '/api/ping' && method === 'POST') { ctx.onPing?.(); return json({ ok: true, google: googleStatus((await store.getGoogle()) || {}, redirectUri) }); }
+  if (p === '/api/ping' && method === 'POST') { ctx.onPing?.(); return json({ ok: true, google: await gStatus() }); }
   if (p === '/api/bye' && method === 'POST') { ctx.onBye?.(); return json({ ok: true }); }
 
   let m;

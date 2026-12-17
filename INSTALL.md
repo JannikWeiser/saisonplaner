@@ -174,6 +174,10 @@ npm run deploy
 
 `npm run deploy` führt vorher alle Tests aus und veröffentlicht nur, wenn sie bestehen.
 
+## Clon für mehrere Personen (optional)
+
+Wer den Planer zusätzlich anderen anbieten will (jede Person mit eigenen, getrennten Daten), richtet im Ordner `worker` mit `npm run clone:einrichten` eine zweite Installation ein: eigene Adresse, eigene D1-Datenbank, eigene Access-Anwendung, in deren Richtlinie nur die eingeladenen E-Mail-Adressen stehen. Weitere Personen: `npm run clone:einladen -- name@beispiel.de`. Updates: `npm run clone:deploy`. Details in der README unter „Clon für mehrere Personen“. Google und Mail-Sicherung sind im Clon abgeschaltet.
+
 ## Kosten und Grenzen (Free-Tarif)
 
 | Dienst | Grenze (kostenlos) | Bedarf des Planers |
@@ -191,4 +195,4 @@ npm run deploy
 
 ## Deinstallieren
 
-Im Dashboard löschen: die Worker `saisonplaner` und `saisonplaner-teilen` (Workers & Pages), die D1-Datenbank `saisonplaner` (Storage & Databases → D1) und die Access-Anwendung „Saisonplaner“ samt Richtlinie (Zero Trust → Access).
+Im Dashboard löschen: die Worker `saisonplaner` und `saisonplaner-teilen` (Workers & Pages), die D1-Datenbank `saisonplaner` (Storage & Databases → D1) und die Access-Anwendung „Saisonplaner“ samt Richtlinie (Zero Trust → Access). Falls eingerichtet, ebenso den Clon (Worker und Datenbank `saisonplaner-team`, seine Access-Anwendung).

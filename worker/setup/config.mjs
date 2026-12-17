@@ -113,3 +113,57 @@ export function renderShareConfig(shareTemplate, d1Id) {
   share.d1_databases[0].database_id = d1Id;
   return header(TEMPLATE_SHARE) + JSON.stringify(share, null, 2) + '\n';
 }
+
+// =====================================================================
+// Clon mit mehreren Personen (wrangler.clone.jsonc)
+// =====================================================================
+export const TEMPLATE_CLONE = 'wrangler.clone.template.jsonc';
+export const RX_DOMAIN = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
+export const RX_NAME = /^[a-z0-9][a-z0-9-]{2,40}$/;
+
+export const parseEmails = (s) => String(s || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
+
+/**
+ * values: { name, dbName, d1Id, domain, teamDomain, aud, emails: [], operator }
+ * Der Clon darf nie dieselben Namen wie der eigene Planer haben (sonst würde er ihn überschreiben).
+ */
+export function renderCloneConfig(template, values) {
+  const v = { ...values, teamDomain: normTeamDomain(values.teamDomain), emails: [...new Set((values.emails || []).map((e) => String(e).trim().toLowerCase()))] };
+  const err = [];
+  if (!RX_NAME.test(v.name || '') || [MAIN_NAME, SHARE_NAME].includes(v.name)) err.push('Worker-Name ungültig oder gleich dem eigenen Planer');
+  if (!RX_NAME.test(v.dbName || '') || v.dbName === 'saisonplaner') err.push('Datenbank-Name ungültig oder gleich der eigenen Datenbank');
+  if (!RX.d1.test(v.d1Id || '')) err.push('D1-Datenbank-ID ungültig');
+  if (!RX_DOMAIN.test(v.domain || '')) err.push('Adresse (Domain) ungültig');
+  if (!RX.team.test(v.teamDomain || '')) err.push('Team-Domain ungültig');
+  if (!RX.aud.test(v.aud || '')) err.push('Access-AUD ungültig');
+  if (!v.emails.length || v.emails.some((e) => !RX.email.test(e))) err.push('Mindestens eine gültige E-Mail-Adresse');
+  if (String(v.operator || '').length > 100 || /["<>\\]/.test(v.operator || '')) err.push('Betreiber-Name zu lang oder mit Sonderzeichen');
+  if (err.length) throw new Error(err.join('; '));
+  const c = parseTemplate(template);
+  c.name = v.name;
+  c.routes[0].pattern = v.domain;
+  Object.assign(c.d1_databases[0], { database_name: v.dbName, database_id: v.d1Id });
+  Object.assign(c.vars, { ACCESS_TEAM_DOMAIN: v.teamDomain, ACCESS_AUD: v.aud, ALLOWED_EMAILS: v.emails.join(','), OPERATOR_NAME: String(v.operator || '') });
+  const text = `// Erzeugt von "npm run clone:einrichten" aus ${TEMPLATE_CLONE}. Persönliche Werte: nicht veröffentlichen (steht in .gitignore).\n` + JSON.stringify(c, null, 2) + '\n';
+  if (/__[A-Z0-9_]+__/.test(text)) throw new Error('Platzhalter nicht ausgefüllt');
+  return text;
+}
+
+/** Prüft die Clon-Konfiguration vor jedem Veröffentlichen → Liste der Fehler (leer = in Ordnung). */
+export function checkCloneConfig(text) {
+  let c;
+  try { c = parseTemplate(text); } catch (e) { return ['wrangler.clone.jsonc ist kein gültiges JSON: ' + e.message]; }
+  const v = c.vars || {}, err = [];
+  if (v.MULTI_USER !== '1') err.push('MULTI_USER muss "1" sein (sonst sähen alle dieselben Daten)');
+  if ([MAIN_NAME, SHARE_NAME].includes(c.name)) err.push('Worker-Name darf nicht der eigene Planer sein');
+  if ((c.d1_databases || []).some((d) => d.database_name === 'saisonplaner')) err.push('Datenbank darf nicht die eigene sein');
+  if (!RX.team.test(String(v.ACCESS_TEAM_DOMAIN || ''))) err.push('ACCESS_TEAM_DOMAIN fehlt');
+  if (!RX.aud.test(String(v.ACCESS_AUD || ''))) err.push('ACCESS_AUD fehlt');
+  const emails = parseEmails(v.ALLOWED_EMAILS);
+  if (!emails.length || emails.some((e) => !RX.email.test(e))) err.push('ALLOWED_EMAILS: mindestens eine gültige Adresse');
+  if ('DEV_BYPASS_ACCESS' in v) err.push('Testmodus darf nicht gesetzt sein');
+  if (v.SHARE_ORIGIN || c.send_email || c.triggers) err.push('Clon ohne Teilen-Seite, Mailversand und Cron');
+  if (c.preview_urls !== false) err.push('"preview_urls": false fehlt');
+  if (c.assets?.run_worker_first !== true) err.push('run_worker_first muss true sein (Zugangsprüfung vor jeder Datei)');
+  return err;
+}

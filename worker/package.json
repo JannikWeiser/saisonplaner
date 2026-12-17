@@ -7,7 +7,12 @@
     "deploy": "node ../tests/run.js && wrangler deploy && wrangler deploy -c wrangler.teilen.jsonc",
     "migrate": "wrangler d1 migrations apply saisonplaner --remote",
     "deploy:teilen": "node ../tests/run.js && wrangler deploy -c wrangler.teilen.jsonc",
-    "test": "node ../tests/run.js"
+    "test": "node ../tests/run.js",
+    "clone:einrichten": "node setup/clone.mjs einrichten",
+    "clone:einladen": "node setup/clone.mjs einladen",
+    "clone:entfernen": "node setup/clone.mjs entfernen",
+    "clone:liste": "node setup/clone.mjs liste",
+    "clone:deploy": "node setup/clone.mjs deploy"
   },
   "devDependencies": {
     "wrangler": "4.171.0"

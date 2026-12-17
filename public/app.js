@@ -819,6 +819,8 @@ function foreignError(list) {
 
 function renderGoogleCard() {
   const g = S.data.google, st = S.data.settings;
+  $('#google-card').hidden = !!g.disabled; // Clon mit mehreren Personen: ohne Google
+  if (g.disabled) return;
   let h = '';
   if (!g.configured || S.showGoogleForm) {
     h = `<p class="muted small">Der Planer legt in deinem Google-Konto einen eigenen Kalender „Saisonplanung“ an und hält ihn aktuell: ${S.data.mode === 'cloud' ? 'nach jeder Änderung und regelmäßig im Hintergrund' : 'beim Start, nach jeder Änderung und beim Beenden'}. Er darf nur diesen einen Kalender ändern, deine anderen Termine sieht er nicht. Preise und Notizen werden nie übertragen.</p>
@@ -862,6 +864,8 @@ function renderGoogleCard() {
 
 function renderGooglePill() {
   const g = S.data.google, p = $('#google-pill');
+  p.hidden = !!g.disabled;
+  if (g.disabled) return;
   p.className = 'pill';
   if (!g.configured || !g.connected) { p.textContent = 'Google: nicht verbunden'; return; }
   if (g.syncing) { p.classList.add('busy'); p.textContent = 'Google: synchronisiere …'; return; }
@@ -2756,6 +2760,17 @@ async function pollGoogle() {
   }
 }
 
+// Clon mit mehreren Personen: Hinweis zur Datentrennung einmal je Person und Gerät
+function multiNotice() {
+  if (!S.data.multiUser) return;
+  const key = 'planer:multi-ok:' + (S.data.user || '');
+  if (localStorage.getItem(key)) return;
+  if (S.data.operator) $('#multi-operator').textContent = S.data.operator;
+  const d = $('#dlg-multi');
+  d.addEventListener('close', () => localStorage.setItem(key, '1'), { once: true });
+  d.showModal();
+}
+
 async function init() {
   bind();
   try {
@@ -2769,6 +2784,7 @@ async function init() {
     S.conf = L.conflicts(d.events, d.blockers, null, d.settings);
     route();
     restoreDraft();
+    multiNotice();
     if (d.google.syncing) pollGoogle();
     // Gerätezone dem Server melden (für „heute“ bei Erinnerungen und Google Aufgaben), nur wenn sie sich geändert hat
     const dev = L.deviceTimeZone();
