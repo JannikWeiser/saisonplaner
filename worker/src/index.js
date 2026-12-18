@@ -8,6 +8,7 @@ import core from '../../core.js';
 import { EmailMessage } from 'cloudflare:email';
 import { verifyAccess } from './access.mjs';
 import { d1Store, tenantOf } from './store.mjs';
+import { postBox, acctOf } from './post.mjs';
 
 // Speicher: D1 (store.mjs; im Clon mit getrennten Bereichen je Person)
 const multi = (env) => env.MULTI_USER === '1';
@@ -81,6 +82,8 @@ export default {
       const store = d1Store(env.DB, await tenantOf(auth.email));
       return core.handle(request, {
         store, mode: 'cloud', user: auth.email, shareOrigin: '', noGoogle: true, multiUser: true,
+        // Termin-Einladungen: Briefkasten-Tabellen in derselben Datenbank (nur post_*)
+        post: postBox(env.DB, acctOf('c', store.tenant)),
         operator: env.OPERATOR_NAME || '',
         staticFile: async (p) => {
           const res = await env.ASSETS.fetch(new Request(new URL(p, request.url)));
@@ -92,6 +95,9 @@ export default {
     const store = d1Store(env.DB);
     return core.handle(request, {
       store, mode: 'cloud', user: auth.email, shareOrigin: env.SHARE_ORIGIN || '',
+      // Termin-Einladungen: nur wenn der Briefkasten (Tabellen post_* in der Clon-Datenbank) als POST eingebunden ist.
+      // postBox fasst ausschließlich die post_*-Tabellen an – nie die Termine der Clon-Personen.
+      post: env.POST && auth.email ? postBox(env.POST, acctOf('p', await tenantOf(auth.email))) : null,
       afterChange: (reason) => ctx.waitUntil(autoSync(d1Store(env.DB), reason || 'Änderung')),
       syncNow: () => core.runGoogleSync(store, 'manuell', MAX_GOOGLE_OPS, log),
       sendBackup: env.MAIL ? () => sendBackup(env, store) : null,

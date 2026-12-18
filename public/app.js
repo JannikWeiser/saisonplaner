@@ -130,6 +130,7 @@ function render() {
   $$('.view').forEach((v) => (v.hidden = v.id !== 'view-' + S.view));
   renderGooglePill();
   renderTodoBadge();
+  renderInboxBtn();
   const showTop = !['todos', 'woche', 'tag', 'team', 'einstellungen', 'mehr'].includes(S.view);
   $('#stats').hidden = !showTop; $('#warnings').hidden = !showTop;
   renderStats();
@@ -768,6 +769,7 @@ function fillSettingsForm(st) {
   $('#set-reportlink').value = st.reportLink || '';
   for (const k of MAILTPL_KEYS) $('#set-mail-' + k).value = (st.mailTpl || L.MAIL_DEFAULTS)[k] ?? L.MAIL_DEFAULTS[k];
   $('#set-myname').value = st.myName || '';
+  $('#post-hint').hidden = !postOn();
   $('#feat-travel').checked = L.featureOn(st, 'travel');
   $('#set-home').value = st.homeAddress || '';
   fillTimeZones(st.timeZone);
@@ -1124,6 +1126,150 @@ function setItemDate(it, date, ev) {
   else { it.anchor = 'wk'; it.offset = L.diffDays(ev.start, date); }
 }
 
+// ---------- Termin-Einladungen zwischen Personen (Briefkasten): Termin in den eigenen Planer der anderen Person
+const INVITE_PARTS = [
+  ['hotel', 'Hotel', 'Name und Adresse'],
+  ['team', 'Team', 'Name, Position, Aufgabe, Zimmer'],
+  ['plan', 'Ablauf und Dokumente', 'Zeitplan; Dokumente nur mit „Für Eingeladene“'],
+  ['contacts', 'Kontakte', 'E-Mails im Team und Ansprechpartner des Veranstalters'],
+];
+const PART_NAMES = { basics: 'Eckdaten', hotel: 'Hotel', team: 'Team', plan: 'Ablauf und Dokumente', contacts: 'Kontakte' };
+const postOn = () => !!(S.data && S.data.post && !S.data.post.error);
+const partList = (parts) => ['basics', ...parts.filter((k) => k !== 'basics')].map((k) => PART_NAMES[k]).filter(Boolean).join(', ');
+const formDirty = () => !!(S.form && S.formSig && formSig() !== S.formSig);
+
+function renderInboxBtn() {
+  const p = S.data.post, n = postOn() ? p.invites.length + p.updates.length + p.cancels.length : 0;
+  $('#inbox-btn').hidden = !n;
+  $('#inbox-badge').textContent = n;
+  $('#inbox-btn').title = n + (n === 1 ? ' Einladung oder Änderung' : ' Einladungen oder Änderungen');
+  if ($('#dlg-inbox').open) renderInbox();
+}
+function inviteWhere(d) { return [d.venue && d.venue.name, d.location].filter(Boolean).join(', '); }
+function renderInbox() {
+  const p = S.data.post, box = $('#inbox-body');
+  if (!postOn() || (!p.invites.length && !p.updates.length && !p.cancels.length)) { box.innerHTML = '<p class="muted">Keine offenen Einladungen.</p>'; return; }
+  const roles = S.data.settings.roles;
+  const clash = (d) => S.data.events.filter((e) => e.status !== 'info' && e.start <= d.end && L.lastDay(e) >= d.start).map((e) => e.name);
+  box.innerHTML = (p.invites.length ? '<h3 class="sub-title">Neue Einladungen</h3>' + p.invites.map((x) => {
+    const c = clash(x.data);
+    return `<div class="guest-row inbox-row" data-inv="${esc(x.id)}">
+      <div><b>${esc(x.data.name)}</b> <span class="muted small">von ${esc(x.from)}</span></div>
+      <div class="small">${esc(L.fmtRange(x.data.start, x.data.end))}${inviteWhere(x.data) ? ' · ' + esc(inviteWhere(x.data)) : ''}</div>
+      <div class="small muted">Wird übernommen: ${esc(partList(x.parts))}. Rolle, Tagessatz und Checkliste kommen aus deinem Planer.</div>
+      ${c.length ? `<div class="small warn-txt">Überschneidet sich mit: ${esc(c.join(', '))}</div>` : ''}
+      <div class="inbox-pick">
+        <label class="small">Deine Rolle <select data-inv-role><option value="">– noch offen –</option>${roles.map((r) => `<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('')}</select></label>
+        <label class="small">Status <select data-inv-status><option value="zusage">Zusage</option><option value="angefragt">Angefragt</option></select></label>
+      </div>
+      <div class="btn-row"><button type="button" class="btn primary sm" data-inv-act="accept">In meinen Planer übernehmen</button><button type="button" class="btn ghost sm" data-inv-act="decline">Ablehnen</button></div>
+    </div>`;
+  }).join('') : '')
+  + (p.updates.length ? '<h3 class="sub-title">Änderungen</h3>' + p.updates.map((u) => `<div class="guest-row inbox-row">
+      <div><b>${esc((findEvent(u.event) || {}).name || u.data.name)}</b> <span class="muted small">geändert von ${esc(u.from)}</span></div>
+      <div class="small muted">Geändert: ${esc(u.parts.map((k) => PART_NAMES[k]).join(', '))}</div>
+      <div class="btn-row"><button type="button" class="btn ghost sm" data-inv-open="${esc(u.event)}">Ansehen und übernehmen</button></div></div>`).join('') : '')
+  + (p.cancels.length ? '<h3 class="sub-title">Abgesagt</h3>' + p.cancels.map((c) => `<div class="guest-row inbox-row" data-inv="${esc(c.id)}" data-ev="${esc(c.event)}">
+      <div><b>${esc(c.name)}</b> <span class="muted small">abgesagt von ${esc(c.from)}</span></div>
+      <div class="btn-row"><button type="button" class="btn ghost sm danger-txt" data-inv-act="delete">Termin löschen</button><button type="button" class="btn ghost sm" data-inv-act="keep">Behalten</button></div></div>`).join('') : '');
+}
+async function inboxAction(e) {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.invOpen) { $('#dlg-inbox').close(); const ev = findEvent(b.dataset.invOpen); if (ev) openEvent(ev); return; }
+  const row = b.closest('[data-inv]'); if (!row) return;
+  const id = row.dataset.inv, act = b.dataset.invAct;
+  try {
+    if (act === 'accept') {
+      const res = await api('POST', '/api/post/accept', { id, role: $('[data-inv-role]', row).value, status: $('[data-inv-status]', row).value });
+      setData(res);
+      toast('Übernommen: ' + res.event.name, false, { label: 'Öffnen', fn: () => { $('#dlg-inbox').close(); const ev = findEvent(res.event.id); if (ev) openEvent(ev); } });
+    } else if (act === 'decline') {
+      if (!confirm('Einladung ablehnen? Die einladende Person bekommt keine Nachricht.')) return;
+      setData(await api('POST', '/api/post/decline', { id })); toast('Abgelehnt');
+    } else if (act === 'delete') {
+      if (!confirm('Termin aus deinem Planer löschen?')) return;
+      setData(await api('DELETE', '/api/events/' + row.dataset.ev)); toast('Gelöscht');
+    } else if (act === 'keep') { setData(await api('POST', '/api/post/dismiss', { id })); toast('Termin bleibt in deinem Planer'); }
+  } catch (err) { toast(err.message, true); }
+  renderInbox();
+}
+
+/** Im Event: woher ein übernommener Termin kommt, Änderungen und Absagen zum Bestätigen. */
+function renderSyncBanner() {
+  const o = S.form, box = $('#ev-sync');
+  if (!o || !o.id || !o.sync || !postOn()) { box.innerHTML = ''; return; }
+  const p = S.data.post, upd = p.updates.find((u) => u.event === o.id), can = p.cancels.find((c) => c.event === o.id);
+  box.innerHTML = `<div class="conf-box ${upd || can ? 'only-warn' : 'only-ignored'} sync-box">
+    <div>Übernommen von <b>${esc(o.sync.from || 'einer anderen Person')}</b>. ${upd || can ? '' : 'Änderungen kommen hier zur Bestätigung an.'}</div>
+    ${upd ? `<div class="sync-upd" data-inv="${esc(upd.id)}"><div>${esc(upd.from)} hat geändert – übernehmen?</div>
+      <div class="sync-parts">${upd.parts.map((k) => `<label class="check small"><input type="checkbox" data-sync-part="${k}" checked> ${esc(PART_NAMES[k])}${syncPreview(upd.data, k)}</label>`).join('')}</div>
+      <div class="btn-row"><button type="button" class="btn primary sm" data-sync="apply">Übernehmen</button><button type="button" class="btn ghost sm" data-sync="ignore">Ignorieren</button></div>
+      <div class="small muted">Rolle, Status, Tagessatz, Notizen und Checkliste bleiben, wie du sie hast.</div></div>` : ''}
+    ${can ? `<div class="sync-upd" data-inv="${esc(can.id)}"><div><b>Abgesagt von ${esc(can.from)}.</b></div>
+      <div class="btn-row"><button type="button" class="btn ghost sm danger-txt" data-sync="delete">Termin löschen</button><button type="button" class="btn ghost sm" data-sync="keep">Behalten</button></div></div>` : ''}
+  </div>`;
+}
+function syncPreview(d, k) {
+  const t = k === 'basics' ? `${L.fmtRange(d.start, d.end)}${inviteWhere(d) ? ', ' + inviteWhere(d) : ''}`
+    : k === 'hotel' ? [d.hotel && d.hotel.name, d.hotel && d.hotel.address].filter(Boolean).join(', ')
+      : k === 'team' ? (d.team || []).map((m) => m.name).filter(Boolean).join(', ')
+        : k === 'plan' ? `${(d.plan || []).length} ${(d.plan || []).length === 1 ? 'Ablauf-Punkt' : 'Ablauf-Punkte'}, ${(d.docs || []).length} ${(d.docs || []).length === 1 ? 'Dokument' : 'Dokumente'}`
+          : k === 'contacts' ? (d.contact && d.contact.name) || '' : '';
+  return t ? ` <span class="muted">– ${esc(t)}</span>` : '';
+}
+async function syncAction(e) {
+  const b = e.target.closest('[data-sync]'); if (!b) return;
+  const row = b.closest('[data-inv]'), id = row.dataset.inv, act = b.dataset.sync, evId = S.form.id;
+  if (formDirty() && act !== 'keep' && !confirm('Ungespeicherte Änderungen im Formular gehen dabei verloren. Weiter?')) return;
+  try {
+    if (act === 'apply' || act === 'ignore') {
+      const parts = act === 'ignore' ? [] : $$('[data-sync-part]', row).filter((x) => x.checked).map((x) => x.dataset.syncPart);
+      const res = await api('POST', '/api/post/apply', { id, parts });
+      setData(res); openEvent(findEvent(evId)); toast(act === 'ignore' ? 'Ignoriert' : 'Übernommen');
+    } else if (act === 'delete') {
+      if (!confirm('Termin aus deinem Planer löschen?')) return;
+      setData(await api('DELETE', '/api/events/' + evId)); $('#dlg-event').close(); toast('Gelöscht');
+    } else if (act === 'keep') { setData(await api('POST', '/api/post/dismiss', { id })); S.form.sync = null; renderSyncBanner(); toast('Termin bleibt in deinem Planer'); }
+  } catch (err) { toast(err.message, true); }
+}
+
+/** Im Event: Kolleg:innen einladen (eigene Einladungen, Freigabe je Einladung). */
+function renderInvite() {
+  const fs = $('#fs-invite'), box = $('#ev-invite');
+  fs.hidden = !postOn();
+  if (!postOn()) return;
+  const o = S.form, p = S.data.post;
+  if (!o.id) { box.innerHTML = '<p class="muted small">Einladen geht, sobald das Event gespeichert ist.</p>'; return; }
+  if (!S.data.settings.myName) { box.innerHTML = '<p class="small warn-txt">Trag zuerst unter Einstellungen → Deine Angaben deinen Namen ein. Den sehen die Eingeladenen.</p>'; return; }
+  const sent = p.sent[o.id] || [], sentNames = new Set(sent.map((x) => x.name));
+  box.innerHTML = `<p class="muted small">Die Person bekommt den Termin in ihren eigenen Saisonplaner und übernimmt ihn mit eigener Rolle und eigenem Tagessatz. Immer dabei: Name, Datum, Halle, Ort, Meldeschluss, Vertical-Life-Link. Nie: Preise, Vergütung, Rechnung, Notizen, Reisekosten, Checkliste, Rückblick. Spätere Änderungen sieht sie nach deinem Speichern und übernimmt sie per Klick. Eingeladene stehen gleich in deinem Team.</p>
+    ${sent.length ? `<ul class="guest-list">${sent.map((x) => `<li class="guest-row"><b>${esc(x.name)}</b> <span class="muted small">${esc(partList(x.parts))}</span>
+      <button type="button" class="link-btn danger-txt" data-inv-del="${esc(x.id)}" data-name="${esc(x.name)}">Zurückziehen</button></li>`).join('')}</ul>` : ''}
+    ${p.members.length ? `<div class="invite-people">${p.members.map((m) => `<label class="check"><input type="checkbox" data-inv-to="${esc(m.pid)}"> ${esc(m.name)}${sentNames.has(m.name) ? ' <span class="muted small">(eingeladen – erneut senden ändert die Freigabe)</span>' : ''}</label>`).join('')}</div>
+    <p class="small"><b>Was geht mit?</b></p>
+    <div class="invite-parts">${INVITE_PARTS.map(([k, l, h]) => `<label class="check small"><input type="checkbox" data-inv-part="${k}" ${k !== 'contacts' ? 'checked' : ''}> <b>${esc(l)}</b> <span class="muted">${esc(h)}</span></label>`).join('')}</div>
+    <div class="btn-row"><button type="button" class="btn ghost" id="inv-send">Einladen</button></div>`
+    : '<p class="muted small">Noch niemand sonst hat unter „Deine Angaben“ einen Namen eingetragen – erst dann kann man die Person einladen.</p>'}`;
+}
+async function inviteAction(e) {
+  const b = e.target.closest('button'); if (!b) return;
+  const id = S.form.id;
+  if (b.id === 'inv-send') {
+    const to = $$('[data-inv-to]').filter((x) => x.checked).map((x) => x.dataset.invTo);
+    const parts = $$('[data-inv-part]').filter((x) => x.checked).map((x) => x.dataset.invPart);
+    if (!to.length) { toast('Bitte mindestens eine Person auswählen.', true); return; }
+    if (formDirty()) { toast('Bitte zuerst speichern – eingeladen wird der gespeicherte Stand.', true); return; }
+    try {
+      setData(await api('POST', `/api/events/${id}/invite`, { to, parts }));
+      openEvent(findEvent(id), undefined, 'fs-invite'); toast(to.length === 1 ? 'Eingeladen' : `${to.length} Personen eingeladen`);
+    } catch (err) { toast(err.message, true); }
+  } else if (b.dataset.invDel) {
+    if (!confirm(`Einladung an ${b.dataset.name} zurückziehen? Hat die Person den Termin schon übernommen, bekommt sie einen Hinweis „Abgesagt“.`)) return;
+    try { setData(await api('DELETE', `/api/events/${id}/invite/${b.dataset.invDel}`)); renderInvite(); toast('Zurückgezogen'); }
+    catch (err) { toast(err.message, true); }
+  }
+}
+
 // ---------- Mit Personen teilen: je Person eigener Link + Passwort, gemeinsame Liste
 function renderGuests() {
   const o = S.form, box = $('#ev-guests');
@@ -1289,7 +1435,7 @@ function openEvent(ev, title, openSection) {
   S.form.docs.links = Array.isArray(S.form.docs.links) ? S.form.docs.links : [];
   S.form.extras = Array.isArray(S.form.extras) ? S.form.extras.map((x) => ({ ...x })) : [];
   renderEventDocs(); renderEventExtras();
-  renderGuests(); loadGuestTodos();
+  renderGuests(); loadGuestTodos(); renderInvite(); renderSyncBanner();
   $$('#event-form [data-fold]').forEach((fs) => setFold(fs, fs.id === openSection || (fs.id === 'fs-checklist' && !!(S.form.checklist && S.form.checklist.items && S.form.checklist.items.length))));
   S.timesSig = '';
   if (!Array.isArray(S.form.material)) S.form.material = [];
@@ -2586,6 +2732,11 @@ function bind() {
   });
   clBox.addEventListener('input', (e) => e.stopPropagation());
   $('#ev-guests').addEventListener('click', (e) => { if (e.target.closest('button')) guestAction(e); });
+  // Termin-Einladungen
+  $('#ev-invite').addEventListener('click', inviteAction);
+  $('#ev-sync').addEventListener('click', syncAction);
+  $('#inbox-body').addEventListener('click', inboxAction);
+  $('#inbox-btn').onclick = () => { renderInbox(); $('#dlg-inbox').showModal(); };
   $('#ev-guests').addEventListener('change', (e) => { if (e.target.matches('input[type=checkbox][data-g], input[type=checkbox][data-t], select[data-g]')) guestAction(e); });
   $('#ev-guests').addEventListener('keydown', (e) => {
     if (e.key !== 'Enter') return;
@@ -2811,7 +2962,7 @@ async function pollGoogle() {
 // Clon mit mehreren Personen: Hinweis zur Datentrennung einmal je Person und Gerät
 function multiNotice() {
   if (!S.data.multiUser) return;
-  const key = 'planer:multi-ok:' + (S.data.user || '');
+  const key = 'planer:multi-ok2:' + (S.data.user || ''); // 2: Hinweis zu Termin-Einladungen ergänzt
   if (localStorage.getItem(key)) return;
   if (S.data.operator) $('#multi-operator').textContent = S.data.operator;
   const d = $('#dlg-multi');

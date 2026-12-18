@@ -32,6 +32,7 @@
     </nav>
     <div class="top-actions">
       <button class="icon-btn priv-btn" id="priv-btn" type="button" aria-pressed="false" aria-label="Privat-Modus" title="Privat-Modus: Übersicht und Beträge ausblenden (Taste P)"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M3 3l18 18"/></svg></button>
+      <button class="btn ghost inbox-btn" id="inbox-btn" type="button" hidden>Einladungen <span class="nav-badge" id="inbox-badge"></span></button>
       <button class="pill" id="google-pill" title="Google-Kalender">Google</button>
       <div class="menu-wrap">
         <button class="btn ghost" id="export-btn" aria-haspopup="true">Export ▾</button>
@@ -170,6 +171,7 @@
           <h2>Deine Angaben</h2>
           <p class="muted small">Name für die Zimmerübersicht der Officialmail, Heimatadresse als Start für die Fahrtstrecken (km-Pauschale).</p>
           <label class="field"><span>Dein Name</span><input id="set-myname" maxlength="120" autocomplete="name"></label>
+          <p class="muted small" id="post-hint" hidden>Für Termin-Einladungen sehen die anderen Personen dieser Installation deinen Namen (nicht deine E-Mail). Ohne Namen kannst du nicht einladen und nicht eingeladen werden.</p>
           <label class="field"><span>Heimatadresse</span><input id="set-home" maxlength="300" autocomplete="street-address" placeholder="Straße Nr, PLZ Ort"></label>
           <label class="field"><span>Zeitzone für „heute“</span><select id="set-tz"></select></label>
           <p class="muted small" id="tz-hint">Bestimmt, ab wann ein neuer Tag beginnt (Fälligkeiten, To-dos, Erinnerungen). Termine selbst bleiben in deutscher Zeit.</p>
@@ -314,6 +316,7 @@
         <button type="button" class="icon-btn" data-close aria-label="Schließen">✕</button>
       </header>
       <div class="dlg-body">
+        <div id="ev-sync"></div>
         <div class="seg status-seg" id="ev-status">
           <button type="button" data-v="zusage">Zusage</button>
           <button type="button" data-v="angefragt">Angefragt</button>
@@ -457,6 +460,11 @@
           <div id="ev-docs"></div>
           <div class="btn-row"><button type="button" class="btn ghost sm" id="ev-doc-add">+ Dokument</button></div>
           <datalist id="dl-docs"><option value="Ausschreibung"><option value="Zeitplan"><option value="Startliste"><option value="Ergebnisse"><option value="Regelwerk"><option value="Hotelbuchung"><option value="Vertrag"><option value="Protokoll"></datalist>
+        </fieldset>
+
+        <fieldset class="block" id="fs-invite" data-fold hidden>
+          <legend>Kolleg:innen einladen</legend>
+          <div id="ev-invite"></div>
         </fieldset>
 
         <fieldset class="block" id="fs-guests" data-fold>
@@ -604,9 +612,17 @@
         <p><b>Deine Termine, Preise und Notizen siehst nur du.</b> Andere Nutzer haben keinen Zugriff darauf.</p>
         <p>Technisch liegen alle Daten in einer Cloudflare-Datenbank, die <b id="multi-operator">die Person, die diese Installation betreibt</b>, verwaltet. Sie könnte die Daten dort einsehen.</p>
         <p>Für die Ortssuche und die Kilometer-Berechnung werden die eingegebenen Orte und deine Heimatadresse an Kartendienste von OpenStreetMap geschickt – ohne deinen Namen oder deine E-Mail.</p>
+        <p><b>Termin-Einladungen:</b> Die anderen Personen sehen deinen Namen aus „Deine Angaben“ (nicht deine E-Mail), damit sie dich zu einem Termin einladen können. Lädst du jemanden ein, bekommt die Person nur die Teile, die du dabei ankreuzt – nie Preise, Vergütung, Rechnung oder Notizen.</p>
         <p>Eine Sicherung deiner Daten lädst du unter <b>Einstellungen → Daten</b> herunter. Die Kalenderdatei kannst du unter <b>Export</b> runterladen und als iCal in deinen Kalender laden.</p>
       </div>
       <footer class="dlg-foot"><span class="spacer"></span><button type="submit" class="btn primary" id="multi-ok">Verstanden</button></footer>
+    </form>
+  </dialog>
+  <dialog id="dlg-inbox" class="dlg">
+    <form method="dialog">
+      <header class="dlg-head"><h2>Einladungen</h2><button type="button" class="icon-btn" data-close aria-label="Schließen">✕</button></header>
+      <div class="dlg-body" id="inbox-body"></div>
+      <footer class="dlg-foot"><span class="spacer"></span><button type="button" class="btn ghost" data-close>Schließen</button></footer>
     </form>
   </dialog>
   <dialog id="dlg-pw" class="dlg small">

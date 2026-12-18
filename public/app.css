@@ -962,3 +962,13 @@ body.privat #fs-role:not(.reveal) :is(.pay-grid, #ev-extras, #ev-extra-add, .pay
 body.privat #fs-role:not(.reveal) { cursor: pointer; }
 body.privat #fs-role:not(.reveal) > legend::after { content: " · Beträge verborgen – antippen zum Zeigen"; font-weight: 400; color: var(--muted); font-size: 12px; }
 @media (max-width: 700px) { .priv-btn { width: 40px; height: 40px; } }
+
+/* Termin-Einladungen */
+.inbox-btn { gap: 6px; }
+.inbox-btn .nav-badge { margin-left: 0; }
+.invite-people, .invite-parts { display: grid; gap: 6px; margin: 8px 0; }
+.inbox-row > div + div { margin-top: 4px; }
+.inbox-pick { display: flex; flex-wrap: wrap; gap: 12px; margin: 8px 0 4px; }
+.inbox-pick select { margin-left: 6px; }
+.sync-box .sync-upd { margin-top: 8px; color: var(--text); }
+.sync-box .sync-parts { display: grid; gap: 4px; margin: 6px 0; }

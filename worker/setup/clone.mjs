@@ -165,6 +165,12 @@ async function entfernen(email, loeschen) {
   await syncAccess(c.routes[0].pattern, emails);
   deploy();
   say(`✓ ${email} hat keinen Zugang mehr.`);
+  // Aus der Personenliste für Termin-Einladungen nehmen (Briefkasten; fehlt die Tabelle noch, gibt es nichts zu tun)
+  {
+    const t = tenantOf(email); // nur Hex-Zeichen, sicher im SQL
+    const sql = `DELETE FROM post_members WHERE acct = 'c:${t}';` + (loeschen ? ` DELETE FROM post_invites WHERE from_acct = 'c:${t}' OR to_acct = 'c:${t}';` : '');
+    if (wrangler(['d1', 'execute', c.d1_databases[0].database_name, '--remote', '-c', CFG_REL, '--command', sql], { capture: true }).status === 0) say('✓ Aus der Personenliste für Einladungen entfernt.');
+  }
   if (loeschen) {
     const t = tenantOf(email); // nur Hex-Zeichen, sicher im SQL
     const sql = `DELETE FROM items WHERE kind IN ('${t}|event','${t}|blocker'); DELETE FROM kv WHERE k LIKE '${t}|%';`;

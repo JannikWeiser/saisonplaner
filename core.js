@@ -317,6 +317,99 @@ function cleanMailTpl(t) {
   const pick = (k, max) => (typeof t[k] === 'string' ? t[k].slice(0, max) : d[k]);
   return { subject: pick('subject', 300), rules: pick('rules', 4000), startlists: pick('startlists', 2000), food: pick('food', 2000), closing: pick('closing', 3000) };
 }
+// =====================================================================
+// Termin-Einladungen zwischen Personen (Briefkasten: worker/src/post.mjs)
+// Geteilt wird nur, was hier steht – nie Preise, Vergütung, Rechnung, Notizen, Reisekosten, Checkliste, Rückblick.
+// =====================================================================
+const INVITE_PARTS = ['hotel', 'team', 'plan', 'contacts'];
+const cleanInviteParts = (p) => INVITE_PARTS.filter((k) => Array.isArray(p) && p.includes(k));
+/** Teile, die bei einer Einladung abgeglichen werden: Eckdaten immer, der Rest wie freigegeben. */
+const syncParts = (parts) => ['basics', ...cleanInviteParts(parts)];
+const INVITE_ID_RE = /^[a-v0-9]{20}$/;
+
+/** Die freigegebenen Daten eines Events – feste Liste erlaubter Felder. */
+function invitePayload(ev, parts) {
+  parts = cleanInviteParts(parts);
+  const has = (k) => parts.includes(k);
+  const out = {
+    name: str(ev.name, 200), start: ev.start, end: ev.end, location: str(ev.location, 200), venue: cleanVenue(ev.venue),
+    meldeschluss: Lib.isValidIso(ev.meldeschluss) ? ev.meldeschluss : '', vlLink: /^https?:\/\/\S+$/i.test(str(ev.vlLink, 1000)) ? str(ev.vlLink, 1000) : '',
+  };
+  if (has('hotel')) {
+    const h = ev.hotel || {};
+    out.hotel = { name: str(h.name, 200), address: str(h.address, 300), organizer: h.status === 'organizer' };
+  }
+  if (has('team')) {
+    out.team = cleanTeam(ev.team).map((m) => ({ id: m.id, pos: m.pos, name: m.name, task: m.task, room: m.room, from: m.from, to: m.to, ...(has('contacts') && m.email ? { email: m.email } : {}) }));
+  }
+  if (has('plan')) {
+    out.plan = cleanPlan(ev.plan).map((x) => ({ id: x.id, d: x.d, t: x.t, text: x.text }));
+    const d = cleanDocs(ev.docs); // Dokumente nur, wenn „Für Eingeladene“ angehakt
+    out.docs = [
+      ...(d.folderGuest && d.folder ? [{ name: d.folderName || 'Ordner', url: d.folder }] : []),
+      ...(d.folder2Guest && d.folder2 ? [{ name: d.folder2Name || 'Ordner 2', url: d.folder2 }] : []),
+      ...d.links.filter((x) => x.guest).map((x) => ({ name: x.name || 'Dokument', url: x.url })),
+    ];
+  }
+  if (has('contacts')) {
+    const c = ev.contact || {};
+    out.contact = { name: str(c.name, 200), phone: str(c.phone, 100), email: str(c.email, 200) };
+  }
+  return out;
+}
+const PART_KEYS = { basics: ['name', 'start', 'end', 'location', 'venue', 'meldeschluss', 'vlLink'], hotel: ['hotel'], team: ['team'], plan: ['plan', 'docs'], contacts: ['contact'] };
+/** Kurzer Fingerabdruck eines Teils: daran erkennt der Empfänger, welche Teile sich seit dem letzten Stand geändert haben. */
+function partHash(data, part) {
+  const s = JSON.stringify((PART_KEYS[part] || []).map((k) => (data && data[k] !== undefined ? data[k] : null)));
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return (h >>> 0).toString(36);
+}
+/** Teile einer Einladung in ein eigenes Event übernehmen. Rolle, Status, Vergütung, Notizen und Checkliste bleiben unberührt. */
+function applyInvite(ev, data, parts, sync) {
+  const out = { ...ev };
+  data = data || {};
+  for (const p of parts) {
+    if (p === 'basics') Object.assign(out, { name: data.name, start: data.start, end: data.end, location: data.location || '', venue: data.venue || {}, meldeschluss: data.meldeschluss || '', vlLink: data.vlLink || '' });
+    else if (p === 'hotel' && data.hotel && (data.hotel.name || data.hotel.address)) {
+      const h = ev.hotel || {};
+      out.hotel = { ...h, name: data.hotel.name, address: data.hotel.address, status: data.hotel.organizer ? 'organizer' : !h.status || h.status === 'none' ? 'open' : h.status };
+    } else if (p === 'team' && Array.isArray(data.team)) out.team = data.team;
+    else if (p === 'plan') {
+      out.plan = Array.isArray(data.plan) ? data.plan : [];
+      const old = new Set(sync.links || []), docs = ev.docs || {};
+      const add = (Array.isArray(data.docs) ? data.docs : []).map((x) => ({ id: Math.random().toString(36).slice(2, 10), name: x.name, url: x.url, guest: false }));
+      out.docs = { ...docs, links: [...(Array.isArray(docs.links) ? docs.links : []).filter((x) => !old.has(x.id)), ...add].slice(0, 20) };
+      sync.links = add.map((x) => x.id);
+    } else if (p === 'contacts' && data.contact) out.contact = data.contact;
+  }
+  return out;
+}
+/** Verbindung eines übernommenen Events zu seiner Einladung. */
+function cleanSync(s) {
+  if (!s || typeof s !== 'object' || !INVITE_ID_RE.test(s.id)) return null;
+  const h = {};
+  for (const k of ['basics', ...INVITE_PARTS]) if (s.h && typeof s.h[k] === 'string' && /^[0-9a-z]{1,10}$/.test(s.h[k])) h[k] = s.h[k];
+  return { id: s.id, from: str(s.from, 120), h, links: (Array.isArray(s.links) ? s.links : []).filter(midOk).slice(0, 20) };
+}
+/** Briefkasten für die Oberfläche: Personenliste, neue Einladungen, Änderungen, Absagen, eigene Einladungen je Event. */
+async function postView(post, db) {
+  const { me, members, inbox, sent } = await post.view(db.settings.myName);
+  const bySync = new Map(db.events.filter((e) => e.sync).map((e) => [e.sync.id, e]));
+  const invites = [], updates = [], cancels = [];
+  for (const x of inbox) {
+    const ev = bySync.get(x.id);
+    if (x.state === 'open') invites.push({ id: x.id, from: x.from, parts: cleanInviteParts(x.parts), data: x.data });
+    else if (!ev) continue;
+    else if (x.state === 'cancelled') cancels.push({ id: x.id, event: ev.id, from: x.from, name: ev.name });
+    else {
+      const parts = syncParts(x.parts).filter((p) => partHash(x.data, p) !== ev.sync.h[p]);
+      if (parts.length) updates.push({ id: x.id, event: ev.id, from: x.from, parts, data: x.data });
+    }
+  }
+  return { me, members, invites, updates, cancels, sent };
+}
+
 function cleanEvent(inp, existing) {
   if (!inp || typeof inp !== 'object') return null;
   const name = str(inp.name, 200);
@@ -371,6 +464,7 @@ function cleanEvent(inp, existing) {
     report: cleanReport(inp.report),
     vlLink: /^https?:\/\/\S+$/i.test(str(inp.vlLink, 1000)) ? str(inp.vlLink, 1000) : '',
     checklist: cleanChecklist(inp.checklist),
+    sync: cleanSync(inp.sync),
     guests: same ? cleanGuests(inp.guests) : existing ? cleanGuests(existing.guests) : [],
     ignoredWarnings: (Array.isArray(inp.ignoredWarnings) ? inp.ignoredWarnings : [])
       .filter((k) => typeof k === 'string' && (/^[bdw]:[a-v0-9]{8,64}$/.test(k) || /^m:[a-z0-9]{1,20}$/.test(k))).slice(0, 100),
@@ -663,7 +757,7 @@ function printHtml(template, db, year, prices) {
   const payload = {
     year, prices, generated: new Date().toISOString(),
     settings: prices ? { ...db.settings, people: [], msgTpls: [] } : { ...db.settings, people: [], msgTpls: [], roles: db.settings.roles.map((r) => ({ ...r, rate: 0, aufbauRate: 0 })), anreiseFee: 0, reportLink: '', loans: [], materials: [], extraIncome: [] },
-    events: prices ? db.events.map((e) => ({ ...e, guests: [], team: [], plan: [], mail: null, docs: null, feedback: null })) : db.events.map((e) => ({ ...e, guests: [], team: [], plan: [], mail: null, docs: null, feedback: null, travel: null, checklist: null, notes: '', invoice: 'offen', dayRate: null, aufbauRate: null, anreiseFee: null, extras: [], contact: { name: '', phone: '', email: '' } })),
+    events: prices ? db.events.map((e) => ({ ...e, guests: [], team: [], plan: [], mail: null, docs: null, feedback: null, sync: null })) : db.events.map((e) => ({ ...e, guests: [], team: [], plan: [], mail: null, docs: null, feedback: null, sync: null, travel: null, checklist: null, notes: '', invoice: 'offen', dayRate: null, aufbauRate: null, anreiseFee: null, extras: [], contact: { name: '', phone: '', email: '' } })),
     blockers: prices ? db.blockers : db.blockers.map((b) => ({ ...b, reason: b.soft ? 'Evtl. belegt' : 'Nicht verfügbar' })),
   };
   const json = JSON.stringify(payload).replace(/</g, '\\u003c');
@@ -1354,9 +1448,15 @@ async function route(request, ctx) {
       shareOrigin: ctx.shareOrigin || '',
       calfeed: ctx.shareOrigin && store.getKv ? feedStatus(await store.getKv('calfeed'), ctx.shareOrigin) : null,
       backup: ctx.sendBackup ? backupStatus(await store.getKv('backupKey'), await store.getKv('backupLast')) : null,
+      post: ctx.post ? await postView(ctx.post, db).catch((e) => { console.error('post', e.message); return { error: true }; }) : null,
     };
   };
   const changed = async () => { await ctx.afterChange?.(); return json(await fullData()); };
+  // Eigene Einladungen zu einem Event nach dem Speichern auffrischen (Fehler im Briefkasten stoppen das Speichern nie)
+  const postRefresh = async (ev) => {
+    if (!ctx.post) return;
+    try { await ctx.post.refresh(ev.id, (pp) => invitePayload(ev, pp)); } catch (e) { console.error('post', e.message); }
+  };
 
   if (ctx.noGoogle && (p.startsWith('/api/google/') || p === '/oauth/callback')) return fail(404, 'Nicht gefunden');
   if (p === '/api/health') return json({ ok: true, app: 'saisonplaner' });
@@ -1399,12 +1499,19 @@ async function route(request, ctx) {
       const ev = cleanEvent(merged, cur);
       if (!ev) return fail(400, 'Name und gültiges Datum sind nötig');
       await store.putEvent(ev);
+      await postRefresh(ev);
       await ctx.afterChange?.();
       return json({ event: viewEvent(ev), ...(await fullData()) });
     }
     if (method === 'DELETE') {
       if (store.putKv) await store.putKv('deleted', { at: new Date().toISOString(), event: cur });
       await store.delEvent(cur.id);
+      if (ctx.post) {
+        try {
+          await ctx.post.cancel(cur.id); // eigene Einladungen zu diesem Event: abgesagt
+          if (cur.sync) await ctx.post.answer(cur.sync.id, 'left'); // übernommenes Event gelöscht: keine Änderungen mehr
+        } catch (e) { console.error('post', e.message); }
+      }
       // Mitmachliste der eingeladenen Personen mit löschen
       if (store.putKv) await store.putKv(guestTodoKey(cur.id), null);
       return changed();
@@ -1475,6 +1582,86 @@ async function route(request, ctx) {
       await store.putKv(guestTodoKey(m[1]), { items });
     } else if (method !== 'GET') return fail(405, 'Methode nicht erlaubt');
     return json({ items });
+  }
+
+  // ---------- Termin-Einladungen (nur mit Briefkasten) ----------
+  if ((p.startsWith('/api/post/') || /^\/api\/events\/[a-v0-9]+\/invite/.test(p)) && !ctx.post) return fail(404, 'Nicht gefunden');
+  if ((m = p.match(/^\/api\/events\/([a-v0-9]+)\/invite(?:\/([a-v0-9]{20}))?$/))) {
+    const db = await store.load();
+    const cur = db.events.find((e) => e.id === m[1]);
+    if (!cur) return fail(404, 'Event nicht gefunden');
+    if (method === 'DELETE' && m[2]) {
+      if (!(await ctx.post.cancel(cur.id, m[2]))) return fail(404, 'Einladung nicht gefunden');
+      return json(await fullData());
+    }
+    if (method !== 'POST' || m[2]) return fail(405, 'Methode nicht erlaubt');
+    const myName = db.settings.myName;
+    if (!myName) return fail(400, 'Bitte zuerst unter Einstellungen → Deine Angaben deinen Namen eintragen.');
+    const b = await readJson(request);
+    const parts = cleanInviteParts(b.parts);
+    const to = [...new Set((Array.isArray(b.to) ? b.to : []).filter((x) => typeof x === 'string'))].slice(0, 30);
+    if (!to.length) return fail(400, 'Bitte mindestens eine Person auswählen.');
+    await ctx.post.me(myName);
+    const names = new Map((await ctx.post.members()).map((x) => [x.pid, x.name]));
+    if (to.some((x) => !names.has(x))) return fail(400, 'Person nicht gefunden');
+    // Eingeladene gleich ins eigene Team (nur der Name)
+    const team = cleanTeam(cur.team);
+    for (const pid of to) if (!team.some((t) => t.name.toLowerCase() === names.get(pid).toLowerCase())) team.push({ name: names.get(pid), pos: '', task: '' });
+    let ev = cur;
+    if (team.length !== cur.team.length) { ev = cleanEvent({ ...cur, team }, cur); await store.putEvent(ev); }
+    const data = invitePayload(ev, parts);
+    for (const pid of to) {
+      const r = await ctx.post.send(ev.id, pid, parts, data, myName);
+      if (r.error) return fail(400, r.error);
+    }
+    await ctx.post.refresh(ev.id, (pp) => invitePayload(ev, pp));
+    return json(await fullData());
+  }
+  if (p.startsWith('/api/post/') && method === 'POST') {
+    const b = await readJson(request);
+    const inv = await ctx.post.get(typeof b.id === 'string' ? b.id : '');
+    if (!inv) return fail(404, 'Einladung nicht mehr verfügbar');
+    const db = await store.load();
+    const own = db.events.find((e) => e.sync && e.sync.id === inv.id);
+    if (p === '/api/post/accept') {
+      if (inv.state !== 'open' || own) return fail(409, 'Diese Einladung ist schon beantwortet.');
+      const sync = { id: inv.id, from: inv.from, h: {}, links: [] };
+      const parts = syncParts(inv.parts);
+      const base = applyInvite({ status: b.status === 'angefragt' ? 'angefragt' : 'zusage', role: typeof b.role === 'string' ? b.role : '' }, inv.data, parts, sync);
+      for (const pp of parts) sync.h[pp] = partHash(inv.data, pp);
+      const ev = cleanEvent({ ...base, sync }, null);
+      if (!ev) return fail(400, 'Die Einladung ist unvollständig.');
+      await store.putEvent(ev);
+      await ctx.post.answer(inv.id, 'accepted');
+      await ctx.afterChange?.();
+      return json({ event: viewEvent(ev), ...(await fullData()) });
+    }
+    if (p === '/api/post/decline') {
+      if (inv.state !== 'open') return fail(409, 'Diese Einladung ist schon beantwortet.');
+      await ctx.post.answer(inv.id, 'declined');
+      return json(await fullData());
+    }
+    if (p === '/api/post/apply') {
+      if (inv.state !== 'accepted' || !own) return fail(409, 'Keine Änderung zum Übernehmen.');
+      const all = syncParts(inv.parts), chosen = all.filter((x) => Array.isArray(b.parts) && b.parts.includes(x));
+      const sync = { ...own.sync };
+      const next = applyInvite(own, inv.data, chosen, sync);
+      sync.h = { ...sync.h };
+      for (const pp of all) sync.h[pp] = partHash(inv.data, pp); // auch nicht gewählte Teile gelten als gesehen
+      const ev = cleanEvent({ ...next, sync }, own);
+      if (!ev) return fail(400, 'Die Änderung ist unvollständig.');
+      await store.putEvent(ev);
+      await postRefresh(ev);
+      await ctx.afterChange?.();
+      return json({ event: viewEvent(ev), ...(await fullData()) });
+    }
+    if (p === '/api/post/dismiss') {
+      if (inv.state !== 'cancelled') return fail(409, 'Nichts zu bestätigen.');
+      await ctx.post.answer(inv.id, 'done');
+      if (own) { const ev = cleanEvent({ ...own, sync: null }, own); await store.putEvent(ev); }
+      return json(await fullData());
+    }
+    return fail(404, 'Nicht gefunden');
   }
   if (p === '/api/blockers' && method === 'POST') {
     const b = cleanBlocker(await readJson(request), null);
@@ -1654,4 +1841,5 @@ async function route(request, ctx) {
 module.exports = {
   Lib, defaultSettings, normalizeSettings, normalizeDb, cleanEvent, cleanBlocker,
   calendarItems, taskItems, applyTaskDone, encryptBackup, backupJson, buildIcs, buildCsv, buildXlsx, buildTaxXlsx, printHtml, printTaxHtml, zipStore, crc32, Google, runGoogleSync, googleStatus, handle, sharedView, guestView, withGuestTodos, GUEST_CL, cleanGuests, cleanGuestTodos, applyGuestTodo, searchPlaces,
+  INVITE_PARTS, invitePayload, applyInvite, partHash, cleanSync, postView,
 };
