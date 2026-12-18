@@ -187,8 +187,9 @@
 
         <div class="card pad">
           <h2>Preistabelle</h2>
-          <p class="muted small">Standardsätze pro Tag. Bei jedem Event lassen sie sich einzeln überschreiben.</p>
+          <p class="muted small">Standardsätze pro Tag. Bei jedem Event lassen sie sich einzeln überschreiben. Eigene Rollen (z. B. Trainer) bekommen auch eine eigene Checklisten-Vorlage.</p>
           <table class="price-table" id="price-table"></table>
+          <div class="btn-row"><button type="button" class="btn ghost" id="role-add">+ Rolle</button></div>
           <label class="field inline-field">
             <span>Pauschale „Anreise am Vortag“</span>
             <span class="euro-input"><input type="number" min="0" step="1" id="set-anreise"><i>€</i></span>
@@ -251,14 +252,7 @@
         <div class="card pad span-all" id="tpl-card">
           <h2>Checklisten-Vorlagen</h2>
           <p class="muted small">Jedes Event (Zusage oder Anfrage) bekommt automatisch die Liste seiner Rolle; Rollen ohne Punkte bekommen keine. Fristen sind Spätestens-Termine ab dem ersten Wettkampftag (WK) oder dem Meldeschluss und wandern mit, wenn sich das Event verschiebt. Änderungen gelten für alle Checklisten, die du noch nicht angefasst hast. Termine (z. B. Briefing) kommen erst mit festem Datum in den Kalender.</p>
-          <div class="seg" id="tpl-seg">
-            <button type="button" data-t="delegate" class="on">Event Delegate</button>
-            <button type="button" data-t="jury">Jurypräsident</button>
-            <button type="button" data-t="dav">DAV-Schiedsrichter</button>
-            <button type="button" data-t="var">VAR/Technik</button>
-            <button type="button" data-t="live">Livestream</button>
-            <button type="button" data-t="other">Sonstiges</button>
-          </div>
+          <div class="seg" id="tpl-seg"></div>
           <p class="muted small" id="tpl-empty" hidden>Noch keine Punkte für diese Rolle. Mit „+ Punkt“ anlegen, z. B. „Fahrkarte buchen – 21 Tage vor dem Wettkampf“.</p>
           <table class="tpl-table" id="tpl-table"></table>
           <div class="btn-row">

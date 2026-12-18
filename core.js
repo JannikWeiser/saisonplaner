@@ -57,6 +57,16 @@ function normalizeSettingsInner(s) {
     const cur = (Array.isArray(s.roles) ? s.roles : []).find((r) => r && r.id === def.id) || {};
     return { id: def.id, name: def.name, rate: num(cur.rate, def.rate), aufbauRate: num(cur.aufbauRate, def.aufbauRate) };
   });
+  // Eigene Rollen (z. B. Trainer): nach den eingebauten, mit eigenem Namen, Sätzen und eigener Checklisten-Vorlage
+  const seenRole = new Set(roles.map((r) => r.id)), seenName = new Set(roles.map((r) => r.name.toLowerCase()));
+  for (const r of Array.isArray(s.roles) ? s.roles : []) {
+    if (!r || r.custom !== true || typeof r.id !== 'string' || !Lib.CUSTOM_ROLE_RX.test(r.id) || seenRole.has(r.id)) continue;
+    const name = str(r.name, 60);
+    if (!name || seenName.has(name.toLowerCase())) continue;
+    if (roles.length >= Lib.DEFAULT_ROLES.length + Lib.ROLE_MAX) break;
+    seenRole.add(r.id); seenName.add(name.toLowerCase());
+    roles.push({ id: r.id, name, rate: num(r.rate, 0), aufbauRate: num(r.aufbauRate, 0), custom: true });
+  }
   return {
     roles,
     anreiseFee: num(s.anreiseFee, d.anreiseFee),
@@ -85,8 +95,8 @@ function normalizeSettingsInner(s) {
     timeZone: Lib.validZone(s.timeZone) ? s.timeZone : '', // leer = Gerätezeit
     deviceTz: Lib.validZone(s.deviceTz) ? s.deviceTz : '', // vom Browser gemeldet, für den Server
     features: { travel: bool(s.features?.travel, true), material: bool(s.features?.material, true) },
-    checklists: Object.fromEntries(Object.keys(Lib.DEFAULT_CHECKLISTS).map((k) => {
-      const list = s.checklists && Array.isArray(s.checklists[k]) ? s.checklists[k] : d.checklists[k];
+    checklists: Object.fromEntries([...Object.keys(Lib.DEFAULT_CHECKLISTS), ...roles.filter((r) => r.custom).map((r) => r.id)].map((k) => {
+      const list = s.checklists && Array.isArray(s.checklists[k]) ? s.checklists[k] : d.checklists[k] || [];
       return [k, cleanItems(list, true)];
     })),
   };
@@ -135,7 +145,8 @@ function cleanEventExtras(list) {
 }
 function cleanChecklist(cl) {
   if (!cl || typeof cl !== 'object' || !Array.isArray(cl.items)) return null;
-  return { template: Lib.CHECKLIST_NAMES[cl.template] ? cl.template : '', items: cleanItems(cl.items, false) };
+  const t = typeof cl.template === 'string' ? cl.template : '';
+  return { template: Lib.CHECKLIST_NAMES[t] || Lib.CUSTOM_ROLE_RX.test(t) ? t : '', items: cleanItems(cl.items, false) };
 }
 function cleanReport(r) {
   r = r && typeof r === 'object' ? r : {};
@@ -334,7 +345,7 @@ function cleanEvent(inp, existing) {
     start, end,
     aufbauDays: Math.max(0, Math.min(10, Math.floor(num(inp.aufbauDays, 0)))),
     status: Lib.STATUS[inp.status] ? inp.status : 'zusage',
-    role: roleIds.includes(inp.role) ? inp.role : '',
+    role: roleIds.includes(inp.role) || Lib.CUSTOM_ROLE_RX.test(String(inp.role || '')) ? inp.role : '',
     roleOther: str(inp.roleOther, 100),
     dayRate: optNum(inp.dayRate),
     aufbauRate: optNum(inp.aufbauRate),
@@ -1119,7 +1130,7 @@ function guestView(ev, g, settings, todos) {
     ...(() => {
       const cl = Lib.checklistOf(ev, settings);
       if (g.checklist === 'off') return { items: [], checklist: 'off', checklistName: '' };
-      return { checklist: g.checklist, checklistName: cl && Lib.CHECKLIST_NAMES[cl.template] ? Lib.CHECKLIST_NAMES[cl.template] : '' };
+      return { checklist: g.checklist, checklistName: cl ? Lib.checklistName(settings, cl.template) : '' };
     })(),
     venue: v.name || v.address ? { name: v.name || '', address: v.address || '', maps: Lib.venueMaps(ev) } : null,
     hotel: g.hotel && h.status && h.status !== 'none' ? { status: Lib.HOTEL[h.status] || '', name: h.name || '', address: hotelAddr,

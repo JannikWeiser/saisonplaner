@@ -728,11 +728,34 @@ async function feedAction(e) {
   } catch (err) { toast(err.message, true); }
 }
 
-function fillSettingsForm(st) {
-  $('#price-table').innerHTML = '<thead><tr><th>Rolle</th><th>Tagessatz</th><th>Aufbau-Tagessatz</th></tr></thead><tbody>' +
-    st.roles.map((r) => `<tr><td>${esc(r.name)}</td>
+// ---------- Rollen (Preistabelle): eingebaute fest, eigene mit Namen, umbenennbar und löschbar ----------
+function roleRow(r) {
+  const name = r.custom
+    ? `<input data-k="name" value="${esc(r.name)}" maxlength="60" placeholder="Name der Rolle" aria-label="Name der Rolle">`
+    : esc(r.name);
+  return `<tr data-role-row="${r.id}" ${r.custom ? 'data-custom' : ''}><td>${name}</td>
       <td><span class="euro-input"><input type="number" min="0" step="1" data-role="${r.id}" data-k="rate" value="${r.rate}"><i>€</i></span></td>
-      <td><span class="euro-input"><input type="number" min="0" step="1" data-role="${r.id}" data-k="aufbauRate" value="${r.aufbauRate}"><i>€</i></span></td></tr>`).join('') + '</tbody>';
+      <td><span class="euro-input"><input type="number" min="0" step="1" data-role="${r.id}" data-k="aufbauRate" value="${r.aufbauRate}"><i>€</i></span></td>
+      <td>${r.custom ? `<button type="button" class="icon-btn" data-role-del="${r.id}" title="Rolle löschen" aria-label="Rolle löschen">✕</button>` : ''}</td></tr>`;
+}
+function renderRoleTable(roles) {
+  $('#price-table').innerHTML = '<thead><tr><th>Rolle</th><th>Tagessatz</th><th>Aufbau-Tagessatz</th><th></th></tr></thead><tbody>' + roles.map(roleRow).join('') + '</tbody>';
+}
+/** Rollen so, wie sie gerade in der Preistabelle stehen (auch noch nicht gespeicherte eigene). */
+function readRoles() {
+  const rows = $$('#price-table tr[data-role-row]');
+  if (!rows.length) return S.data.settings.roles;
+  return rows.map((tr) => {
+    const id = tr.dataset.roleRow, base = S.data.settings.roles.find((r) => r.id === id) || { id, custom: true };
+    const g = (k) => $(`[data-k="${k}"]`, tr);
+    return { ...base, ...(tr.hasAttribute('data-custom') ? { name: g('name').value.trim(), custom: true } : {}),
+      rate: Number(g('rate').value) || 0, aufbauRate: Number(g('aufbauRate').value) || 0 };
+  });
+}
+function newRoleId() { const a = '0123456789abcdefghijklmnopqrstuv'; let s = 'c'; for (const b of crypto.getRandomValues(new Uint8Array(10))) s += a[b % 32]; return s; }
+
+function fillSettingsForm(st) {
+  renderRoleTable(st.roles);
   $('#set-anreise').value = st.anreiseFee;
   renderRates(st.taxRates);
   renderForeign(st.foreignRates);
@@ -1047,18 +1070,18 @@ function renderEventChecklist() {
   const probe = formProbe();
   const cl = L.checklistOf(probe, st);
   if (!cl) {
-    const tpls = Object.keys(L.CHECKLIST_NAMES).filter((k) => (st.checklists[k] || []).length);
+    const tpls = st.roles.map((r) => r.id).filter((k) => (st.checklists[k] || []).length);
     box.innerHTML = `<p class="muted small">Für diese Rolle gibt es keine automatische Checkliste (Vorlagen in den Einstellungen). Bei Bedarf eine anlegen:</p>
-      <div class="btn-row">${tpls.map((k) => `<button type="button" class="btn ghost" data-cl-new="${k}">Vorlage ${esc(L.CHECKLIST_NAMES[k])}</button>`).join('')}
+      <div class="btn-row">${tpls.map((k) => `<button type="button" class="btn ghost" data-cl-new="${k}">Vorlage ${esc(L.checklistName(st, k))}</button>`).join('')}
       <button type="button" class="btn ghost" data-cl-new="">Leere Liste</button></div>`;
     return;
   }
   const today = L.todayIso();
   const rows = L.checklistRows(probe, st);
   const cs = { total: rows.length, done: rows.filter((r) => r.it.done).length, overdue: rows.filter((r) => !r.it.done && r.due && r.due < today).length };
-  const mismatch = cl.template && L.CHECKLIST_NAMES[o.role] && cl.template !== o.role && (st.checklists[o.role] || []).length > 0;
+  const mismatch = cl.template && L.hasTemplate(st, o.role) && cl.template !== o.role && (st.checklists[o.role] || []).length > 0;
   box.innerHTML = `${progressHtml(cs)}
-    ${mismatch ? `<div class="conf-box only-warn"><div class="conf-row"><span>Diese Checkliste stammt aus der Vorlage ${esc(L.CHECKLIST_NAMES[cl.template])}.</span><button type="button" class="link-btn" data-cl-new="${esc(o.role)}">Durch Vorlage ${esc(L.CHECKLIST_NAMES[o.role])} ersetzen</button></div></div>` : ''}
+    ${mismatch ? `<div class="conf-box only-warn"><div class="conf-row"><span>Diese Checkliste stammt aus der Vorlage ${esc(L.checklistName(st, cl.template) || 'einer gelöschten Rolle')}.</span><button type="button" class="link-btn" data-cl-new="${esc(o.role)}">Durch Vorlage ${esc(L.checklistName(st, o.role))} ersetzen</button></div></div>` : ''}
     ${!o.meldeschluss && rows.some((r) => r.it.anchor === 'ms' && !r.it.date) ? '<p class="small muted">Punkte, die am Meldeschluss hängen, haben ohne Meldeschluss kein Datum. Gibt es keinen, kannst du sie löschen oder ihnen ein festes Datum geben.</p>' : ''}
     <p class="muted small">Alle Daten sind Spätestens-Termine. Datum ändern, um einen Punkt früher oder später zu legen. Er bleibt an den Wettkampf bzw. Meldeschluss gekoppelt.</p>
     <ul class="cl-list edit">${rows.map(({ it, due }) => `<li class="cl-item ${it.done ? 'done' : ''} ${!it.done && due && due < today ? 'over' : ''}" data-id="${it.id}">
@@ -1201,7 +1224,9 @@ function randomPassword() {
 const ANCHORS = { 'wk-': 'vor dem Wettkampf', 'wk+': 'nach WK-Beginn', 'ms-': 'vor Meldeschluss', 'ms+': 'nach Meldeschluss' };
 function renderTemplates() {
   if (!S.tpl || !S.tplDirty) S.tpl = JSON.parse(JSON.stringify(S.data.settings.checklists));
-  $$('#tpl-seg button').forEach((b) => b.classList.toggle('on', b.dataset.t === S.tplKey));
+  const roles = readRoles();
+  if (!roles.some((r) => r.id === S.tplKey)) S.tplKey = roles[0].id;
+  $('#tpl-seg').innerHTML = roles.map((r) => `<button type="button" data-t="${r.id}" class="${r.id === S.tplKey ? 'on' : ''}">${esc(r.name || 'Neue Rolle')}</button>`).join('');
   $('#settings-bar').classList.toggle('dirty', !!(S.setDirty || S.tplDirty));
   const list = S.tpl[S.tplKey] = S.tpl[S.tplKey] || [];
   $('#tpl-empty').hidden = list.length > 0;
@@ -2520,7 +2545,7 @@ function bind() {
     }
     if (e.target.closest('[data-cl-reset]')) {
       if (!confirm('Checkliste auf die aktuelle Vorlage zurücksetzen? Häkchen und eigene Punkte gehen verloren.')) return;
-      const key = L.CHECKLIST_NAMES[S.form.role] && (S.data.settings.checklists[S.form.role] || []).length ? S.form.role : S.form.checklist.template;
+      const key = L.hasTemplate(S.data.settings, S.form.role) && (S.data.settings.checklists[S.form.role] || []).length ? S.form.role : S.form.checklist.template;
       return changeChecklist((cl) => {
         cl.template = key;
         cl.items = (key ? S.data.settings.checklists[key] : []).map((t) => ({ ...t, done: false, date: '' }));
@@ -2584,6 +2609,28 @@ function bind() {
   $('#ev-report-copy').onclick = () => copyReportRow(readEventForm());
   $('#todo-body').addEventListener('click', (e) => { const b = e.target.closest('[data-open]'); if (b) { e.preventDefault(); openEvent(findEvent(b.dataset.open)); } });
 
+  // Eigene Rollen
+  $('#role-add').onclick = () => {
+    const roles = readRoles();
+    if (roles.filter((r) => r.custom).length >= L.ROLE_MAX) { toast(`Höchstens ${L.ROLE_MAX} eigene Rollen.`, true); return; }
+    const r = { id: newRoleId(), name: '', rate: 0, aufbauRate: 0, custom: true };
+    renderRoleTable([...roles, r]);
+    S.tpl = S.tpl || JSON.parse(JSON.stringify(S.data.settings.checklists)); S.tpl[r.id] = []; S.tplDirty = true; S.tplKey = r.id;
+    markSettingsDirty(true); renderTemplates();
+    $(`#price-table tr[data-role-row="${r.id}"] [data-k="name"]`).focus();
+  };
+  $('#price-table').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-role-del]'); if (!b) return;
+    const id = b.dataset.roleDel, roles = readRoles(), r = roles.find((x) => x.id === id);
+    const used = S.data.events.filter((ev) => ev.role === id).length;
+    if (used) { toast(`„${r.name}“ ist noch bei ${used} ${used === 1 ? 'Event' : 'Events'} eingetragen. Ändere dort zuerst die Rolle.`, true); return; }
+    if ((r.name || (S.tpl && S.tpl[id] && S.tpl[id].length)) && !confirm(`Rolle „${r.name || 'ohne Namen'}“ mit ihrer Checklisten-Vorlage löschen? Wirksam nach „Einstellungen speichern“.`)) return;
+    renderRoleTable(roles.filter((x) => x.id !== id));
+    if (S.tpl) { S.tpl = Object.fromEntries(Object.entries(S.tpl).filter(([k]) => k !== id)); S.tplDirty = true; }
+    markSettingsDirty(true); renderTemplates();
+  });
+  $('#price-table').addEventListener('input', (e) => { if (e.target.matches('[data-k="name"]')) renderTemplates(); });
+
   // Vorlagen
   $('#tpl-seg').onclick = (e) => { const b = e.target.closest('[data-t]'); if (b) { S.tplKey = b.dataset.t; renderTemplates(); } };
   const tplRead = (e) => { const tr = e.target.closest('tr[data-i]'); if (tr) readTplRow(tr); };
@@ -2602,7 +2649,8 @@ function bind() {
     const rows = $$('#tpl-table tr[data-i] input[data-k="text"]'); const last = rows[rows.length - 1]; last.focus(); last.select();
   };
   $('#tpl-reset').onclick = () => {
-    if (!confirm(`Vorlage ${L.CHECKLIST_NAMES[S.tplKey]} auf den Standard zurücksetzen? Wirksam nach „Einstellungen speichern“.`)) return;
+    const tname = (readRoles().find((r) => r.id === S.tplKey) || {}).name || '';
+    if (!confirm(L.DEFAULT_CHECKLISTS[S.tplKey] ? `Vorlage ${tname} auf den Standard zurücksetzen? Wirksam nach „Einstellungen speichern“.` : `Alle Punkte der Vorlage ${tname} entfernen? Wirksam nach „Einstellungen speichern“.`)) return;
     S.tpl[S.tplKey] = JSON.parse(JSON.stringify(L.DEFAULT_CHECKLISTS[S.tplKey] || [])); S.tplDirty = true; renderTemplates();
   };
 
@@ -2704,11 +2752,10 @@ function bind() {
 
 async function saveSettings() {
   const st = S.data.settings;
-  const roles = st.roles.map((r) => ({
-    ...r,
-    rate: Number($(`[data-role="${r.id}"][data-k="rate"]`).value) || 0,
-    aufbauRate: Number($(`[data-role="${r.id}"][data-k="aufbauRate"]`).value) || 0,
-  }));
+  const roles = readRoles();
+  const names = roles.map((r) => r.name.toLowerCase());
+  const badRole = roles.find((r) => r.custom && (!r.name || names.indexOf(r.name.toLowerCase()) !== names.lastIndexOf(r.name.toLowerCase())));
+  if (badRole) { toast(badRole.name ? `Die Rolle „${badRole.name}“ gibt es doppelt.` : 'Bitte jeder eigenen Rolle einen Namen geben.', true); $('#price-table').scrollIntoView({ block: 'center' }); return; }
   const rates = readRates(), rErr = ratesError(rates);
   if (rErr) { toast(rErr, true); $('#rates-card').scrollIntoView({ block: 'center' }); return; }
   const foreign = readForeign(), fErr = foreignError(foreign);

@@ -116,6 +116,8 @@ Ohne `CF_ACCESS_TOKEN` (API-Token mit „Access: Apps and Policies – Edit“) 
 
 ## Checklisten (wiederkehrende Aufgaben pro Rolle)
 
+- **Eigene Rollen** (z. B. Trainer): Einstellungen → Preistabelle → **+ Rolle**. Jede eigene Rolle hat Namen, Tagessatz, Aufbau-Tagessatz und eine eigene Checklisten-Vorlage (eigener Reiter unter Checklisten-Vorlagen). Umbenennen geht jederzeit; löschen nur, solange kein Event die Rolle nutzt. Höchstens 20 eigene Rollen. Die eingebauten Rollen bleiben unverändert. Im Clon hat jede Person ihre eigenen Rollen und Vorlagen.
+
 - Jedes Event (Zusage oder Anfrage) bekommt automatisch die Checkliste seiner Rolle. Für **Event Delegate** und **Jurypräsident** sind Punkte mitgeliefert; für **DAV-Schiedsrichter, VAR/Technik, Livestream** und **Sonstiges** legst du sie selbst an (z. B. „Fahrkarte buchen – 21 Tage vor dem Wettkampf“). Rollen ohne Punkte bekommen keine Liste. Die Vorlagen stehen in den **Einstellungen → Checklisten-Vorlagen**. Änderungen gelten für alle Checklisten, die noch nicht angefasst wurden.
 - Fristen sind **Spätestens-Termine**. Sie werden aus dem ersten Wettkampftag (WK) oder dem **Meldeschluss** (Feld im Event) berechnet. Abhaken geht jederzeit vorher.
 - Im Event-Dialog: abhaken, Text ändern, Datum verschieben (der Punkt bleibt an WK bzw. Meldeschluss gekoppelt), eigene Punkte hinzufügen, Punkte löschen. Bei bestehenden Events wird das sofort gespeichert.

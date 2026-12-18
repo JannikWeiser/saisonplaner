@@ -183,13 +183,17 @@
   const mapsLink = (q) => q ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q) : '';
   function venueMaps(ev) { const v = ev.venue || {}; return v.mapsUrl || (v.name || v.address ? mapsLink(venueText(ev)) : ''); }
 
-  function findRole(settings, id) { return (settings.roles || DEFAULT_ROLES).find((r) => r.id === id); }
+  function findRole(settings, id) { return ((settings && settings.roles) || DEFAULT_ROLES).find((r) => r.id === id); }
+
+  /** Eigene Rollen (Einstellungen → Preistabelle): ID 'c' + 6–24 Zeichen [a-v0-9]. */
+  const CUSTOM_ROLE_RX = /^c[a-v0-9]{6,24}$/;
+  const ROLE_MAX = 20;
 
   function roleName(ev, settings) {
     if (!ev.role) return '';
     if (ev.role === 'other') return ev.roleOther ? ev.roleOther : 'Sonstiges';
     const r = findRole(settings, ev.role);
-    return r ? r.name : ev.role;
+    return r ? r.name : (CUSTOM_ROLE_RX.test(ev.role) ? '' : ev.role); // gelöschte eigene Rolle: „Rolle offen“
   }
 
   const numOr = (v, d) => (v === null || v === undefined || v === '' || isNaN(Number(v)) ? d : Number(v));
@@ -212,7 +216,7 @@
       rateOverridden: ev.dayRate !== null && ev.dayRate !== undefined && ev.dayRate !== '',
       aufbauOverridden: ev.aufbauRate !== null && ev.aufbauRate !== undefined && ev.aufbauRate !== '',
       anreiseOverridden: ev.anreiseFee !== null && ev.anreiseFee !== undefined && ev.anreiseFee !== '',
-      roleMissing: !ev.role,
+      roleMissing: !ev.role || !role, // auch: eigene Rolle inzwischen gelöscht
     };
   }
 
@@ -478,11 +482,22 @@
   };
   const terminOpen = (it) => !!it.termin && !it.date;
   const CHECKLIST_NAMES = { delegate: 'Event Delegate', jury: 'Jurypräsident', dav: 'DAV-Schiedsrichter', var: 'VAR/Technik', live: 'Livestream', other: 'Sonstiges' };
+  /** Gibt es zu dieser Rolle eine Vorlage? Eingebaute Rollen immer, eigene nur, solange es sie in den Einstellungen gibt. */
+  function hasTemplate(settings, key) {
+    if (CHECKLIST_NAMES[key]) return true;
+    return CUSTOM_ROLE_RX.test(key || '') && !!findRole(settings, key);
+  }
+  /** Anzeigename einer Vorlage (= Name ihrer Rolle). */
+  function checklistName(settings, key) {
+    if (CHECKLIST_NAMES[key]) return CHECKLIST_NAMES[key];
+    const r = CUSTOM_ROLE_RX.test(key || '') && findRole(settings, key);
+    return r ? r.name : '';
+  }
 
   /** Checkliste eines Events: gespeicherte Liste oder (noch unberührt) frisch aus der Vorlage seiner Rolle. Sonst null. */
   function checklistOf(ev, settings) {
     if (ev.checklist && Array.isArray(ev.checklist.items)) return ev.checklist;
-    if (ev.status === 'info' || !CHECKLIST_NAMES[ev.role]) return null;
+    if (ev.status === 'info' || !hasTemplate(settings, ev.role)) return null;
     const tpl = ((settings && settings.checklists) || DEFAULT_CHECKLISTS)[ev.role] || [];
     if (!tpl.length) return null; // Rolle ohne Vorlagen-Punkte: keine automatische Liste
     return { template: ev.role, virtual: true, items: tpl.map((t) => Object.assign({}, t, { done: false, date: '' })) };
@@ -1032,7 +1047,7 @@
     fmt, fmtY, fmtWd, fmtRange, holidays, easter,
     isActive, firstDay, lastDay, eventDays, roleName, findRole, money, euro, conflicts, worstLevel,
     eventsInYear, sortEvents, weekendKey,
-    DEFAULT_CHECKLISTS, CHECKLIST_NAMES, terminOpen, weekendStreak, myRoom, featureOn,
+    DEFAULT_CHECKLISTS, CHECKLIST_NAMES, CUSTOM_ROLE_RX, ROLE_MAX, hasTemplate, checklistName, terminOpen, weekendStreak, myRoom, featureOn,
     seasonStats, EXTRA_STATUS, cleanExtraIncome, extraIn, MAIL_SECTIONS, TEAM_POSITIONS, MAIL_DEFAULTS, mailSections, mailDefaults, mailRules, officialMail, teamSorted, nights, MSG_DEFAULTS, MSG_VARS, templateMsg, planLines,
     materialWindow, materialConflicts, eventMaterial, packDue, backDue, invoiceDue, loansDue,
     TIME_RE, CAL_DEFAULTS, calendarDays, venueText, venueMaps, mapsLink,
