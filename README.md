@@ -2,6 +2,8 @@
 
 Ein kleines lokales Programm für die Saisonplanung: Events, Rollen, Vergütung, Hotel, Ansprechpartner, Blocker und Kollisionswarnungen. Dazu gibt es Exporte als PDF, CSV und Kalenderdatei und optional einen Abgleich mit Google Kalender.
 
+**Kurzanleitung zur Bedienung** (eine A4-Seite mit Screenshots): `docs/Saisonplaner-Kurzanleitung.pdf` (Quelle `docs/anleitung.html`, Bilder in `docs/bilder/`, aufgenommen mit erfundenen Beispieldaten).
+
 ## Starten
 
 Doppelklick auf **Saisonplaner.app** (oder `Saisonplaner.command`). Der Planer öffnet sich im Browser unter `http://127.0.0.1:4827`.

@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Saisonplaner – Kurzanleitung</title>
+<!-- Eine A4-Seite. Screenshots aus einer Testkopie mit erfundenen Beispieldaten. PDF: docs/Saisonplaner-Kurzanleitung.pdf -->
+<style>
+  @page { size: A4; margin: 10mm 11mm; }
+  :root { --accent: #0f766e; --accent-soft: #e3f3f1; --text: #16191d; --muted: #646b75; --border: #e1e4e8; }
+  * { box-sizing: border-box; }
+  body { font: 8.4pt/1.38 -apple-system, "Helvetica Neue", Arial, sans-serif; color: var(--text); margin: 0; }
+  .band { background: var(--accent); color: #fff; padding: 3.5mm 5mm; border-radius: 4px; display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 3mm; }
+  .band h1 { margin: 0; font-size: 16pt; white-space: nowrap; letter-spacing: -0.3px; }
+  .band p { margin: 0 0 0 6mm; font-size: 8.5pt; opacity: .95; text-align: right; }
+  h2 { font-size: 10pt; color: var(--accent); margin: 0 0 1mm; display: flex; align-items: center; gap: 2mm; }
+  h2 i { font-style: normal; background: var(--accent); color: #fff; border-radius: 50%; width: 5mm; height: 5mm; display: inline-flex; align-items: center; justify-content: center; font-size: 8pt; flex: none; }
+  p { margin: 0 0 1.2mm; }
+  ul { margin: 0 0 1.2mm; padding-left: 4mm; }
+  li { margin: 0 0 .6mm; }
+  b.ui { color: var(--accent); }
+  figure { margin: 0; }
+  figure img { display: block; width: 100%; border: 1px solid var(--border); border-radius: 3px; object-fit: cover; object-position: top left; }
+  figcaption { color: var(--muted); font-size: 7.3pt; margin-top: .8mm; }
+  .row { display: grid; gap: 4mm; margin-bottom: 2.5mm; }
+  .r1 { grid-template-columns: 1fr; }
+  .r2 { grid-template-columns: 1fr 62mm; }
+  .r3 { grid-template-columns: 70mm 1fr; }
+  .r4 { grid-template-columns: 1fr 1fr 1fr; align-items: start; }
+  .box { background: var(--accent-soft); border-left: 3px solid var(--accent); border-radius: 3px; padding: 2mm 3mm; }
+  .muted { color: var(--muted); }
+</style>
+</head>
+<body>
+
+<div class="band"><h1>Saisonplaner – Kurzanleitung</h1><p>Einsätze, Vergütung, To-dos und Team einer Saison</p></div>
+
+<div class="row r1">
+  <figure><img src="bilder/anleitung-1-jahr.png" alt="Jahresübersicht" style="height:45mm; object-position: left bottom">
+    <figcaption>Jahr: die ganze Saison auf einen Blick (in der App steht darüber die Übersicht mit Zusagen, Einnahmen und offenen Rechnungen). Grün = Zusage, orange = Angefragt, rot schraffiert = Blocker (z. B. Urlaub). Tag anklicken legt ein Event oder einen Blocker an.</figcaption></figure>
+</div>
+
+<div class="row r2">
+  <div>
+    <h2><i>1</i>Anmelden und einrichten</h2>
+    <ul>
+      <li>Adresse öffnen, E-Mail eingeben, den <b>Einmal-Code</b> aus der Mail eintippen. Kein Passwort nötig.</li>
+      <li><b class="ui">Einstellungen → Deine Angaben</b>: Name und Heimatadresse (für Kilometer). Der Name ist auch nötig, um Kolleg:innen einzuladen.</li>
+      <li><b class="ui">Preistabelle</b>: Tagessätze je Rolle. Mit <b class="ui">+ Rolle</b> eigene Rollen anlegen (z. B. Trainer).</li>
+      <li><b class="ui">Checklisten-Vorlagen</b>: Aufgaben je Rolle mit Frist, z. B. „Fahrkarte buchen – 21 Tage vor dem Wettkampf“.</li>
+    </ul>
+    <h2><i>2</i>Event anlegen</h2>
+    <ul>
+      <li><b class="ui">+ Event</b> oder Tag anklicken. Status wählen: <b>Zusage</b>, <b>Angefragt</b> oder <b>Nur Kalenderinfo</b>.</li>
+      <li><b class="ui">Halle suchen</b> füllt Halle und Adresse. Datum, Meldeschluss, Vertical-Life-Link eintragen.</li>
+      <li><b>Rolle</b> wählen: Tagessatz und Checkliste kommen automatisch, im Event einzeln änderbar. Dazu Hotel, Team, Ablauf, Dokumente-Links und Notizen.</li>
+      <li><b class="ui">+ Blocker</b> hält Tage frei. Überschneidungen zeigt der Planer als Warnung.</li>
+    </ul>
+  </div>
+  <figure><img src="bilder/anleitung-2-event.png" alt="Event-Dialog" style="height:76mm">
+    <figcaption>Event: Status, Halle, Datum, Rolle und Vergütung.</figcaption></figure>
+</div>
+
+<div class="row r3">
+  <figure><img src="bilder/anleitung-4-todos.png" alt="To-dos" style="height:33mm">
+    <figcaption>To-dos: alle offenen Punkte, sortiert nach Frist.</figcaption></figure>
+  <div>
+    <h2><i>3</i>Im Alltag</h2>
+    <ul>
+      <li><b class="ui">Woche</b>: was diese Woche ansteht. <b class="ui">Liste</b>: alle Events; Status, Hotel und Rechnung direkt in der Zeile ändern.</li>
+      <li><b class="ui">To-dos</b>: Aufgaben aller Checklisten mit Spätestens-Termin; abhaken genügt. Fristen wandern mit, wenn sich ein Event verschiebt.</li>
+      <li><b class="ui">Finanzen</b>: Einnahmen der Saison, gestellte und bezahlte Rechnungen.</li>
+      <li>Das <b>Auge</b> oben blendet Beträge aus (Privat-Modus), z. B. wenn jemand mitschaut.</li>
+    </ul>
+  </div>
+</div>
+
+<div class="row r4">
+  <div>
+    <h2><i>4</i>Kolleg:innen einladen</h2>
+    <p>Event öffnen → <b class="ui">Kolleg:innen einladen</b> → Person und Teile ankreuzen (Hotel, Team, Ablauf, Kontakte) → <b class="ui">Einladen</b>.</p>
+    <p>Die Person sieht oben <b class="ui">Einladungen</b>, wählt ihre Rolle und übernimmt den Termin in ihren eigenen Planer. Spätere Änderungen übernimmt sie per Klick.</p>
+    <p class="muted">Nie dabei: Preise, Vergütung, Rechnung, Notizen, Reisekosten, Checkliste.</p>
+  </div>
+  <figure><img src="bilder/anleitung-5-einladen.png" alt="Einladen im Event" style="height:37mm">
+    <figcaption>Einladen: auswählen, was mitgeht.</figcaption></figure>
+  <figure><img src="bilder/anleitung-6-eingang.png" alt="Eingang Einladungen" style="height:auto">
+    <figcaption>Bei der eingeladenen Person: übernehmen oder ablehnen.</figcaption></figure>
+</div>
+
+<div class="box">
+  <h2><i>5</i>Kalender, Export und Sicherung</h2>
+  <p><b class="ui">Export</b>: Kalenderdatei (.ics) für Apple-, Google- oder Outlook-Kalender, ohne Preise; PDF mit Preisen (für dich) oder zum Teilen; CSV für Excel.
+  <b class="ui">Einstellungen → Daten</b>: Sicherung herunterladen und wieder einspielen. Gelöschte Events lassen sich direkt danach mit „Rückgängig“ zurückholen.
+  <span class="muted">Deine Termine, Preise und Notizen siehst nur du. Google-Kalender-Abgleich und Teilen-Links gibt es nur in der eigenen Installation.</span></p>
+</div>
+
+</body>
+</html>
