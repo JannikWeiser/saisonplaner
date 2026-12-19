@@ -20,6 +20,14 @@ async function post(path, body) {
 const member = () => sessionStorage.getItem(MKEY) || '';
 const nowHm = () => { const n = new Date(); return L.pad(n.getHours()) + ':' + L.pad(n.getMinutes()); };
 
+const hm = (iso) => { const t = new Date(iso); return isNaN(t) ? '' : L.pad(t.getHours()) + ':' + L.pad(t.getMinutes()); };
+/** Kommentare unter einem Punkt; schreiben nur bei eigenen Punkten, löschen nur eigene Kommentare. */
+function notes(p) {
+  const list = p.notes || [], open = T.noteOpen === p.id;
+  return `${list.length ? `<ul class="ls-notes">${list.map((n) => `<li><b>${esc(n.name)}</b> <span class="muted">${esc(hm(n.at))}</span>${n.own ? ` <button type="button" class="link-btn ls-note-del" data-note-del="${esc(n.id)}" data-note-item="${esc(p.id)}" aria-label="Kommentar löschen" title="Kommentar löschen">✕</button>` : ''}<span class="ls-note-t">${esc(n.text)}</span></li>`).join('')}</ul>` : ''}
+    ${p.mine ? (open ? `<form class="ls-note-form" data-note-form="${esc(p.id)}"><input type="text" maxlength="500" placeholder="Kommentar …" aria-label="Kommentar" required><button type="submit" class="btn sm">Senden</button><button type="button" class="link-btn" data-note-close>Abbrechen</button></form>`
+      : `<button type="button" class="link-btn ls-note-add" data-note-open="${esc(p.id)}">+ Kommentar</button>`) : ''}`;
+}
 function toLogin(msg) {
   sessionStorage.removeItem(SKEY);
   for (const id of ['view', 'pick', 'foot', 'logout', 'privacy']) $('#' + id).hidden = true;
@@ -72,7 +80,7 @@ function render() {
       ${p.todo ? (p.mine ? `<label class="ls-check"><input type="checkbox" data-item="${esc(p.id)}" ${p.done ? 'checked' : ''} aria-label="${esc(p.text)} erledigt"></label>`
         : `<span class="ls-dot" aria-label="${p.done ? 'erledigt' : 'offen'}">${p.done ? '✓' : '☐'}</span>`) : '<span class="ls-dot" aria-hidden="true">◷</span>'}
       <span class="ls-time">${esc(p.t || '–')}</span>
-      <span class="ls-text"><span class="ls-t">${esc(p.text)}</span>${p.who ? `<small class="ls-who">${esc(p.who)}</small>` : ''}${p.mine && late(p) ? '<small class="ls-meta late">überfällig</small>' : ''}</span></li>`).join('');
+      <span class="ls-text"><span class="ls-t">${esc(p.text)}</span>${p.who ? `<small class="ls-who">${esc(p.who)}</small>` : ''}${p.mine && late(p) ? '<small class="ls-meta late">überfällig</small>' : ''}${notes(p)}</span></li>`).join('');
   $('#members').innerHTML = d.members.map((m) => `<li><b>${esc(m.name || '–')}</b>${m.pos ? ` <span class="muted small">${esc(m.pos)}</span>` : ''}</li>`).join('') || '<li class="muted small">Noch niemand eingetragen.</li>';
   $('#stand').textContent = 'Stand ' + nowHm() + ' Uhr';
 }
@@ -110,6 +118,23 @@ $('#view').addEventListener('click', (e) => {
   const day = e.target.closest('[data-day]'); if (day) { T.day = day.dataset.day; render(); return; }
   const all = e.target.closest('[data-all]'); if (all) { T.all = all.dataset.all === '1'; render(); }
 });
+$('#list').addEventListener('click', async (e) => {
+  const o = e.target.closest('[data-note-open]');
+  if (o) { T.noteOpen = o.dataset.noteOpen; render(); $(`[data-note-form="${o.dataset.noteOpen}"] input`)?.focus(); return; }
+  if (e.target.closest('[data-note-close]')) { T.noteOpen = ''; render(); return; }
+  const d = e.target.closest('[data-note-del]');
+  if (d && confirm('Kommentar löschen?')) { d.disabled = true; if (!(await call('/note', { item: d.dataset.noteItem, op: 'del', note: d.dataset.noteDel }))) d.disabled = false; }
+});
+$('#list').addEventListener('submit', async (e) => {
+  const f = e.target.closest('[data-note-form]'); if (!f) return;
+  e.preventDefault();
+  const text = f.querySelector('input').value.trim(), btn = f.querySelector('button[type=submit]');
+  if (!text) return;
+  btn.disabled = true;
+  const item = f.dataset.noteForm;
+  T.noteOpen = '';
+  if (!(await call('/note', { item, text }))) { T.noteOpen = item; btn.disabled = false; }
+});
 $('#list').addEventListener('change', async (e) => {
   const box = e.target.closest('input[data-item]'); if (!box) return;
   box.disabled = true;
@@ -119,6 +144,6 @@ $('#reload').onclick = () => call('', {});
 $('#logout').onclick = () => { sessionStorage.removeItem(SKEY); sessionStorage.removeItem(MKEY); location.reload(); };
 $('#pv-btn').onclick = () => { const p = $('#privacy'); p.hidden = !p.hidden; if (!p.hidden) p.scrollIntoView({ behavior: 'smooth', block: 'end' }); };
 // Jede Minute neu laden, solange die Seite sichtbar ist (Häkchen der anderen, „überfällig“)
-setInterval(() => { if (!document.hidden && T.d && !$('#view').hidden) call('', {}); }, 60000);
+setInterval(() => { if (!document.hidden && T.d && !$('#view').hidden && !T.noteOpen) call('', {}); }, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && T.d && !$('#view').hidden) call('', {}); });
 if (sessionStorage.getItem(SKEY)) call('', {}); else $('#pw').focus();

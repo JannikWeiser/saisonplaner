@@ -323,6 +323,23 @@ function cleanPlan(list, dayStart = {}, teamIds = null) {
     return item;
   }).filter((x) => x.d && x.text);
 }
+/** Kommentare zu Ablauf-Punkten: { punktId: [{ id, at, by: 'me' | 'p:<teamId>', name, text }] }, höchstens 20 je Punkt. */
+const PLAN_NOTE_MAX = 20;
+function cleanPlanNotes(pn, plan) {
+  const ids = new Set(plan.map((x) => x.id)), out = {};
+  if (!pn || typeof pn !== 'object' || Array.isArray(pn)) return out;
+  for (const [id, list] of Object.entries(pn)) {
+    if (!ids.has(id) || !Array.isArray(list)) continue;
+    const seen = new Set();
+    const notes = list.filter((n) => n && typeof n === 'object' && midOk(n.id) && !seen.has(n.id) && seen.add(n.id) && str(n.text, 500)).slice(0, PLAN_NOTE_MAX).map((n) => {
+      const at = str(n.at, 40);
+      return { id: n.id, at: /^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(at) ? at : new Date().toISOString(),
+        by: n.by === 'me' || (typeof n.by === 'string' && /^p:[a-z0-9]{1,20}$/.test(n.by)) ? n.by : 'me', name: str(n.name, 80), text: str(n.text, 500) };
+    });
+    if (notes.length) out[id] = notes;
+  }
+  return out;
+}
 /** Erledigt-Stand der To-dos im Ablauf: nur für vorhandene To-do-Punkte. */
 function cleanPlanDone(pd, plan) {
   const ids = new Set(plan.filter((x) => x.todo).map((x) => x.id)), out = {};
@@ -481,7 +498,7 @@ function cleanEvent(inp, existing) {
     venue: cleanVenue(inp.venue),
     team,
     mail: cleanMail(inp.mail),
-    plan, dayStart, planDone: cleanPlanDone(inp.planDone, plan),
+    plan, dayStart, planDone: cleanPlanDone(inp.planDone, plan), planNotes: cleanPlanNotes(inp.planNotes, plan),
     travel: cleanTravel(inp.travel),
     docs: cleanDocs(inp.docs),
     feedback: cleanFeedback(inp.feedback),
@@ -810,7 +827,7 @@ function printHtml(template, db, year, prices) {
   const payload = {
     year, prices, generated: new Date().toISOString(),
     settings: prices ? { ...db.settings, people: [], msgTpls: [] } : { ...db.settings, people: [], msgTpls: [], roles: db.settings.roles.map((r) => ({ ...r, rate: 0, aufbauRate: 0 })), anreiseFee: 0, reportLink: '', loans: [], materials: [], extraIncome: [] },
-    events: prices ? db.events.map((e) => ({ ...e, guests: [], team: [], plan: [], dayStart: {}, planDone: {}, teamLink: null, mail: null, docs: null, feedback: null, sync: null })) : db.events.map((e) => ({ ...e, guests: [], team: [], plan: [], dayStart: {}, planDone: {}, teamLink: null, mail: null, docs: null, feedback: null, sync: null, travel: null, checklist: null, notes: '', invoice: 'offen', dayRate: null, aufbauRate: null, anreiseFee: null, extras: [], contact: { name: '', phone: '', email: '' } })),
+    events: prices ? db.events.map((e) => ({ ...e, guests: [], team: [], plan: [], dayStart: {}, planDone: {}, planNotes: {}, teamLink: null, mail: null, docs: null, feedback: null, sync: null })) : db.events.map((e) => ({ ...e, guests: [], team: [], plan: [], dayStart: {}, planDone: {}, planNotes: {}, teamLink: null, mail: null, docs: null, feedback: null, sync: null, travel: null, checklist: null, notes: '', invoice: 'offen', dayRate: null, aufbauRate: null, anreiseFee: null, extras: [], contact: { name: '', phone: '', email: '' } })),
     blockers: prices ? db.blockers : db.blockers.map((b) => ({ ...b, reason: b.soft ? 'Evtl. belegt' : 'Nicht verfügbar' })),
   };
   const json = JSON.stringify(payload).replace(/</g, '\\u003c');
@@ -1301,6 +1318,19 @@ async function setPlanDone(store, cur, id, val) {
   ev.rev = Number(cur.rev) || 0; ev.updated = cur.updated;
   await store.putEvent(ev);
 }
+/** Kommentar anhängen ({ add: note }) oder löschen ({ del: noteId }). In der Cloud atomar in D1. Gibt false zurück, wenn nichts geändert wurde. */
+async function changePlanNotes(store, cur, itemId, op) {
+  if (store.addPlanNote) return op.add ? store.addPlanNote(cur.id, itemId, op.add, PLAN_NOTE_MAX) : store.delPlanNote(cur.id, itemId, op.del);
+  const pn = JSON.parse(JSON.stringify(cur.planNotes || {})), list = pn[itemId] || [];
+  if (op.add) { if (list.length >= PLAN_NOTE_MAX) return false; list.push(op.add); }
+  else { const i = list.findIndex((n) => n.id === op.del); if (i < 0) return false; list.splice(i, 1); }
+  pn[itemId] = list;
+  const ev = cleanEvent({ ...cur, planNotes: pn }, cur);
+  ev.rev = Number(cur.rev) || 0; ev.updated = cur.updated;
+  await store.putEvent(ev);
+  return true;
+}
+const newNote = (by, name, text) => ({ id: Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6), at: new Date().toISOString(), by, name: str(name, 80), text: str(text, 500) });
 async function teamSession(tl) { const exp = Date.now() + GUEST_SESSION_MS; return exp + '.' + (await hmacText(tl.hash, 'tl1.' + tl.token + '.' + exp)); }
 async function teamSessionOk(tl, s) {
   if (typeof s !== 'string' || s.length > 200) return false;
@@ -1320,10 +1350,12 @@ function teamView(ev, settings, member) {
     me: member ? { id: member.id, name: member.name, pos: member.pos } : null,
     days: [...new Set(plan.map((x) => x.d))].map((d) => ({ d, start: ds[d] || '' })),
     plan: plan.map((x) => ({ id: x.id, d: x.d, t: x.t || '', text: x.text, todo: !!x.todo, who: Lib.planWho(ev, x.who, Lib.meLabel(ev, settings)),
-      mine: !!member && Lib.planFor(x, member), done: !!x.todo && Lib.planDone(ev, x.id) })),
+      mine: !!member && Lib.planFor(x, member), done: !!x.todo && Lib.planDone(ev, x.id),
+      notes: ((ev.planNotes || {})[x.id] || []).map((n) => ({ id: n.id, at: n.at, text: n.text, name: n.by === 'me' ? Lib.meLabel(ev, settings) : n.name || 'Team',
+        own: !!member && n.by === 'p:' + member.id })) })),
   };
 }
-async function teamApi(request, ctx, token, check) {
+async function teamApi(request, ctx, token, check, note) {
   const store = ctx.store;
   const body = await readJson(request).catch(() => ({}));
   const password = typeof body.password === 'string' ? body.password.slice(0, 200) : '';
@@ -1347,6 +1379,25 @@ async function teamApi(request, ctx, token, check) {
   if (!Lib.teamLinkActive(ev)) return fail(410, 'Dieser Team-Link ist abgelaufen. Frag bei der Person nach, die ihn dir geschickt hat.');
   const member = typeof body.member === 'string' && body.member ? (ev.team || []).find((x) => x.id === body.member) || null : null;
   if (body.member && !member) return fail(409, 'Dein Name steht nicht mehr im Team – bitte neu wählen.');
+  if (note) {
+    // Kommentar: nur zu Punkten, für die man zuständig ist; löschen nur eigene
+    if (!member) return fail(400, 'Bitte zuerst deinen Namen wählen.');
+    const item = (ev.plan || []).find((x) => x.id === body.item);
+    if (!item) return fail(404, 'Punkt nicht gefunden – bitte aktualisieren.');
+    if (!Lib.planFor(item, member)) return fail(403, 'Kommentieren kann nur, wer für den Punkt zuständig ist.');
+    let ok;
+    if (body.op === 'del') {
+      const n = ((ev.planNotes || {})[item.id] || []).find((x) => x.id === body.note);
+      if (!n || n.by !== 'p:' + member.id) return fail(403, 'Nur eigene Kommentare lassen sich löschen.');
+      ok = await changePlanNotes(store, ev, item.id, { del: n.id });
+    } else {
+      const text = str(body.text, 500);
+      if (!text) return fail(400, 'Bitte einen Text eingeben.');
+      ok = await changePlanNotes(store, ev, item.id, { add: newNote('p:' + member.id, member.name || member.pos, text) });
+    }
+    if (ok === false) return fail(400, 'Zu diesem Punkt gibt es schon sehr viele Kommentare.');
+    ev = (await store.load()).events.find((e) => e.id === ev.id) || ev;
+  }
   if (check) {
     if (!member) return fail(400, 'Bitte zuerst deinen Namen wählen.');
     const item = (ev.plan || []).find((x) => x.id === body.item && x.todo);
@@ -1378,8 +1429,8 @@ async function shareRoute(request, ctx, url) {
   const p = url.pathname, store = ctx.store;
   const fm = p.match(/^\/kalender\/([A-Za-z0-9_-]{40,64})\.ics$/);
   if (fm && (request.method === 'GET' || request.method === 'HEAD')) return feedRoute(request, ctx, fm[1]);
-  const tm = p.match(/^\/teilen\/tapi\/([A-Za-z0-9_-]{30,64})(\/check)?$/);
-  if (tm && request.method === 'POST') return teamApi(request, ctx, tm[1], !!tm[2]);
+  const tm = p.match(/^\/teilen\/tapi\/([A-Za-z0-9_-]{30,64})(\/check|\/note)?$/);
+  if (tm && request.method === 'POST') return teamApi(request, ctx, tm[1], tm[2] === '/check', tm[2] === '/note');
   const m = p.match(/^\/teilen\/api\/([A-Za-z0-9_-]{30,64})(\/todo|\/check)?$/);
   if (m && request.method === 'POST') {
     const token = m[1], kvKey = 'sharefail:' + token;
@@ -1648,7 +1699,7 @@ async function route(request, ctx) {
       // Schutz vor Überschreiben: Formular von einem älteren Stand (z. B. am Handy parallel geändert)
       if (body.baseRev != null && Number(body.baseRev) !== (Number(cur.rev) || 0) && body.force !== true) return fail(409, 'Dieses Event wurde inzwischen an anderer Stelle geändert.');
       // Häkchen im Ablauf ändern sich nur über /plan-done – ein älteres Formular kann sie nie zurücksetzen
-      const merged = { ...cur, ...body, hotel: { ...cur.hotel, ...(body.hotel || {}) }, contact: { ...cur.contact, ...(body.contact || {}) }, planDone: cur.planDone };
+      const merged = { ...cur, ...body, hotel: { ...cur.hotel, ...(body.hotel || {}) }, contact: { ...cur.contact, ...(body.contact || {}) }, planDone: cur.planDone, planNotes: cur.planNotes };
       const ev = cleanEvent(merged, cur);
       if (!ev) return fail(400, 'Name und gültiges Datum sind nötig');
       await store.putEvent(ev);
@@ -1679,6 +1730,25 @@ async function route(request, ctx) {
     const item = (cur.plan || []).find((x) => x.id === b.item && x.todo);
     if (!item) return fail(404, 'Punkt nicht gefunden – bitte neu laden');
     await setPlanDone(store, cur, item.id, b.done === true ? (cur.planDone || {})[item.id] || { at: new Date().toISOString(), by: '' } : null);
+    const db2 = await store.load();
+    return json({ event: viewEvent(db2.events.find((e) => e.id === cur.id) || cur), ...(await fullData(db2)) });
+  }
+  // Kommentar zu einem Ablauf-Punkt (anhängen oder löschen) – wie Häkchen getrennt vom Formular, Stand (rev) bleibt
+  if ((m = p.match(/^\/api\/events\/([a-v0-9]+)\/plan-note$/)) && method === 'POST') {
+    const db = await store.load();
+    const cur = db.events.find((e) => e.id === m[1]);
+    if (!cur) return fail(404, 'Event nicht gefunden');
+    const b = await readJson(request);
+    const item = (cur.plan || []).find((x) => x.id === b.item);
+    if (!item) return fail(404, 'Punkt nicht gefunden – bitte neu laden');
+    let ok;
+    if (b.op === 'del') ok = await changePlanNotes(store, cur, item.id, { del: String(b.note || '') });
+    else {
+      const text = str(b.text, 500);
+      if (!text) return fail(400, 'Bitte einen Text eingeben.');
+      ok = await changePlanNotes(store, cur, item.id, { add: newNote('me', '', text) });
+    }
+    if (ok === false) return fail(b.op === 'del' ? 404 : 400, b.op === 'del' ? 'Kommentar nicht gefunden' : 'Zu diesem Punkt gibt es schon sehr viele Kommentare.');
     const db2 = await store.load();
     return json({ event: viewEvent(db2.events.find((e) => e.id === cur.id) || cur), ...(await fullData(db2)) });
   }

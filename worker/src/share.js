@@ -7,7 +7,8 @@
  * Alles andere beantwortet core.js in diesem Modus mit 404 – Planerdaten, Preise oder Exporte sind hier nie erreichbar.
  */
 import core from '../../core.js';
-import { eventPutKeepDone, planDonePatch } from './store.mjs';
+import { eventPutKeepDone, planDonePatch, planNoteAdd, planNoteDel } from './store.mjs';
+const changes = (r) => Number((r && (r.meta ? r.meta.changes : r.changes)) || 0) > 0;
 
 function d1ShareStore(DB) {
   const kvGet = async (k) => { const r = await DB.prepare('SELECT v FROM kv WHERE k = ?').bind(k).first(); return r ? JSON.parse(r.v) : null; };
@@ -22,6 +23,9 @@ function d1ShareStore(DB) {
     async putEvent(ev) { await eventPutKeepDone(DB, 'event', ev).run(); },
     // Team-Link: genau ein Häkchen im Ablauf setzen/entfernen (atomar)
     async patchPlanDone(evId, itemId, val) { await planDonePatch(DB, 'event', evId, itemId, val).run(); },
+    // Team-Link: Kommentar zu einem Ablauf-Punkt anhängen/löschen (atomar)
+    async addPlanNote(evId, itemId, note, max) { return changes(await planNoteAdd(DB, 'event', evId, itemId, note, max).run()); },
+    async delPlanNote(evId, itemId, noteId) { return changes(await planNoteDel(DB, 'event', evId, itemId, noteId).run()); },
     async getKv(k) { return kvGet('x:' + k); },
     async putKv(k, v) { await DB.prepare('INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)').bind('x:' + k, JSON.stringify(v)).run(); },
     // Fehlversuch atomar hochzählen (parallele Anfragen können sich nicht gegenseitig überschreiben)

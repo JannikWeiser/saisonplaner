@@ -325,7 +325,8 @@ function renderLeitstand() {
     return `<li class="ls-item ${x.todo ? 'todo' : 'prog'} ${d ? 'done' : ''} ${late(x) ? 'late' : ''}">
       ${x.todo ? `<label class="ls-check"><input type="checkbox" data-ls-done="${x.id}" ${d ? 'checked' : ''} aria-label="${esc(x.text)} erledigt"></label>` : '<span class="ls-dot" aria-hidden="true">◷</span>'}
       <span class="ls-time">${esc(x.t || '–')}</span>
-      <span class="ls-text"><span class="ls-t">${esc(x.text)}</span>${x.who ? `<small class="ls-who ${x.who === 'me' ? 'me' : ''}">${esc(L.planWho(ev, x.who))}</small>` : ''}${d && pd ? `<small class="ls-meta">✓ ${esc(hmText(pd.at))}${pd.by ? ' · ' + esc(pd.by) : ''}</small>` : late(x) ? '<small class="ls-meta late">überfällig</small>' : ''}</span></li>`;
+      <span class="ls-text"><span class="ls-t">${esc(x.text)}</span>${x.who ? `<small class="ls-who ${x.who === 'me' ? 'me' : ''}">${esc(L.planWho(ev, x.who))}</small>` : ''}${d && pd ? `<small class="ls-meta">✓ ${esc(hmText(pd.at))}${pd.by ? ' · ' + esc(pd.by) : ''}</small>` : late(x) ? '<small class="ls-meta late">überfällig</small>' : ''}
+        ${noteBlock(((ev.planNotes || {})[x.id] || []).map((n) => ({ id: n.id, at: n.at, text: n.text, name: n.by === 'me' ? 'Ich' : n.name || 'Team', del: true })), x.id, true)}</span></li>`;
   };
   const chip = (flt, label, n, sub) => `<button type="button" class="ls-chip ${f === flt ? 'on' : ''}" data-ls-f="${esc(flt)}">${esc(label)}${sub ? `<small>${esc(sub)}</small>` : ''}<b class="${n ? '' : 'zero'}">${n ? n : '✓'}</b></button>`;
   body.innerHTML = `<div class="day-head">
@@ -362,6 +363,18 @@ function printDay() {
   const done = () => { document.body.classList.remove('print-day'); box.innerHTML = ''; window.removeEventListener('afterprint', done); };
   window.addEventListener('afterprint', done);
   window.print();
+}
+/** Kommentare unter einem Ablauf-Punkt (Tagesübersicht und Team-Seite gleich aufgebaut). */
+function noteBlock(notes, itemId, canWrite) {
+  const open = S.noteOpen === itemId;
+  return `${notes.length ? `<ul class="ls-notes">${notes.map((n) => `<li><b>${esc(n.name)}</b> <span class="muted">${esc(hmText(n.at))}</span>${n.del ? ` <button type="button" class="link-btn ls-note-del" data-note-del="${esc(n.id)}" data-note-item="${esc(itemId)}" aria-label="Kommentar löschen" title="Kommentar löschen">✕</button>` : ''}<span class="ls-note-t">${esc(n.text)}</span></li>`).join('')}</ul>` : ''}
+    ${canWrite ? (open ? `<form class="ls-note-form" data-note-form="${esc(itemId)}"><input type="text" maxlength="500" placeholder="Kommentar …" aria-label="Kommentar" required><button type="submit" class="btn sm">Senden</button><button type="button" class="link-btn" data-note-close>Abbrechen</button></form>`
+      : `<button type="button" class="link-btn ls-note-add" data-note-open="${esc(itemId)}">+ Kommentar</button>`) : ''}`;
+}
+async function lsNote(evId, body, el) {
+  if (el) el.disabled = true;
+  try { const res = await api('POST', `/api/events/${evId}/plan-note`, body); if (!body.op) S.noteOpen = ''; setData(res); return true; }
+  catch (err) { if (el) el.disabled = false; toast(err.message, true); return false; }
 }
 async function lsToggle(evId, item, on, box) {
   box.disabled = true;
@@ -1962,7 +1975,7 @@ async function saveMailNow() {
   try {
     const res = await api('PUT', '/api/events/' + id, { team: ev.team, mail: ev.mail, plan: ev.plan, dayStart: ev.dayStart });
     const saved = res.event;
-    if (S.form && S.form.id === id) { S.form.team = saved.team; S.form.mail = saved.mail; S.form.plan = saved.plan; S.form.dayStart = saved.dayStart; S.form.planDone = saved.planDone; }
+    if (S.form && S.form.id === id) { S.form.team = saved.team; S.form.mail = saved.mail; S.form.plan = saved.plan; S.form.dayStart = saved.dayStart; S.form.planDone = saved.planDone; S.form.planNotes = saved.planNotes; }
     S.data = res; S.conf = L.conflicts(res.events, res.blockers, null, res.settings);
     const ppl = peopleFromTeam(saved.team.filter((m) => m.name.length >= 3));
     if (ppl) { const r2 = await api('PUT', '/api/settings', { people: ppl }); S.data = r2; S.conf = L.conflicts(r2.events, r2.blockers, null, r2.settings); }
@@ -2815,8 +2828,19 @@ function bind() {
     const f = e.target.closest('[data-ls-f]');
     if (f) { S.lsFilter = S.lsFilter === f.dataset.lsF ? '' : f.dataset.lsF; renderLeitstand(); return; }
     if (e.target.closest('[data-ls-edit]')) { openTeam(S.dayEv); setMailTab('plan'); return; }
+    const no = e.target.closest('[data-note-open]');
+    if (no) { S.noteOpen = no.dataset.noteOpen; renderLeitstand(); $(`[data-note-form="${no.dataset.noteOpen}"] input`)?.focus(); return; }
+    if (e.target.closest('[data-note-close]')) { S.noteOpen = ''; renderLeitstand(); return; }
+    const nd = e.target.closest('[data-note-del]');
+    if (nd) { if (confirm('Kommentar löschen?')) lsNote(S.dayEv, { item: nd.dataset.noteItem, op: 'del', note: nd.dataset.noteDel }, nd); return; }
     if (e.target.closest('[data-ls-text]')) { copyDayText(); return; }
     if (e.target.closest('[data-ls-print]')) printDay();
+  });
+  $('#ls-body').addEventListener('submit', (e) => {
+    const f = e.target.closest('[data-note-form]'); if (!f) return;
+    e.preventDefault();
+    const inp = f.querySelector('input'), text = inp.value.trim();
+    if (text) lsNote(S.dayEv, { item: f.dataset.noteForm, text }, f.querySelector('button[type=submit]'));
   });
   $('#ls-body').addEventListener('change', (e) => {
     const t = e.target;
@@ -2824,7 +2848,7 @@ function bind() {
     else if (t.matches('[data-ls-open]')) { S.lsOpen = t.checked; renderLeitstand(); }
   });
   // „Jetzt/als Nächstes“ und „überfällig“ jede Minute neu – nicht, während ein Dialog offen ist
-  setInterval(() => { if (S.view === 'leitstand' && S.data && !document.querySelector('dialog[open]')) renderLeitstand(); }, 60000);
+  setInterval(() => { if (S.view === 'leitstand' && S.data && !document.querySelector('dialog[open]') && !S.noteOpen) renderLeitstand(); }, 60000);
   $('#week-body').addEventListener('change', (e) => { const t = e.target.closest('[data-tick]'); if (t) tickItem(t.dataset.tick, t.dataset.item, t.checked); });
   let wasMobile = isMobile();
   window.addEventListener('resize', () => { if (isMobile() !== wasMobile) { wasMobile = isMobile(); render(); } });
@@ -3040,7 +3064,7 @@ function bind() {
       notes: o.feedback && o.feedback.better ? `Vom letzten Mal (${y0}): ${o.feedback.better}` + (o.notes ? '\n\n' + o.notes : '') : o.notes,
       hotel: { ...o.hotel, from: sh(o.hotel.from), to: sh(o.hotel.to) },
       team: (o.team || []).map((m) => ({ ...m, from: sh(m.from), to: sh(m.to) })),
-      plan: (o.plan || []).map((x) => ({ ...x, d: sh(x.d) })), planDone: {},
+      plan: (o.plan || []).map((x) => ({ ...x, d: sh(x.d) })), planDone: {}, planNotes: {},
       dayStart: Object.fromEntries(Object.entries(o.dayStart || {}).map(([d, t]) => [sh(d), t])),
       mail: o.mail ? { ...o.mail, resultsLink: '', subject: yr(o.mail.subject), greeting: yr(o.mail.greeting), intro: yr(o.mail.intro),
         custom: Object.fromEntries(Object.entries(o.mail.custom || {}).map(([k, v]) => [k, yr(v)])) } : null,

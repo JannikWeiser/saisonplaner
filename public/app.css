@@ -1141,3 +1141,15 @@ body.privat #fs-role:not(.reveal) > legend::after { content: " · Beträge verbo
 .plan-top .btn-row { flex-wrap: nowrap; justify-content: flex-end; flex: none; }
 .plan-top p { flex: 1; }
 .ls-who.me { background: var(--zusage-soft, var(--ok-soft)); color: var(--ok); }
+
+/* Kommentare zu Ablauf-Punkten (Tagesübersicht und Team-Seite) */
+.ls-notes { list-style: none; margin: 6px 0 0; padding: 0 0 0 10px; border-left: 2px solid var(--border); display: grid; gap: 4px; }
+.ls-notes li { font-size: 13px; line-height: 1.35; }
+.ls-notes .muted { font-size: 11.5px; }
+.ls-note-t { display: block; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ls-note-del { font-size: 11px; opacity: .5; padding: 0 2px; }
+.ls-note-del:hover { opacity: 1; color: var(--danger); }
+.ls-note-add { display: block; width: max-content; margin-top: 2px; font-size: 12.5px; }
+@media (hover: hover) { .ls-item:not(:hover):not(:focus-within) .ls-note-add { opacity: 0; } }
+.ls-note-form { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+.ls-note-form input { flex: 1 1 180px; min-width: 0; height: 34px; }

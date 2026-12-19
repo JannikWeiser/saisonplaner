@@ -18,12 +18,13 @@ export async function tenantOf(email) {
 }
 
 /**
- * Event speichern, die Häkchen im Ablauf (planDone) aber aus der Datenbank übernehmen: Sie ändern sich nur über planDonePatch.
+ * Event speichern, Häkchen (planDone) und Kommentare (planNotes) im Ablauf aber aus der Datenbank übernehmen: Sie ändern sich nur über planDonePatch/planNoteAdd/planNoteDel.
  * Ein gleichzeitig gespeichertes Formular (oder eine Gast-Checkliste) kann so kein Häkchen verlieren. Ein neues Event behält sein planDone.
  * Ein einziger SQL-Befehl, also atomar.
  */
 export const eventPutKeepDone = (DB, kind, ev) => DB.prepare(`INSERT OR REPLACE INTO items (kind, id, data) VALUES (?1, ?2,
-  json_set(?3, '$.planDone', json(COALESCE((SELECT json_extract(data, '$.planDone') FROM items WHERE kind = ?1 AND id = ?2), json_extract(?3, '$.planDone'), '{}'))))`)
+  json_set(?3, '$.planDone', json(COALESCE((SELECT json_extract(data, '$.planDone') FROM items WHERE kind = ?1 AND id = ?2), json_extract(?3, '$.planDone'), '{}')),
+    '$.planNotes', json(COALESCE((SELECT json_extract(data, '$.planNotes') FROM items WHERE kind = ?1 AND id = ?2), json_extract(?3, '$.planNotes'), '{}'))))`)
   .bind(kind, ev.id, JSON.stringify(ev));
 /** Ein Häkchen setzen (val) oder entfernen (null) – atomar, ohne das restliche Event anzufassen. */
 export function planDonePatch(DB, kind, evId, itemId, val) {
@@ -34,6 +35,23 @@ export function planDonePatch(DB, kind, evId, itemId, val) {
     ? DB.prepare(`UPDATE items SET data = json_set(${base}, ?3, json(?4)) WHERE kind = ?1 AND id = ?2`).bind(kind, evId, path, JSON.stringify(val))
     : DB.prepare(`UPDATE items SET data = json_remove(${base}, ?3) WHERE kind = ?1 AND id = ?2`).bind(kind, evId, path);
 }
+
+/** Kommentar anhängen – atomar, nur solange der Punkt weniger als max Kommentare hat. Gibt die Anzahl geänderter Zeilen zurück (über .run()). */
+export function planNoteAdd(DB, kind, evId, itemId, note, max) {
+  if (!/^[a-z0-9]{1,20}$/.test(itemId)) throw new Error('Ungültiger Punkt');
+  const path = `$.planNotes."${itemId}"`;
+  const base = `json_set(json_set(data, '$.planNotes', json(COALESCE(json_extract(data, '$.planNotes'), '{}'))), ?3, json(COALESCE(json_extract(data, ?3), '[]')))`;
+  return DB.prepare(`UPDATE items SET data = json_insert(${base}, ?4, json(?5)) WHERE kind = ?1 AND id = ?2 AND COALESCE(json_array_length(data, ?3), 0) < ?6`)
+    .bind(kind, evId, path, path + '[#]', JSON.stringify(note), max);
+}
+/** Kommentar löschen – atomar; ohne passenden Kommentar bleibt alles unverändert. */
+export function planNoteDel(DB, kind, evId, itemId, noteId) {
+  if (!/^[a-z0-9]{1,20}$/.test(itemId) || !/^[a-z0-9]{1,20}$/.test(noteId)) throw new Error('Ungültiger Kommentar');
+  const path = `$.planNotes."${itemId}"`;
+  const sel = `(SELECT '${'$'}.planNotes."${itemId}"[' || key || ']' FROM json_each(items.data, ?3) WHERE json_extract(value, '$.id') = ?4 LIMIT 1)`;
+  return DB.prepare(`UPDATE items SET data = json_remove(data, ${sel}) WHERE kind = ?1 AND id = ?2 AND EXISTS ${sel}`).bind(kind, evId, path, noteId);
+}
+const changes = (r) => Number((r && (r.meta ? r.meta.changes : r.changes)) || 0) > 0;
 
 const TENANT_RX = /^t_[0-9a-f]{32}$/;
 
@@ -57,6 +75,8 @@ export function d1Store(DB, tenant = '') {
     },
     async putEvent(ev) { cache = null; await eventPutKeepDone(DB, EV, ev).run(); },
     async patchPlanDone(evId, itemId, val) { cache = null; await planDonePatch(DB, EV, evId, itemId, val).run(); },
+    async addPlanNote(evId, itemId, note, max) { cache = null; return changes(await planNoteAdd(DB, EV, evId, itemId, note, max).run()); },
+    async delPlanNote(evId, itemId, noteId) { cache = null; return changes(await planNoteDel(DB, EV, evId, itemId, noteId).run()); },
     async delEvent(id) { cache = null; await DB.prepare('DELETE FROM items WHERE kind = ? AND id = ?').bind(EV, id).run(); },
     async putBlocker(b) { cache = null; await itemPut(BL, b).run(); },
     async delBlocker(id) { cache = null; await DB.prepare('DELETE FROM items WHERE kind = ? AND id = ?').bind(BL, id).run(); },
