@@ -260,15 +260,16 @@
           <p class="muted small">Jedes Event (Zusage oder Anfrage) bekommt automatisch die Liste seiner Rolle; Rollen ohne Punkte bekommen keine. Fristen sind Spätestens-Termine ab dem ersten Wettkampftag (WK) oder dem Meldeschluss und wandern mit, wenn sich das Event verschiebt. Änderungen gelten für alle Checklisten, die du noch nicht angefasst hast. Termine (z. B. Briefing) kommen erst mit festem Datum in den Kalender.</p>
           <div class="seg" id="tpl-seg"></div>
           <div class="seg tpl-kind" id="tpl-kind"><button type="button" data-k="prep" class="on">Vorbereitung (Fristen)</button><button type="button" data-k="day">Wettkampftag (Ablauf)</button></div>
+          <div class="seg" id="dtpl-disc"></div>
           <div id="dtpl-pane" hidden>
-            <div class="seg" id="dtpl-disc"></div>
-            <p class="muted small">Punkte für den Ablauf des ersten Wettkampftags – je Rolle und zusätzlich je Disziplin (aus dem Feld Disziplin des Events, sonst aus dem Namen). Im Event unter Team &amp; Nachrichten → Ablauf mit „Vorlage … einfügen“ übernehmen. ☐ = To-do, ◷ = Programmpunkt. Zeit fest, in Minuten zum Beginn (−60 = eine Stunde vorher) oder <b>vor / nach jeder Runde</b>: kommt automatisch direkt vor bzw. hinter jede Qualifikation, jedes Halbfinale und Finale im Ablauf. Punkte mit „nächste Runde“ entfallen nach einem Finale.</p>
+            <p class="muted small">Punkte für den Ablauf des ersten Wettkampftags – je Rolle und zusätzlich je Disziplin (aus dem Feld Disziplin des Events, sonst aus dem Namen). Im Event unter Team &amp; Nachrichten → Ablauf mit „Vorlage … einfügen“ übernehmen. ☐ = To-do, ◷ = Programmpunkt. Zeit fest, in Minuten zum Beginn (−60 = eine Stunde vorher) oder <b>vor / nach jeder Runde</b>: kommt automatisch direkt vor bzw. hinter jede Qualifikation, jedes Halbfinale und Finale im Ablauf; <b>nach jedem Finale</b> nur hinter Finals. Punkte mit „nächste Runde“ entfallen nach einem Finale.</p>
             <p class="muted small" id="dtpl-empty" hidden>Noch keine Punkte für den Wettkampftag dieser Rolle.</p>
             <div id="dtpl-list"></div>
             <datalist id="dl-pos-tpl"></datalist>
             <div class="btn-row"><button type="button" class="btn ghost" id="dtpl-add">+ Punkt</button></div>
           </div>
           <div id="ptpl-pane">
+          <p class="muted small" id="ptpl-disc-hint" hidden>Diese Punkte kommen automatisch zur Checkliste der Rolle dazu, wenn das Event diese Disziplin hat (aus dem Feld Disziplin, sonst aus dem Namen) – nur bei Rollen, die selbst eine Checkliste haben. Gilt für neue Checklisten.</p>
           <p class="muted small" id="tpl-empty" hidden>Noch keine Punkte für diese Rolle. Mit „+ Punkt“ anlegen, z. B. „Fahrkarte buchen – 21 Tage vor dem Wettkampf“.</p>
           <table class="tpl-table" id="tpl-table"></table>
           <div class="btn-row">

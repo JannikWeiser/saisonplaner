@@ -21,12 +21,13 @@ assert.deepStrictEqual(L.planDiscs({ name: 'Cup' }), []);
 assert.deepStrictEqual(L.dayTplKeys({ role: 'jury', name: 'Speed-Cup' }), ['jury', 'disc-all', 'disc-S']);
 
 // ---------- Vorbelegung: ohne Eintrag „Ergebnislisten veröffentlichen“, geleert = leer
-assert.strictEqual(L.dayTplOf({}, 'disc-all')[0].text, 'Ergebnislisten veröffentlichen');
-assert.strictEqual(L.dayTplOf({}, 'disc-all')[0].mode, 'round');
+assert.strictEqual(L.dayTplOf({}, 'disc-all')[1].text, 'Ergebnislisten veröffentlichen');
+assert.strictEqual(L.dayTplOf({}, 'disc-all')[1].mode, 'round');
 assert.deepStrictEqual(L.dayTplOf({ 'disc-all': [] }, 'disc-all'), []);
 // Entscheidung Inhaber (19.12.): Bouldern und Lead vorbelegt mit Startlisten/Tablets vor und nach jeder Runde; Speed nicht
 assert.deepStrictEqual(L.dayTplOf({}, 'disc-B').map((x) => [x.mode, x.text]), [['before', 'Startlisten und Tablets verteilen'], ['round', 'Startlisten und Tablets einsammeln']]);
-assert.deepStrictEqual(L.dayTplOf({}, 'disc-L').map((x) => x.mode), ['before', 'round']);
+// Lead zusätzlich (19.12.): Topos-Hinweis vor jeder Runde
+assert.deepStrictEqual(L.dayTplOf({}, 'disc-L').map((x) => [x.mode, x.text]), [['before', 'Topos veröffentlichen (Quali vor dem Start, Halbfinale/Finale erst nach der Besichtigung)'], ['before', 'Startlisten und Tablets verteilen'], ['round', 'Startlisten und Tablets einsammeln']]);
 assert.deepStrictEqual(L.dayTplOf({}, 'disc-S'), []);
 assert.deepStrictEqual(L.dayTplOf({ 'disc-B': [] }, 'disc-B'), [], 'geleerte Bouldern-Vorlage bleibt leer');
 
@@ -34,7 +35,7 @@ assert.deepStrictEqual(L.dayTplOf({ 'disc-B': [] }, 'disc-B'), [], 'geleerte Bou
 let k = 0; const nid = () => 'n' + (++k);
 const ev = { role: 'jury', name: 'DM Bouldern' };
 // Mechanik-Tests mit „Alle Disziplinen“ = nur Ergebnislisten (die volle Vorbelegung prüfen eigene Tests weiter unten)
-const ERG = { 'disc-all': [L.dayTplOf({}, 'disc-all')[0]] };
+const ERG = { 'disc-all': [L.dayTplOf({}, 'disc-all')[1]] };
 const tpls = { ...ERG, 'disc-B': [{ text: 'Wertungszettel einsammeln', todo: true, mode: 'round', pos: 'Ich' }, { text: 'Fest', mode: 'fix', t: '08:00' }] };
 const plan = [
   { id: 'a', d: '2027-03-06', t: '09:00', text: 'Qualifikation Damen' },
@@ -52,9 +53,9 @@ assert.strictEqual(L.addRoundFollowers(plan, ev, tpls, nid, ['c']).n, 2, 'nur di
 assert.strictEqual(L.addRoundFollowers(plan, { role: 'jury', name: 'Lead Cup' }, { ...tpls, 'disc-L': [] }, nid).n, 2, 'Bouldern-Punkte nicht bei Lead');
 // Vor und nach der Runde, mit Vorbelegung (Lead): verteilen → Runde → Ergebnislisten, einsammeln; Anzeige „davor“
 r = L.addRoundFollowers([plan[0]], { role: 'jury', name: 'Lead Cup' }, ERG, nid);
-assert.deepStrictEqual(r.plan.map((x) => x.text), ['Startlisten und Tablets verteilen', 'Qualifikation Damen', 'Ergebnislisten veröffentlichen', 'Startlisten und Tablets einsammeln']);
+assert.deepStrictEqual(r.plan.map((x) => x.text.split(' ')[0]), ['Topos', 'Startlisten', 'Qualifikation', 'Ergebnislisten', 'Startlisten']);
 assert.deepStrictEqual([r.plan[0].before, r.plan[0].t, L.planTime(r.plan[0])], ['a', '09:00', 'davor']);
-assert.deepStrictEqual(r.plan.slice().reverse().sort(L.planSort).map((x) => (x.before ? 'davor' : x.after ? 'danach' : 'Runde')), ['davor', 'Runde', 'danach', 'danach'], 'Sortierung davor → Runde → danach');
+assert.deepStrictEqual(r.plan.slice().reverse().sort(L.planSort).map((x) => (x.before ? 'davor' : x.after ? 'danach' : 'Runde')), ['davor', 'davor', 'Runde', 'danach', 'danach'], 'Sortierung davor → Runde → danach');
 assert.deepStrictEqual(r.plan.slice().sort(L.planSort).map((x) => x.text), r.plan.map((x) => x.text), 'Sortierung behält die Reihenfolge der Vorlage');
 assert.strictEqual(L.addRoundFollowers(r.plan, { role: 'jury', name: 'Lead Cup' }, ERG, nid).n, 0, 'davor nie doppelt');
 // Nachträglich ergänzt: neue Danach-Punkte hinter die vorhandenen (Ergebnislisten bleiben vorn)
@@ -65,21 +66,24 @@ const own = [...old, { id: 'own', d: '2027-03-06', t: '09:00', text: 'Eigener Pu
 assert.deepStrictEqual(L.addRoundFollowers(own, { role: 'jury', name: 'Lead Cup' }, {}, nid).plan.filter((x) => x.after).map((x) => x.text),
   ['Ergebnislisten veröffentlichen', 'Einspruchsfrist beachten', 'Startliste nächste Runde erstellen', 'Startlisten und Tablets einsammeln', 'Eigener Punkt']);
 const kept = [plan[0], { id: 'z', d: '2027-03-06', t: '09:00', text: 'Startlisten und Tablets einsammeln', todo: true, after: 'a' }, { id: 'y', d: '2027-03-06', t: '09:00', text: 'Ergebnislisten veröffentlichen', todo: true, after: 'a' }];
-assert.deepStrictEqual(L.addRoundFollowers(kept, { role: 'jury', name: 'Lead Cup' }, { 'disc-all': [L.dayTplOf({}, 'disc-all')[0]], 'disc-L': L.dayTplOf({}, 'disc-L').filter((x) => x.mode === 'round') }, nid).plan.map((x) => x.id), ['a', 'z', 'y'], 'ohne neue Punkte bleibt die eigene Reihenfolge');
+assert.deepStrictEqual(L.addRoundFollowers(kept, { role: 'jury', name: 'Lead Cup' }, { 'disc-all': [L.dayTplOf({}, 'disc-all')[1]], 'disc-L': L.dayTplOf({}, 'disc-L').filter((x) => x.mode === 'round') }, nid).plan.map((x) => x.id), ['a', 'z', 'y'], 'ohne neue Punkte bleibt die eigene Reihenfolge');
 // Davor/Danach kleben an ihrer Runde, auch wenn zur selben Uhrzeit noch etwas anderes steht
 const mixed = [...r.plan, { id: 'iso', d: '2027-03-06', t: '09:00', text: 'Isoschluss' }].reverse();
-assert.deepStrictEqual(L.planOrder(mixed).map((x) => x.text.split(' ')[0]), ['Isoschluss', 'Startlisten', 'Qualifikation', 'Startlisten', 'Ergebnislisten']);
+assert.deepStrictEqual(L.planOrder(mixed).map((x) => x.text.split(' ')[0]), ['Isoschluss', 'Startlisten', 'Topos', 'Qualifikation', 'Startlisten', 'Ergebnislisten']);
 assert.deepStrictEqual(L.planOrder([{ id: 'w', d: '2027-03-06', t: '08:00', text: 'Waise', after: 'weg' }]).length, 1, 'Punkt ohne Runde bleibt stehen');
 assert.ok(!L.isRound({ text: 'Finale', before: 'x' }), 'Davor-Punkt ist keine Runde');
 assert.strictEqual(L.addRoundFollowers(plan, { role: 'jury', name: 'Speed Cup' }, ERG, nid).n, 2, 'Speed: nur Ergebnislisten');
 // Volle Vorbelegung „Alle Disziplinen“ (Entscheidung Inhaber 19.12.): Ergebnislisten, Einspruchsfrist, Startliste nächste Runde – letzteres nicht nach einem Finale
-assert.deepStrictEqual(L.dayTplOf({}, 'disc-all').map((x) => [x.mode, x.text]), [['round', 'Ergebnislisten veröffentlichen'], ['round', 'Einspruchsfrist beachten'], ['round', 'Startliste nächste Runde erstellen']]);
+// Dazu (19.12.): „Uhr prüfen“ vor jeder Runde, „Ergebnisse finalisieren“ nach jedem Finale
+assert.deepStrictEqual(L.dayTplOf({}, 'disc-all').map((x) => [x.mode, x.text]), [['before', 'Uhr prüfen'], ['round', 'Ergebnislisten veröffentlichen'], ['round', 'Einspruchsfrist beachten'], ['round', 'Startliste nächste Runde erstellen'], ['final', 'Ergebnisse finalisieren']]);
 const full = L.addRoundFollowers([...plan, { id: 'h', d: '2027-03-06', t: '13:00', text: 'Halbfinale' }, { id: 'f', d: '2027-03-06', t: '18:00', text: 'Finale U15, im Anschluss U17' }], { role: 'jury', name: 'Speed Cup' }, {}, nid);
 const after = (id) => full.plan.filter((x) => x.after === id).map((x) => x.text);
 assert.deepStrictEqual(after('a'), ['Ergebnislisten veröffentlichen', 'Einspruchsfrist beachten', 'Startliste nächste Runde erstellen']);
 assert.deepStrictEqual(after('h'), ['Ergebnislisten veröffentlichen', 'Einspruchsfrist beachten', 'Startliste nächste Runde erstellen'], 'Halbfinale ist kein Finale');
-assert.deepStrictEqual(after('c'), ['Ergebnislisten veröffentlichen', 'Einspruchsfrist beachten'], 'nach dem Finale keine nächste Runde');
-assert.deepStrictEqual(after('f'), ['Ergebnislisten veröffentlichen', 'Einspruchsfrist beachten']);
+assert.deepStrictEqual(after('c'), ['Ergebnislisten veröffentlichen', 'Einspruchsfrist beachten', 'Ergebnisse finalisieren'], 'nach dem Finale keine nächste Runde, aber finalisieren');
+assert.deepStrictEqual(after('f'), ['Ergebnislisten veröffentlichen', 'Einspruchsfrist beachten', 'Ergebnisse finalisieren']);
+assert.ok(!after('h').includes('Ergebnisse finalisieren') && !after('a').includes('Ergebnisse finalisieren'), 'finalisieren nur nach Finals');
+assert.deepStrictEqual(full.plan.filter((x) => x.before === 'f').map((x) => x.text), ['Uhr prüfen']);
 r = L.addRoundFollowers(plan, ev, tpls, nid);
 assert.strictEqual(L.addRoundFollowers(plan, ev, { 'disc-all': [], 'disc-B': [] }, nid).n, 0, 'geleerte Vorbelegung');
 // Sortierung: Danach-Punkt direkt hinter der Runde mit gleicher Uhrzeit, Anzeige „danach“

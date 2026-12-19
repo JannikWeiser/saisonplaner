@@ -494,11 +494,33 @@
     return r ? r.name : '';
   }
 
+  // Vorbereitung je Disziplin: Vorbelegung, solange man die Disziplin-Vorlage nicht selbst geändert hat (alle am Vorabend)
+  const VA = (id, text) => T(id, text, 'wk', -1);
+  const PREP_DISC_DEFAULT = {
+    'disc-B': [VA('pb1', 'Bouldercheck'), VA('pb2', 'Positionen Kameras prüfen')],
+    'disc-L': [VA('pl1', 'Routentopos prüfen'), VA('pl2', 'Positionen Kameras prüfen')],
+    'disc-S': [VA('ps1', 'Route checken'), VA('ps2', 'Autobelays prüfen'), VA('ps3', 'Zeitmessung und Fehlstart-Erkennung testen'), VA('ps4', 'Positionen Kameras prüfen')],
+  };
+  /** Vorbereitungs-Vorlage einer Disziplin (gespeichert oder Vorbelegung). */
+  function prepTplOf(checklists, k) {
+    if (checklists && Array.isArray(checklists[k])) return checklists[k];
+    return PREP_DISC_DEFAULT[k] || [];
+  }
+  /** Punkte einer neuen Checkliste: Vorlage der Rolle, dazu die Disziplin-Punkte – nur wenn die Rolle selbst Punkte hat. */
+  function checklistTemplate(settings, key, ev) {
+    const cls = (settings && settings.checklists) || DEFAULT_CHECKLISTS;
+    const own = (key && cls[key]) || [];
+    if (!own.length) return [];
+    const seen = new Set(own.map((t) => t.id));
+    const extra = ['disc-all', ...planDiscs(ev || {}).map((d) => 'disc-' + d)].flatMap((k) => prepTplOf(cls, k))
+      .filter((t) => t && t.text && !seen.has(t.id) && seen.add(t.id));
+    return [...own, ...extra];
+  }
   /** Checkliste eines Events: gespeicherte Liste oder (noch unberührt) frisch aus der Vorlage seiner Rolle. Sonst null. */
   function checklistOf(ev, settings) {
     if (ev.checklist && Array.isArray(ev.checklist.items)) return ev.checklist;
     if (ev.status === 'info' || !hasTemplate(settings, ev.role)) return null;
-    const tpl = ((settings && settings.checklists) || DEFAULT_CHECKLISTS)[ev.role] || [];
+    const tpl = checklistTemplate(settings, ev.role, ev);
     if (!tpl.length) return null; // Rolle ohne Vorlagen-Punkte: keine automatische Liste
     return { template: ev.role, virtual: true, items: tpl.map((t) => Object.assign({}, t, { done: false, date: '' })) };
   }
@@ -856,9 +878,11 @@
   // Vorbelegung, solange man die Disziplin-Vorlage nicht selbst geändert hat
   const roundTodo = (id, text, mode) => ({ id, text, todo: true, mode, t: '', off: 0, pos: '' });
   const DAY_DISC_DEFAULT = {
-    'disc-all': [roundTodo('erg1', 'Ergebnislisten veröffentlichen', 'round'), roundTodo('ein1', 'Einspruchsfrist beachten', 'round'), roundTodo('stn1', 'Startliste nächste Runde erstellen', 'round')],
+    'disc-all': [roundTodo('uhr1', 'Uhr prüfen', 'before'), roundTodo('erg1', 'Ergebnislisten veröffentlichen', 'round'), roundTodo('ein1', 'Einspruchsfrist beachten', 'round'),
+      roundTodo('stn1', 'Startliste nächste Runde erstellen', 'round'), roundTodo('fin1', 'Ergebnisse finalisieren', 'final')],
     'disc-B': [roundTodo('stv1', 'Startlisten und Tablets verteilen', 'before'), roundTodo('ste1', 'Startlisten und Tablets einsammeln', 'round')],
-    'disc-L': [roundTodo('stv1', 'Startlisten und Tablets verteilen', 'before'), roundTodo('ste1', 'Startlisten und Tablets einsammeln', 'round')],
+    'disc-L': [roundTodo('top1', 'Topos veröffentlichen (Quali vor dem Start, Halbfinale/Finale erst nach der Besichtigung)', 'before'),
+      roundTodo('stv1', 'Startlisten und Tablets verteilen', 'before'), roundTodo('ste1', 'Startlisten und Tablets einsammeln', 'round')],
   };
   /** Vorlagen-Schlüssel, die für ein Event gelten: Rolle, alle Disziplinen, die eigenen Disziplinen. */
   /** Vorlage zu einem Schlüssel; „Alle Disziplinen“ ohne eigenen Eintrag = Vorbelegung. */
@@ -870,12 +894,13 @@
    */
   function addRoundFollowers(plan, ev, dayTpls, newId, roundIds) {
     const all = dayTplKeys(ev).flatMap((k) => dayTplOf(dayTpls, k)).filter((x) => x.text);
-    const pre = all.filter((x) => x.mode === 'before'), post = all.filter((x) => x.mode === 'round');
+    const pre = all.filter((x) => x.mode === 'before'), post = all.filter((x) => x.mode === 'round' || x.mode === 'final');
     const out = [];
     let n = 0;
     const has = (rel, id, text) => plan.some((y) => y[rel] === id && y.text === text) || out.some((y) => y[rel] === id && y.text === text);
     // „nächste Runde“ gibt es nach einem Finale nicht
-    const fits = (x, it) => !(FINAL_RE.test(String(x.text || '').trim()) && /nächste runde/i.test(it.text));
+    // „nach jedem Finale“ nur hinter Finals
+    const fits = (x, it) => { const fin = FINAL_RE.test(String(x.text || '').trim()); return it.mode === 'final' ? fin : !(fin && /nächste runde/i.test(it.text)); };
     const make = (x, it, rel) => { n++; return { id: newId(), d: x.d, t: x.t || '', text: it.text, todo: !!it.todo, who: /^ich$/i.test(it.pos || '') ? 'me' : it.pos ? 'pos:' + it.pos : '', [rel]: x.id }; };
     // Kommen Danach-Punkte dazu, steht der Danach-Block der Runde in Vorlagen-Reihenfolge; eigene Punkte bleiben dahinter
     let wait = null;
@@ -1244,7 +1269,7 @@ ${team.length ? `<h2>Team</h2><table class="dp-team"><tbody>${team.map((m) => `<
     fmt, fmtY, fmtWd, fmtRange, holidays, easter,
     isActive, firstDay, lastDay, eventDays, roleName, findRole, money, euro, conflicts, worstLevel,
     eventsInYear, sortEvents, weekendKey,
-    DEFAULT_CHECKLISTS, CHECKLIST_NAMES, CUSTOM_ROLE_RX, ROLE_MAX, hasTemplate, checklistName, terminOpen, weekendStreak, myRoom, featureOn,
+    DEFAULT_CHECKLISTS, CHECKLIST_NAMES, CUSTOM_ROLE_RX, ROLE_MAX, hasTemplate, checklistName, prepTplOf, checklistTemplate, PREP_DISC_DEFAULT, terminOpen, weekendStreak, myRoom, featureOn,
     seasonStats, EXTRA_STATUS, cleanExtraIncome, extraIn, MAIL_SECTIONS, TEAM_POSITIONS, MAIL_DEFAULTS, mailSections, mailDefaults, mailRules, officialMail, teamSorted, nights, MSG_DEFAULTS, MSG_VARS, templateMsg, planLines, addMinutes, offText, planSort, planOrder, planTime, ROUND_RE, isRound, planDiscs, DAY_DISC, DAY_DISC_DEFAULT, dayTplOf, dayTplKeys, addRoundFollowers, planDayItems, planWho, planFor, planDone, meLabel, planDayText, planDayPrint, pdfLines, parseSchedule, scheduleDays, teamLinkUntil, teamLinkActive,
     materialWindow, materialConflicts, eventMaterial, packDue, backDue, invoiceDue, loansDue,
     TIME_RE, CAL_DEFAULTS, calendarDays, venueText, venueMaps, mapsLink,

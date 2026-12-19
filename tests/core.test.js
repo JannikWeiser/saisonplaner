@@ -1,6 +1,8 @@
 const core = require('../core.js');
 const assert = require('node:assert');
 let db = core.normalizeDb({}); const kv = new Map();
+// Prüft die Rollen-Vorlagen: Vorbereitung je Disziplin (Lead) ausdrücklich leer – die prüft prepdisc.test.js
+db.settings.checklists['disc-L'] = [];
 const store = {
   async load() { return db; }, async putEvent(e) { const i = db.events.findIndex((x) => x.id === e.id); if (i >= 0) db.events[i] = e; else db.events.push(e); },
   async delEvent(id) { db.events = db.events.filter((e) => e.id !== id); }, async putBlocker() {}, async delBlocker() {},

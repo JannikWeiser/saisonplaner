@@ -98,7 +98,8 @@ function normalizeSettingsInner(s) {
     checklists: Object.fromEntries([...Object.keys(Lib.DEFAULT_CHECKLISTS), ...roles.filter((r) => r.custom).map((r) => r.id)].map((k) => {
       const list = s.checklists && Array.isArray(s.checklists[k]) ? s.checklists[k] : d.checklists[k] || [];
       return [k, cleanItems(list, true)];
-    })),
+    }).concat(Lib.DAY_DISC.filter(([k]) => s.checklists && Array.isArray(s.checklists[k])).map(([k]) => [k, cleanItems(s.checklists[k], true)]))),
+    // ↑ Vorbereitung je Disziplin (disc-all, disc-B …) nur, wenn selbst gespeichert – sonst gilt die Vorbelegung (Lib.prepTplOf)
     // Wettkampftag-Vorlage je Rolle (Ablauf-Punkte); nur Rollen, die es gibt
     // dazu je Disziplin (disc-all, disc-B …); ohne Eintrag gilt die Vorbelegung (Lib.dayTplOf), eine geleerte Disziplin bleibt als [] stehen
     dayTpls: Object.fromEntries([...Object.keys(Lib.DEFAULT_CHECKLISTS), ...roles.filter((r) => r.custom).map((r) => r.id), ...Lib.DAY_DISC.map(([k]) => k)]
@@ -106,12 +107,12 @@ function normalizeSettingsInner(s) {
   };
 }
 
-/** Wettkampftag-Vorlage: { id, text, todo, mode: 'fix'|'rel'|'round'|'before', t, off, pos } – höchstens 100 Punkte. 'round' = direkt nach, 'before' = direkt vor jeder Runde. */
+/** Wettkampftag-Vorlage: { id, text, todo, mode: 'fix'|'rel'|'round'|'before'|'final', t, off, pos } – höchstens 100 Punkte. 'round' = direkt nach, 'before' = direkt vor jeder Runde, 'final' = nach jedem Finale. */
 function cleanDayTpl(list) {
   return (Array.isArray(list) ? list : []).filter((x) => x && typeof x === 'object').slice(0, 100).map((x) => {
     const rel = x.mode === 'rel', o = Number(x.off);
     return { id: midOk(x.id) ? x.id : Math.random().toString(36).slice(2, 10), text: str(x.text, 300), todo: x.todo === true,
-      mode: rel ? 'rel' : x.mode === 'round' || x.mode === 'before' ? x.mode : 'fix', t: !rel && TIME_RE.test(x.t) ? x.t : '', off: rel && Number.isFinite(o) ? Math.max(-720, Math.min(720, Math.round(o))) : 0, pos: str(x.pos, 80) };
+      mode: rel ? 'rel' : ['round', 'before', 'final'].includes(x.mode) ? x.mode : 'fix', t: !rel && TIME_RE.test(x.t) ? x.t : '', off: rel && Number.isFinite(o) ? Math.max(-720, Math.min(720, Math.round(o))) : 0, pos: str(x.pos, 80) };
   }).filter((x) => x.text);
 }
 

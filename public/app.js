@@ -1484,7 +1484,13 @@ function renderTemplates() {
   if (!roles.some((r) => r.id === S.tplKey)) S.tplKey = roles[0].id;
   $('#tpl-seg').innerHTML = roles.map((r) => `<button type="button" data-t="${r.id}" class="${r.id === S.tplKey ? 'on' : ''}">${esc(r.name || 'Neue Rolle')}</button>`).join('');
   $('#settings-bar').classList.toggle('dirty', !!(S.setDirty || S.tplDirty));
-  const list = S.tpl[S.tplKey] = S.tpl[S.tplKey] || [];
+  const pk = ptKey();
+  if (!Array.isArray(S.tpl[pk])) S.tpl[pk] = JSON.parse(JSON.stringify(S.dtplDisc ? L.prepTplOf(S.tpl, pk) : []));
+  const list = S.tpl[pk];
+  renderDiscSeg();
+  $('#tpl-empty').textContent = S.dtplDisc ? 'Noch keine Punkte für diese Disziplin.' : 'Noch keine Punkte für diese Rolle. Mit „+ Punkt“ anlegen, z. B. „Fahrkarte buchen – 21 Tage vor dem Wettkampf“.';
+  $('#tpl-reset').hidden = !!S.dtplDisc;
+  $('#ptpl-disc-hint').hidden = !S.dtplDisc;
   $('#tpl-empty').hidden = list.length > 0;
   $('#tpl-table').hidden = !list.length;
   $('#tpl-table').innerHTML = '<thead><tr><th>Aufgabe</th><th>Spätestens / Zeitraum ab</th><th>Termin (Uhrzeit)</th><th></th></tr></thead><tbody>' +
@@ -1497,22 +1503,26 @@ function renderTemplates() {
         <td class="tpl-move"><button type="button" class="icon-btn" data-mv="-1" title="Nach oben" aria-label="Nach oben">↑</button><button type="button" class="icon-btn" data-mv="1" title="Nach unten" aria-label="Nach unten">↓</button><button type="button" class="icon-btn" data-del title="Entfernen" aria-label="Entfernen">✕</button></td></tr>`;
     }).join('') + '</tbody>';
 }
-/** Wettkampftag-Vorlage der gewählten Rolle (Ablauf-Punkte). */
+/** Gewählte Vorlage: Disziplin (für Vorbereitung und Wettkampftag gemeinsam) oder sonst die Rolle. */
 const dtKey = () => S.dtplDisc || S.tplKey;
+const ptKey = () => S.dtplDisc || S.tplKey;
+function renderDiscSeg() {
+  $('#dtpl-disc').innerHTML = [['', 'Je Rolle'], ...L.DAY_DISC].map(([v, n]) => `<button type="button" data-dd="${v}" class="${(S.dtplDisc || '') === v ? 'on' : ''}">${esc(n)}</button>`).join('');
+  $('#tpl-seg').hidden = !!S.dtplDisc;
+}
 function renderDayTpl() {
   const k = dtKey();
   if (!(k in S.dtpl)) S.dtpl[k] = JSON.parse(JSON.stringify(L.dayTplOf(S.dtpl, k)));
   const list = S.dtpl[k];
-  $('#dtpl-disc').innerHTML = [['', 'Je Rolle'], ...L.DAY_DISC].map(([v, n]) => `<button type="button" data-dd="${v}" class="${(S.dtplDisc || '') === v ? 'on' : ''}">${esc(n)}</button>`).join('');
-  $('#tpl-seg').hidden = !!S.dtplDisc;
+  renderDiscSeg();
   $('#dtpl-empty').textContent = S.dtplDisc ? 'Noch keine Punkte für diese Disziplin.' : 'Noch keine Punkte für den Wettkampftag dieser Rolle.';
   $('#dtpl-empty').hidden = list.length > 0;
   $('#dl-pos-tpl').innerHTML = [...new Set(['Ich', ...L.TEAM_POSITIONS, ...S.data.events.flatMap((e) => (e.team || []).map((m) => m.pos)).filter(Boolean)])].map((p) => `<option value="${esc(p)}">`).join('');
   $('#dtpl-list').innerHTML = list.map((it, i) => {
-    const rel = it.mode === 'rel', round = it.mode === 'round' || it.mode === 'before';
+    const rel = it.mode === 'rel', round = ['round', 'before', 'final'].includes(it.mode);
     return `<div class="pl-row dtpl-row ${it.todo ? 'todo' : ''}" data-i="${i}">
       <button type="button" class="pl-kind" data-kind aria-pressed="${it.todo ? 'true' : 'false'}" title="${it.todo ? 'To-do – antippen für Programmpunkt' : 'Programmpunkt – antippen für To-do'}" aria-label="${it.todo ? 'To-do' : 'Programmpunkt'}">${it.todo ? '☐' : '◷'}</button>
-      <span class="pl-time"><select data-k="mode" aria-label="Zeitangabe"><option value="fix">Uhrzeit</option><option value="rel" ${rel ? 'selected' : ''}>± Beginn</option><option value="before" ${it.mode === 'before' ? 'selected' : ''}>vor jeder Runde</option><option value="round" ${it.mode === 'round' ? 'selected' : ''}>nach jeder Runde</option></select>
+      <span class="pl-time"><select data-k="mode" aria-label="Zeitangabe"><option value="fix">Uhrzeit</option><option value="rel" ${rel ? 'selected' : ''}>± Beginn</option><option value="before" ${it.mode === 'before' ? 'selected' : ''}>vor jeder Runde</option><option value="round" ${it.mode === 'round' ? 'selected' : ''}>nach jeder Runde</option><option value="final" ${it.mode === 'final' ? 'selected' : ''}>nach jedem Finale</option></select>
         ${round ? '' : rel ? `<input type="number" data-k="off" value="${Number(it.off) || 0}" step="5" min="-720" max="720" aria-label="Minuten zum Beginn"><small class="pl-calc">${esc(L.offText(it.off))}</small>` : `<input type="time" data-k="t" value="${esc(it.t || '')}" aria-label="Uhrzeit (leer = ohne)">`}</span>
       <input data-k="text" value="${esc(it.text)}" maxlength="300" placeholder="${it.todo ? 'Was ist zu tun?' : 'Was passiert?'}" aria-label="Text">
       <input data-k="pos" class="pl-who" list="dl-pos-tpl" value="${esc(it.pos || '')}" maxlength="80" placeholder="Position oder „Ich“ (optional)" aria-label="Zuständige Position oder Ich">
@@ -1523,11 +1533,10 @@ function setTplKind(k) {
   S.tplKind = k;
   $$('#tpl-kind button').forEach((b) => b.classList.toggle('on', b.dataset.k === k));
   $('#dtpl-pane').hidden = k !== 'day'; $('#ptpl-pane').hidden = k === 'day';
-  $('#tpl-seg').hidden = k === 'day' && !!S.dtplDisc;
-  if (k === 'day') renderDayTpl();
+  if (k === 'day') renderDayTpl(); else renderTemplates();
 }
 function readTplRow(tr) {
-  const it = S.tpl[S.tplKey][Number(tr.dataset.i)];
+  const it = S.tpl[ptKey()][Number(tr.dataset.i)];
   const g = (k) => $(`[data-k="${k}"]`, tr);
   it.text = g('text').value;
   const days = Math.max(0, Math.min(400, Math.round(Number(g('days').value) || 0)));
@@ -1739,7 +1748,7 @@ function planCalc() {
 /** Wettkampftag-Vorlage des Events: Rolle + alle Disziplinen + eigene Disziplin(en). „Nach jeder Runde“-Punkte kommen extra (addRounds). */
 function dayTemplate(ev) {
   const st = S.data.settings, discs = L.planDiscs(ev);
-  const items = L.dayTplKeys(ev).flatMap((k) => L.dayTplOf(st.dayTpls, k)).filter((it) => it.mode !== 'round' && it.mode !== 'before');
+  const items = L.dayTplKeys(ev).flatMap((k) => L.dayTplOf(st.dayTpls, k)).filter((it) => !['round', 'before', 'final'].includes(it.mode));
   const role = L.checklistName(st, ev.role) || L.roleName(ev, st);
   const dn = discs.map((d) => (L.DAY_DISC.find(([k]) => k === 'disc-' + d) || [])[1]).filter(Boolean);
   return { name: [role, ...dn].join(' + '), items };
@@ -3122,7 +3131,7 @@ function bind() {
       if (cur && cur.items.some((x) => x.done || x.custom) && !confirm('Die bisherige Checkliste mit allen Häkchen ersetzen?')) return;
       return changeChecklist((cl) => {
         cl.template = key;
-        cl.items = (key ? S.data.settings.checklists[key] : []).map((t) => ({ ...t, done: false, date: '' }));
+        cl.items = L.checklistTemplate(S.data.settings, key, formProbe()).map((t) => ({ ...t, done: false, date: '' }));
       });
     }
     if (e.target.closest('[data-cl-reset]')) {
@@ -3130,7 +3139,7 @@ function bind() {
       const key = L.hasTemplate(S.data.settings, S.form.role) && (S.data.settings.checklists[S.form.role] || []).length ? S.form.role : S.form.checklist.template;
       return changeChecklist((cl) => {
         cl.template = key;
-        cl.items = (key ? S.data.settings.checklists[key] : []).map((t) => ({ ...t, done: false, date: '' }));
+        cl.items = L.checklistTemplate(S.data.settings, key, formProbe()).map((t) => ({ ...t, done: false, date: '' }));
       });
     }
     const topen = e.target.closest('.cl-topen');
@@ -3223,7 +3232,7 @@ function bind() {
   // Vorlagen
   $('#tpl-seg').onclick = (e) => { const b = e.target.closest('[data-t]'); if (b) { S.tplKey = b.dataset.t; renderTemplates(); if (S.tplKind === 'day') renderDayTpl(); } };
   $('#tpl-kind').onclick = (e) => { const b = e.target.closest('[data-k]'); if (b) setTplKind(b.dataset.k); };
-  $('#dtpl-disc').onclick = (e) => { const b = e.target.closest('[data-dd]'); if (b) { S.dtplDisc = b.dataset.dd; setTplKind('day'); } };
+  $('#dtpl-disc').onclick = (e) => { const b = e.target.closest('[data-dd]'); if (b) { S.dtplDisc = b.dataset.dd; setTplKind(S.tplKind || 'prep'); } };
   const dtDirty = () => { S.tplDirty = true; markSettingsDirty(!!S.setDirty); };
   $('#dtpl-list').addEventListener('input', (e) => {
     const row = e.target.closest('.dtpl-row'), k = e.target.dataset.k;
@@ -3256,13 +3265,13 @@ function bind() {
   $('#tpl-table').addEventListener('change', tplRead);
   $('#tpl-table').addEventListener('click', (e) => {
     const tr = e.target.closest('tr[data-i]'); if (!tr) return;
-    const list = S.tpl[S.tplKey], i = Number(tr.dataset.i);
+    const list = S.tpl[ptKey()], i = Number(tr.dataset.i);
     if (e.target.closest('[data-del]')) { list.splice(i, 1); S.tplDirty = true; renderTemplates(); }
     const mv = e.target.closest('[data-mv]');
     if (mv) { const j = i + Number(mv.dataset.mv); if (j >= 0 && j < list.length) { [list[i], list[j]] = [list[j], list[i]]; S.tplDirty = true; renderTemplates(); } }
   });
   $('#tpl-add').onclick = () => {
-    S.tpl[S.tplKey].push({ id: 'n' + Date.now().toString(32), text: 'Neue Aufgabe', anchor: 'wk', offset: -7 });
+    S.tpl[ptKey()].push({ id: 'n' + Date.now().toString(32), text: 'Neue Aufgabe', anchor: 'wk', offset: S.dtplDisc ? -1 : -7 });
     S.tplDirty = true; renderTemplates();
     const rows = $$('#tpl-table tr[data-i] input[data-k="text"]'); const last = rows[rows.length - 1]; last.focus(); last.select();
   };
