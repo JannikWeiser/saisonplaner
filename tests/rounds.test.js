@@ -60,6 +60,12 @@ assert.strictEqual(L.addRoundFollowers(r.plan, { role: 'jury', name: 'Lead Cup' 
 // Nachträglich ergänzt: neue Danach-Punkte hinter die vorhandenen (Ergebnislisten bleiben vorn)
 const old = L.addRoundFollowers([plan[0]], { role: 'jury', name: 'Lead Cup' }, { ...ERG, 'disc-L': [] }, nid).plan;
 assert.deepStrictEqual(L.addRoundFollowers(old, { role: 'jury', name: 'Lead Cup' }, ERG, nid).plan.map((x) => x.text), r.plan.map((x) => x.text), 'gleiche Reihenfolge wie bei neuem Ablauf');
+// Nachträglich mit voller Vorbelegung: Danach-Block in Vorlagen-Reihenfolge, eigener Punkt bleibt dahinter
+const own = [...old, { id: 'own', d: '2027-03-06', t: '09:00', text: 'Eigener Punkt', todo: true, after: 'a' }];
+assert.deepStrictEqual(L.addRoundFollowers(own, { role: 'jury', name: 'Lead Cup' }, {}, nid).plan.filter((x) => x.after).map((x) => x.text),
+  ['Ergebnislisten veröffentlichen', 'Einspruchsfrist beachten', 'Startliste nächste Runde erstellen', 'Startlisten und Tablets einsammeln', 'Eigener Punkt']);
+const kept = [plan[0], { id: 'z', d: '2027-03-06', t: '09:00', text: 'Startlisten und Tablets einsammeln', todo: true, after: 'a' }, { id: 'y', d: '2027-03-06', t: '09:00', text: 'Ergebnislisten veröffentlichen', todo: true, after: 'a' }];
+assert.deepStrictEqual(L.addRoundFollowers(kept, { role: 'jury', name: 'Lead Cup' }, { 'disc-all': [L.dayTplOf({}, 'disc-all')[0]], 'disc-L': L.dayTplOf({}, 'disc-L').filter((x) => x.mode === 'round') }, nid).plan.map((x) => x.id), ['a', 'z', 'y'], 'ohne neue Punkte bleibt die eigene Reihenfolge');
 // Davor/Danach kleben an ihrer Runde, auch wenn zur selben Uhrzeit noch etwas anderes steht
 const mixed = [...r.plan, { id: 'iso', d: '2027-03-06', t: '09:00', text: 'Isoschluss' }].reverse();
 assert.deepStrictEqual(L.planOrder(mixed).map((x) => x.text.split(' ')[0]), ['Isoschluss', 'Startlisten', 'Qualifikation', 'Startlisten', 'Ergebnislisten']);
