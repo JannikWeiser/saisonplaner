@@ -1157,6 +1157,7 @@ body.privat #fs-role:not(.reveal) > legend::after { content: " · Beträge verbo
 /* Punkte „nach jeder Runde“ */
 .pl-round { font-weight: 600; color: var(--accent); white-space: nowrap; }
 .pl-round::before { content: '↳ '; font-weight: 400; }
+.pl-round.pre::before { content: '↱ '; }
 .ls-time.after { font-size: 12px; font-weight: 500; color: var(--muted); }
 #dtpl-disc { margin: 4px 0 8px; }
 

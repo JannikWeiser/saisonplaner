@@ -318,13 +318,13 @@ function renderLeitstand() {
   const shown = items.filter((x) => lsMatch(ev, x, f) && (!onlyOpen || (x.todo && !done(x))));
   const nDone = todos.filter(done).length, nLate = todos.filter(late).length;
   // jetzt / als Nächstes (nur am heutigen Tag)
-  const timed = items.filter((x) => x.t && !x.after);
+  const timed = items.filter((x) => x.t && !x.after && !x.before);
   const cur = isToday ? timed.filter((x) => x.t <= now).pop() : null, nxt = isToday ? timed.find((x) => x.t > now && !(x.todo && done(x))) : null;
   const row = (x) => {
     const d = done(x), pd = (ev.planDone || {})[x.id];
     return `<li class="ls-item ${x.todo ? 'todo' : 'prog'} ${d ? 'done' : ''} ${late(x) ? 'late' : ''}">
       ${x.todo ? `<label class="ls-check"><input type="checkbox" data-ls-done="${x.id}" ${d ? 'checked' : ''} aria-label="${esc(x.text)} erledigt"></label>` : '<span class="ls-dot" aria-hidden="true">◷</span>'}
-      <span class="ls-time ${x.after ? 'after' : ''}">${esc(L.planTime(x))}</span>
+      <span class="ls-time ${x.after || x.before ? 'after' : ''}">${esc(L.planTime(x))}</span>
       <span class="ls-text"><span class="ls-t">${esc(x.text)}</span>${x.who ? `<small class="ls-who ${x.who === 'me' ? 'me' : ''}">${esc(L.planWho(ev, x.who))}</small>` : ''}${d && pd ? `<small class="ls-meta">✓ ${esc(hmText(pd.at))}${pd.by ? ' · ' + esc(pd.by) : ''}</small>` : late(x) ? '<small class="ls-meta late">überfällig</small>' : ''}
         ${noteBlock(((ev.planNotes || {})[x.id] || []).map((n) => ({ id: n.id, at: n.at, text: n.text, name: n.by === 'me' ? 'Ich' : n.name || 'Team', del: true })), x.id, true)}</span></li>`;
   };
@@ -1509,10 +1509,10 @@ function renderDayTpl() {
   $('#dtpl-empty').hidden = list.length > 0;
   $('#dl-pos-tpl').innerHTML = [...new Set(['Ich', ...L.TEAM_POSITIONS, ...S.data.events.flatMap((e) => (e.team || []).map((m) => m.pos)).filter(Boolean)])].map((p) => `<option value="${esc(p)}">`).join('');
   $('#dtpl-list').innerHTML = list.map((it, i) => {
-    const rel = it.mode === 'rel', round = it.mode === 'round';
+    const rel = it.mode === 'rel', round = it.mode === 'round' || it.mode === 'before';
     return `<div class="pl-row dtpl-row ${it.todo ? 'todo' : ''}" data-i="${i}">
       <button type="button" class="pl-kind" data-kind aria-pressed="${it.todo ? 'true' : 'false'}" title="${it.todo ? 'To-do – antippen für Programmpunkt' : 'Programmpunkt – antippen für To-do'}" aria-label="${it.todo ? 'To-do' : 'Programmpunkt'}">${it.todo ? '☐' : '◷'}</button>
-      <span class="pl-time"><select data-k="mode" aria-label="Zeitangabe"><option value="fix">Uhrzeit</option><option value="rel" ${rel ? 'selected' : ''}>± Beginn</option><option value="round" ${round ? 'selected' : ''}>nach jeder Runde</option></select>
+      <span class="pl-time"><select data-k="mode" aria-label="Zeitangabe"><option value="fix">Uhrzeit</option><option value="rel" ${rel ? 'selected' : ''}>± Beginn</option><option value="before" ${it.mode === 'before' ? 'selected' : ''}>vor jeder Runde</option><option value="round" ${it.mode === 'round' ? 'selected' : ''}>nach jeder Runde</option></select>
         ${round ? '' : rel ? `<input type="number" data-k="off" value="${Number(it.off) || 0}" step="5" min="-720" max="720" aria-label="Minuten zum Beginn"><small class="pl-calc">${esc(L.offText(it.off))}</small>` : `<input type="time" data-k="t" value="${esc(it.t || '')}" aria-label="Uhrzeit (leer = ohne)">`}</span>
       <input data-k="text" value="${esc(it.text)}" maxlength="300" placeholder="${it.todo ? 'Was ist zu tun?' : 'Was passiert?'}" aria-label="Text">
       <input data-k="pos" class="pl-who" list="dl-pos-tpl" value="${esc(it.pos || '')}" maxlength="80" placeholder="Position oder „Ich“ (optional)" aria-label="Zuständige Position oder Ich">
@@ -1733,13 +1733,13 @@ const minDiff = (a, b) => (Number(b.slice(0, 2)) * 60 + Number(b.slice(3))) - (N
 /** Relative Zeiten aus dem Beginn des Tages neu berechnen (wie der Server). */
 function planCalc() {
   for (const x of S.mail.plan) if (isRel(x)) x.t = S.mail.dayStart[x.d] ? L.addMinutes(S.mail.dayStart[x.d], x.off) : '';
-  for (const x of S.mail.plan) if (x.after) { const r = S.mail.plan.find((y) => y.id === x.after); if (r) x.t = r.t; else delete x.after; }
+  for (const x of S.mail.plan) for (const rel of ['after', 'before']) if (x[rel]) { const r = S.mail.plan.find((y) => y.id === x[rel]); if (r) x.t = r.t; else delete x[rel]; }
 }
 /** Wettkampftag-Vorlage der Rolle des Events. */
 /** Wettkampftag-Vorlage des Events: Rolle + alle Disziplinen + eigene Disziplin(en). „Nach jeder Runde“-Punkte kommen extra (addRounds). */
 function dayTemplate(ev) {
   const st = S.data.settings, discs = L.planDiscs(ev);
-  const items = L.dayTplKeys(ev).flatMap((k) => L.dayTplOf(st.dayTpls, k)).filter((it) => it.mode !== 'round');
+  const items = L.dayTplKeys(ev).flatMap((k) => L.dayTplOf(st.dayTpls, k)).filter((it) => it.mode !== 'round' && it.mode !== 'before');
   const role = L.checklistName(st, ev.role) || L.roleName(ev, st);
   const dn = discs.map((d) => (L.DAY_DISC.find(([k]) => k === 'disc-' + d) || [])[1]).filter(Boolean);
   return { name: [role, ...dn].join(' + '), items };
@@ -1759,12 +1759,12 @@ function whoOptions(cur) {
     + (team.length ? `<optgroup label="Personen">${team.map((m) => o('p:' + m.id, (m.name || m.pos) + (m.name && m.pos ? ` (${m.pos})` : ''))).join('')}</optgroup>` : '')
     + (pos.length ? `<optgroup label="Positionen (alle mit dieser Position)">${pos.map((p) => o('pos:' + p, p)).join('')}</optgroup>` : '');
 }
-function sortPlan() { S.mail.plan.sort(L.planSort); }
+function sortPlan() { S.mail.plan = L.planOrder(S.mail.plan); }
 function planRow(x, i) {
   const rel = isRel(x);
   return `<div class="pl-row ${x.todo ? 'todo' : ''}" data-i="${i}">
     <button type="button" class="pl-kind" data-kind aria-pressed="${x.todo ? 'true' : 'false'}" title="${x.todo ? 'To-do (abhakbar) – antippen für Programmpunkt' : 'Programmpunkt – antippen für To-do (abhakbar)'}" aria-label="${x.todo ? 'To-do' : 'Programmpunkt'}">${x.todo ? '☐' : '◷'}</button>
-    ${x.after ? `<span class="pl-time"><small class="pl-calc pl-round" title="Steht immer direkt hinter der Runde davor">danach</small></span>` : `<span class="pl-time">
+    ${x.after || x.before ? `<span class="pl-time"><small class="pl-calc pl-round ${x.before ? 'pre' : ''}" title="${x.before ? 'Steht immer direkt vor der Runde danach' : 'Steht immer direkt hinter der Runde davor'}">${x.before ? 'davor' : 'danach'}</small></span>` : `<span class="pl-time">
       <select data-p="mode" class="pl-mode" aria-label="Zeitangabe" title="Feste Uhrzeit oder Minuten relativ zum Beginn"><option value="fix">Uhrzeit</option><option value="rel" ${rel ? 'selected' : ''}>± Beginn</option></select>
       ${rel ? `<input type="number" data-p="off" value="${esc(String(x.off))}" step="5" min="-720" max="720" aria-label="Minuten relativ zum Beginn" title="Minuten zum Wettkampfbeginn: −60 = eine Stunde vorher"><small class="pl-calc ${x.t ? '' : 'warn-txt'}">${x.t ? esc(x.t) : 'Beginn?'}</small>`
         : `<input type="time" data-p="t" value="${esc(x.t)}" aria-label="Uhrzeit (leer = ohne)">`}
@@ -1928,7 +1928,7 @@ function copyPlanDay(from, to) {
   const src = S.mail.plan.filter((x) => x.d === from);
   if (!to || !src.length) return;
   const ids = new Map(src.map((x) => [x.id, rid()]));
-  S.mail.plan.push(...src.map((x) => ({ ...x, id: ids.get(x.id), d: to, ...(x.after ? { after: ids.get(x.after) } : {}) })));
+  S.mail.plan.push(...src.map((x) => ({ ...x, id: ids.get(x.id), d: to, ...(x.after ? { after: ids.get(x.after) } : {}), ...(x.before ? { before: ids.get(x.before) } : {}) })));
   if (!S.mail.dayStart[to] && S.mail.dayStart[from]) S.mail.dayStart[to] = S.mail.dayStart[from];
   renderPlan(); renderMailPreview(); saveMailSoon();
   toast(`${src.length} ${src.length === 1 ? 'Punkt' : 'Punkte'} nach ${L.fmtWd(to)} kopiert (ohne Häkchen) – bitte anpassen`);
@@ -2075,7 +2075,7 @@ function wireMailDialog() {
     if (del) {
       // mit der Runde gehen auch ihre „danach“-Punkte
       const gone = S.mail.plan[Number(del.dataset.pdel)];
-      S.mail.plan = S.mail.plan.filter((x) => x !== gone && x.after !== gone.id);
+      S.mail.plan = S.mail.plan.filter((x) => x !== gone && x.after !== gone.id && x.before !== gone.id);
       renderPlan(); renderMailPreview(); saveMailSoon(); return;
     }
     const kind = e.target.closest('[data-kind]');

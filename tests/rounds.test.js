@@ -24,7 +24,11 @@ assert.deepStrictEqual(L.dayTplKeys({ role: 'jury', name: 'Speed-Cup' }), ['jury
 assert.strictEqual(L.dayTplOf({}, 'disc-all')[0].text, 'Ergebnislisten veröffentlichen');
 assert.strictEqual(L.dayTplOf({}, 'disc-all')[0].mode, 'round');
 assert.deepStrictEqual(L.dayTplOf({ 'disc-all': [] }, 'disc-all'), []);
-assert.deepStrictEqual(L.dayTplOf({}, 'disc-B'), []);
+// Entscheidung Inhaber (19.12.): Bouldern und Lead vorbelegt mit Startlisten/Tablets vor und nach jeder Runde; Speed nicht
+assert.deepStrictEqual(L.dayTplOf({}, 'disc-B').map((x) => [x.mode, x.text]), [['before', 'Startlisten und Tablets verteilen'], ['round', 'Startlisten und Tablets einsammeln']]);
+assert.deepStrictEqual(L.dayTplOf({}, 'disc-L').map((x) => x.mode), ['before', 'round']);
+assert.deepStrictEqual(L.dayTplOf({}, 'disc-S'), []);
+assert.deepStrictEqual(L.dayTplOf({ 'disc-B': [] }, 'disc-B'), [], 'geleerte Bouldern-Vorlage bleibt leer');
 
 // ---------- Hinter jede Runde, nicht doppelt, nur gewünschte Runden
 let k = 0; const nid = () => 'n' + (++k);
@@ -43,8 +47,22 @@ assert.deepStrictEqual([f.after, f.t, f.todo, f.d], ['a', '09:00', true, '2027-0
 assert.strictEqual(r.plan[2].who, 'me', '„Ich“ als Zuständige');
 assert.strictEqual(L.addRoundFollowers(r.plan, ev, tpls, nid).n, 0, 'nie doppelt');
 assert.strictEqual(L.addRoundFollowers(plan, ev, tpls, nid, ['c']).n, 2, 'nur die genannte Runde');
-assert.strictEqual(L.addRoundFollowers(plan, { role: 'jury', name: 'Lead Cup' }, tpls, nid).n, 2, 'Bouldern-Punkte nicht bei Lead');
-assert.strictEqual(L.addRoundFollowers(plan, ev, { 'disc-all': [] }, nid).n, 0, 'geleerte Vorbelegung');
+assert.strictEqual(L.addRoundFollowers(plan, { role: 'jury', name: 'Lead Cup' }, { ...tpls, 'disc-L': [] }, nid).n, 2, 'Bouldern-Punkte nicht bei Lead');
+// Vor und nach der Runde, mit Vorbelegung (Lead): verteilen → Runde → Ergebnislisten, einsammeln; Anzeige „davor“
+r = L.addRoundFollowers([plan[0]], { role: 'jury', name: 'Lead Cup' }, {}, nid);
+assert.deepStrictEqual(r.plan.map((x) => x.text), ['Startlisten und Tablets verteilen', 'Qualifikation Damen', 'Ergebnislisten veröffentlichen', 'Startlisten und Tablets einsammeln']);
+assert.deepStrictEqual([r.plan[0].before, r.plan[0].t, L.planTime(r.plan[0])], ['a', '09:00', 'davor']);
+assert.deepStrictEqual(r.plan.slice().reverse().sort(L.planSort).map((x) => (x.before ? 'davor' : x.after ? 'danach' : 'Runde')), ['davor', 'Runde', 'danach', 'danach'], 'Sortierung davor → Runde → danach');
+assert.deepStrictEqual(r.plan.slice().sort(L.planSort).map((x) => x.text), r.plan.map((x) => x.text), 'Sortierung behält die Reihenfolge der Vorlage');
+assert.strictEqual(L.addRoundFollowers(r.plan, { role: 'jury', name: 'Lead Cup' }, {}, nid).n, 0, 'davor nie doppelt');
+// Davor/Danach kleben an ihrer Runde, auch wenn zur selben Uhrzeit noch etwas anderes steht
+const mixed = [...r.plan, { id: 'iso', d: '2027-03-06', t: '09:00', text: 'Isoschluss' }].reverse();
+assert.deepStrictEqual(L.planOrder(mixed).map((x) => x.text.split(' ')[0]), ['Isoschluss', 'Startlisten', 'Qualifikation', 'Startlisten', 'Ergebnislisten']);
+assert.deepStrictEqual(L.planOrder([{ id: 'w', d: '2027-03-06', t: '08:00', text: 'Waise', after: 'weg' }]).length, 1, 'Punkt ohne Runde bleibt stehen');
+assert.ok(!L.isRound({ text: 'Finale', before: 'x' }), 'Davor-Punkt ist keine Runde');
+assert.strictEqual(L.addRoundFollowers(plan, { role: 'jury', name: 'Speed Cup' }, {}, nid).n, 2, 'Speed: nur Ergebnislisten');
+r = L.addRoundFollowers(plan, ev, tpls, nid);
+assert.strictEqual(L.addRoundFollowers(plan, ev, { 'disc-all': [], 'disc-B': [] }, nid).n, 0, 'geleerte Vorbelegung');
 // Sortierung: Danach-Punkt direkt hinter der Runde mit gleicher Uhrzeit, Anzeige „danach“
 const sorted = [r.plan[1], r.plan[0]].sort(L.planSort);
 assert.strictEqual(sorted[0].id, 'a');
@@ -68,11 +86,13 @@ assert.strictEqual(L.planTime({ t: '' }), '–');
     return { status: res.status, j, t };
   };
   const st = (await call('GET', '/api/data')).j.settings;
-  let out = await call('PUT', '/api/settings', { ...st, dayTpls: { 'disc-B': [{ id: 'x1', text: 'Zettel', todo: true, mode: 'round' }], 'disc-all': [], 'disc-X': [{ text: 'weg' }] } });
+  let out = await call('PUT', '/api/settings', { ...st, dayTpls: { 'disc-B': [{ id: 'x1', text: 'Zettel', todo: true, mode: 'round' }, { id: 'x2', text: 'Vorher', mode: 'before' }], 'disc-all': [], 'disc-L': [], 'disc-X': [{ text: 'weg' }] } });
   assert.strictEqual(out.status, 200, out.t);
   const dt = out.j.settings.dayTpls;
   assert.strictEqual(dt['disc-B'][0].mode, 'round');
   assert.deepStrictEqual(dt['disc-all'], [], 'geleerte Vorbelegung bleibt leer');
+  assert.deepStrictEqual(dt['disc-L'], [], 'geleerte Lead-Vorlage bleibt leer');
+  assert.strictEqual(dt['disc-B'][1].mode, 'before');
   assert.ok(!('disc-X' in dt), 'unbekannte Disziplin fällt weg');
 
   const today = L.todayIso();
@@ -83,13 +103,18 @@ assert.strictEqual(L.planTime({ t: '' }), '–');
     { id: 'f3', d: today, t: '07:00', text: 'Kette', todo: true, after: 'f1' },
     { id: 'f4', d: L.addDays(today, 1), t: '07:00', text: 'Anderer Tag', todo: true, after: 'r1' },
     { id: 'f5', d: today, t: '07:00', text: 'Selbst', todo: true, after: 'f5' },
+    { id: 'b1', d: today, t: '01:00', off: 3, text: 'Startlisten verteilen', todo: true, before: 'r1' },
+    { id: 'b2', d: today, t: '07:00', text: 'Vor Danach', todo: true, before: 'f1' },
   ] });
   const p = Object.fromEntries(out.j.event.plan.map((x) => [x.id, x]));
   assert.deepStrictEqual([p.f1.after, p.f1.t, 'off' in p.f1], ['r1', '10:00', false], 'Uhrzeit immer wie die Runde');
   for (const id of ['f2', 'f3', 'f5']) assert.ok(!p[id].after, 'ungültiger Bezug fällt weg: ' + id);
   assert.ok(!p.f4 || !p.f4.after, 'nur am selben Tag');
+  assert.deepStrictEqual([p.b1.before, p.b1.t, 'off' in p.b1], ['r1', '10:00', false], 'davor: Uhrzeit wie die Runde');
+  assert.ok(!p.b2.before, 'nicht vor einem Danach-Punkt');
   // Text für WhatsApp: „danach“ statt Uhrzeit
   const e = db.events[0];
   assert.ok(L.planDayText(e, today, '', 'Ich').includes('danach ☐ Ergebnislisten veröffentlichen'));
+  assert.ok(L.planDayText(e, today, '', 'Ich').includes('davor ☐ Startlisten verteilen'));
   console.log('rounds ok');
 })().catch((e) => { console.error(e); process.exit(1); });

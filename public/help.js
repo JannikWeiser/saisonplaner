@@ -38,7 +38,7 @@
     ['.pd-day .pl-mode', 'Zeitangabe', 'Uhrzeit = feste Zeit. ± Beginn = Minuten zum Wettkampfbeginn des Tages (−60 = eine Stunde vorher); verschiebt sich mit, wenn sich der Beginn ändert.'],
     ['.pd-day .pl-who', 'Zuständig', 'Wer den Punkt erledigt: du („Ich“), eine Person aus dem Team oder alle mit einer Position. Im Team-Link können nur Zuständige abhaken.'],
     ['.pd-start', 'Beginn', 'Wettkampfbeginn dieses Tages. Alle Zeiten „± Beginn“ rechnen von hier aus.'],
-    ['.pl-round', 'danach', 'Steht automatisch direkt hinter einer Runde (Qualifikation, Halbfinale, Finale). Kommt aus den Wettkampftag-Vorlagen mit „nach jeder Runde“.'],
+    ['.pl-round', 'davor / danach', 'Steht automatisch direkt vor oder hinter einer Runde (Qualifikation, Halbfinale, Finale). Kommt aus den Wettkampftag-Vorlagen mit „vor jeder Runde“ oder „nach jeder Runde“.'],
     ['#mail-copy', 'Mail kopieren', 'Kopiert den Mailtext zum Einfügen in dein Mailprogramm.'],
     ['#mail-copy-to', 'Empfänger kopieren', 'Kopiert die Mailadressen aller Personen im Team. Ausgegraut: Noch niemand im Team hat eine Mailadresse.'],
     // Tagesübersicht

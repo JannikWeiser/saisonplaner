@@ -100,18 +100,18 @@ function normalizeSettingsInner(s) {
       return [k, cleanItems(list, true)];
     })),
     // Wettkampftag-Vorlage je Rolle (Ablauf-Punkte); nur Rollen, die es gibt
-    // dazu je Disziplin (disc-all, disc-B …); „Alle Disziplinen“ gilt ohne Eintrag als vorbelegt (Lib.dayTplOf), ein geleertes bleibt als [] stehen
+    // dazu je Disziplin (disc-all, disc-B …); ohne Eintrag gilt die Vorbelegung (Lib.dayTplOf), eine geleerte Disziplin bleibt als [] stehen
     dayTpls: Object.fromEntries([...Object.keys(Lib.DEFAULT_CHECKLISTS), ...roles.filter((r) => r.custom).map((r) => r.id), ...Lib.DAY_DISC.map(([k]) => k)]
-      .map((k) => [k, cleanDayTpl(s.dayTpls && s.dayTpls[k])]).filter(([k, v]) => v.length || (k === 'disc-all' && s.dayTpls && k in s.dayTpls))),
+      .map((k) => [k, cleanDayTpl(s.dayTpls && s.dayTpls[k])]).filter(([k, v]) => v.length || (k.startsWith('disc-') && s.dayTpls && k in s.dayTpls))),
   };
 }
 
-/** Wettkampftag-Vorlage: { id, text, todo, mode: 'fix'|'rel'|'round', t, off, pos } – höchstens 100 Punkte. 'round' = direkt nach jeder Runde. */
+/** Wettkampftag-Vorlage: { id, text, todo, mode: 'fix'|'rel'|'round'|'before', t, off, pos } – höchstens 100 Punkte. 'round' = direkt nach, 'before' = direkt vor jeder Runde. */
 function cleanDayTpl(list) {
   return (Array.isArray(list) ? list : []).filter((x) => x && typeof x === 'object').slice(0, 100).map((x) => {
     const rel = x.mode === 'rel', o = Number(x.off);
     return { id: midOk(x.id) ? x.id : Math.random().toString(36).slice(2, 10), text: str(x.text, 300), todo: x.todo === true,
-      mode: rel ? 'rel' : x.mode === 'round' ? 'round' : 'fix', t: !rel && TIME_RE.test(x.t) ? x.t : '', off: rel && Number.isFinite(o) ? Math.max(-720, Math.min(720, Math.round(o))) : 0, pos: str(x.pos, 80) };
+      mode: rel ? 'rel' : x.mode === 'round' || x.mode === 'before' ? x.mode : 'fix', t: !rel && TIME_RE.test(x.t) ? x.t : '', off: rel && Number.isFinite(o) ? Math.max(-720, Math.min(720, Math.round(o))) : 0, pos: str(x.pos, 80) };
   }).filter((x) => x.text);
 }
 
@@ -322,14 +322,16 @@ function cleanPlan(list, dayStart = {}, teamIds = null) {
     const who = cleanWho(x.who, teamIds);
     if (who) item.who = who;
     if (midOk(x.after)) item.after = x.after;
+    else if (midOk(x.before)) item.before = x.before;
     return item;
   }).filter((x) => x.d && x.text);
-  // „Nach der Runde“: nur hinter einem vorhandenen Punkt desselben Tags, der selbst keiner ist; Uhrzeit wie die Runde
+  // „Vor/nach der Runde“: nur an einem vorhandenen Punkt desselben Tags, der selbst keiner ist; Uhrzeit wie die Runde
   const byId = new Map(out.map((x) => [x.id, x]));
   for (const x of out) {
-    if (!x.after) continue;
-    const ref = byId.get(x.after);
-    if (!ref || ref === x || ref.after || ref.d !== x.d) { delete x.after; continue; }
+    const rel = x.after ? 'after' : x.before ? 'before' : '';
+    if (!rel) continue;
+    const ref = byId.get(x[rel]);
+    if (!ref || ref === x || ref.after || ref.before || ref.d !== x.d) { delete x[rel]; continue; }
     x.t = ref.t; delete x.off;
   }
   return out;
@@ -1353,14 +1355,14 @@ async function teamSessionOk(tl, s) {
  *  Nie: Preise, Notizen, Kontakte, Telefon, E-Mail, Zimmer, Hotel, wer abgehakt hat. */
 function teamView(ev, settings, member) {
   const v = ev.venue || {}, ds = ev.dayStart || {};
-  const plan = (ev.plan || []).filter((x) => Lib.isValidIso(x.d) && x.text).slice().sort(Lib.planSort);
+  const plan = Lib.planOrder((ev.plan || []).filter((x) => Lib.isValidIso(x.d) && x.text));
   return {
     kind: 'team', name: ev.name, location: ev.location || '', start: ev.start, end: Lib.lastDay(ev), owner: settings.myName || '', until: Lib.teamLinkUntil(ev),
     venue: v.name || v.address ? { name: v.name || '', address: v.address || '', maps: Lib.venueMaps(ev) } : null,
     members: Lib.teamSorted(ev.team).map((m) => ({ id: m.id, name: m.name, pos: m.pos })),
     me: member ? { id: member.id, name: member.name, pos: member.pos } : null,
     days: [...new Set(plan.map((x) => x.d))].map((d) => ({ d, start: ds[d] || '' })),
-    plan: plan.map((x) => ({ id: x.id, d: x.d, t: x.t || '', after: !!x.after, text: x.text, todo: !!x.todo, who: Lib.planWho(ev, x.who, Lib.meLabel(ev, settings)),
+    plan: plan.map((x) => ({ id: x.id, d: x.d, t: x.t || '', after: !!x.after, before: !!x.before, text: x.text, todo: !!x.todo, who: Lib.planWho(ev, x.who, Lib.meLabel(ev, settings)),
       mine: !!member && Lib.planFor(x, member), done: !!x.todo && Lib.planDone(ev, x.id),
       notes: ((ev.planNotes || {})[x.id] || []).map((n) => ({ id: n.id, at: n.at, text: n.text, name: n.by === 'me' ? Lib.meLabel(ev, settings) : n.name || 'Team',
         own: !!member && n.by === 'p:' + member.id })) })),

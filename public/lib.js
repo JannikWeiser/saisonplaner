@@ -827,43 +827,62 @@
     const dur = h ? (m ? `${h}:${pad(m)} h` : `${h} h`) : `${m} min`;
     return !n ? 'zum Beginn' : `${dur} ${off < 0 ? 'vor' : 'nach'} Beginn`;
   }
-  function planSort(a, b) { return (a.d + (a.t || '00:00')).localeCompare(b.d + (b.t || '00:00')) || (a.after ? 1 : 0) - (b.after ? 1 : 0); }
-  /** Uhrzeit eines Punkts zum Anzeigen: Punkte „nach der Runde“ stehen als „danach“ direkt hinter ihr. */
-  function planTime(x) { return x.after ? 'danach' : x.t || '–'; }
+  // Bei gleicher Uhrzeit: „vor der Runde“ zuerst, dann die Runde, dann „nach der Runde“
+  const planRank = (x) => (x.before ? -1 : x.after ? 1 : 0);
+  function planSort(a, b) { return (a.d + (a.t || '00:00')).localeCompare(b.d + (b.t || '00:00')) || planRank(a) - planRank(b); }
+  /** Sortiert einen Ablauf und hängt Punkte „vor/nach der Runde“ direkt an ihre Runde – auch wenn zur selben Uhrzeit noch anderes steht. */
+  function planOrder(list) {
+    const sorted = list.slice().sort(planSort), ids = new Set(sorted.map((x) => x.id));
+    const ref = (x) => (x.before && ids.has(x.before) ? x.before : x.after && ids.has(x.after) ? x.after : '');
+    const out = [];
+    for (const x of sorted) {
+      if (ref(x)) continue;
+      out.push(...sorted.filter((y) => y.before === x.id && ref(y)), x, ...sorted.filter((y) => y.after === x.id && ref(y)));
+    }
+    return out;
+  }
+  /** Uhrzeit eines Punkts zum Anzeigen: Punkte vor/nach der Runde stehen als „davor“/„danach“ direkt an ihr. */
+  function planTime(x) { return x.before ? 'davor' : x.after ? 'danach' : x.t || '–'; }
   /** Wettkampfrunde im Ablauf (Programmpunkt, Text beginnt mit der Runde) – z. B. „Qualifikation Damen“, „Finale U17“, nicht „Isoschluss Finale“. */
   const ROUND_RE = /^(beginn |start )?(qualifikation|qualification|quali|halbfinale|semifinale|semi-final|semifinal|finalrunde|finale|final)\b/i;
-  const isRound = (x) => !!x && !x.todo && !x.after && ROUND_RE.test(String(x.text || '').trim());
+  const isRound = (x) => !!x && !x.todo && !x.after && !x.before && ROUND_RE.test(String(x.text || '').trim());
   /** Disziplinen eines Events (B, L, S, Para): aus dem Feld Disziplin, sonst aus dem Namen. */
   function planDiscs(ev) {
     const raw = ((ev && ev.report && ev.report.discipline) || guessDiscipline(ev && ev.name) || '');
     return [...new Set(raw.split(/[\s,/;+&]+/).map((x) => (/^para$/i.test(x) ? 'Para' : x.toUpperCase())).filter((x) => ['B', 'L', 'S', 'Para'].includes(x)))];
   }
   const DAY_DISC = [['disc-all', 'Alle Disziplinen'], ['disc-B', 'Bouldern'], ['disc-L', 'Lead'], ['disc-S', 'Speed'], ['disc-Para', 'Para']];
-  const DAY_DISC_DEFAULT = { 'disc-all': [{ id: 'erg1', text: 'Ergebnislisten veröffentlichen', todo: true, mode: 'round', t: '', off: 0, pos: '' }] };
+  // Vorbelegung, solange man die Disziplin-Vorlage nicht selbst geändert hat
+  const roundTodo = (id, text, mode) => ({ id, text, todo: true, mode, t: '', off: 0, pos: '' });
+  const DAY_DISC_DEFAULT = {
+    'disc-all': [roundTodo('erg1', 'Ergebnislisten veröffentlichen', 'round')],
+    'disc-B': [roundTodo('stv1', 'Startlisten und Tablets verteilen', 'before'), roundTodo('ste1', 'Startlisten und Tablets einsammeln', 'round')],
+    'disc-L': [roundTodo('stv1', 'Startlisten und Tablets verteilen', 'before'), roundTodo('ste1', 'Startlisten und Tablets einsammeln', 'round')],
+  };
   /** Vorlagen-Schlüssel, die für ein Event gelten: Rolle, alle Disziplinen, die eigenen Disziplinen. */
   /** Vorlage zu einem Schlüssel; „Alle Disziplinen“ ohne eigenen Eintrag = Vorbelegung. */
   function dayTplOf(dayTpls, k) { return dayTpls && Object.prototype.hasOwnProperty.call(dayTpls, k) ? dayTpls[k] || [] : DAY_DISC_DEFAULT[k] || []; }
   function dayTplKeys(ev) { return [ev.role, 'disc-all', ...planDiscs(ev).map((d) => 'disc-' + d)]; }
   /**
-   * Punkte „nach jeder Runde“ (Vorlagen mit mode 'round') hinter jede Runde setzen, die sie noch nicht hat.
-   * Nur Runden aus roundIds (oder alle); neue Punkte bekommen after = Runde, Uhrzeit wie die Runde. Gibt { plan, n } zurück.
+   * Punkte „vor jeder Runde“ (mode 'before') vor und „nach jeder Runde“ (mode 'round') hinter jede Runde setzen, die sie noch nicht hat.
+   * Nur Runden aus roundIds (oder alle); neue Punkte bekommen before/after = Runde, Uhrzeit wie die Runde. Gibt { plan, n } zurück.
    */
   function addRoundFollowers(plan, ev, dayTpls, newId, roundIds) {
-    const keys = dayTplKeys(ev), tpl = keys.flatMap((k) => dayTplOf(dayTpls, k).filter((x) => x.mode === 'round' && x.text));
+    const all = dayTplKeys(ev).flatMap((k) => dayTplOf(dayTpls, k)).filter((x) => x.text);
+    const pre = all.filter((x) => x.mode === 'before'), post = all.filter((x) => x.mode === 'round');
     const out = [];
     let n = 0;
+    const has = (rel, id, text) => plan.some((y) => y[rel] === id && y.text === text) || out.some((y) => y[rel] === id && y.text === text);
+    const make = (x, it, rel) => { n++; return { id: newId(), d: x.d, t: x.t || '', text: it.text, todo: !!it.todo, who: /^ich$/i.test(it.pos || '') ? 'me' : it.pos ? 'pos:' + it.pos : '', [rel]: x.id }; };
     for (const x of plan) {
+      const go = (pre.length || post.length) && isRound(x) && (!roundIds || roundIds.includes(x.id));
+      if (go) for (const it of pre) if (!has('before', x.id, it.text)) out.push(make(x, it, 'before'));
       out.push(x);
-      if (!tpl.length || !isRound(x) || (roundIds && !roundIds.includes(x.id))) continue;
-      for (const it of tpl) {
-        if (plan.some((y) => y.after === x.id && y.text === it.text) || out.some((y) => y.after === x.id && y.text === it.text)) continue;
-        out.push({ id: newId(), d: x.d, t: x.t || '', text: it.text, todo: !!it.todo, who: /^ich$/i.test(it.pos || '') ? 'me' : it.pos ? 'pos:' + it.pos : '', after: x.id });
-        n++;
-      }
+      if (go) for (const it of post) if (!has('after', x.id, it.text)) out.push(make(x, it, 'after'));
     }
     return { plan: out, n };
   }
-  function planDayItems(ev, d) { return (ev.plan || []).filter((x) => x.d === d && x.text).slice().sort(planSort); }
+  function planDayItems(ev, d) { return planOrder((ev.plan || []).filter((x) => x.d === d && x.text)); }
   /** „Ich“ im Ablauf, wie andere es sehen: Name und Rolle im Event (z. B. „Jannik Weiser (Jurypräsident)“). */
   function meLabel(ev, settings) {
     const name = ((settings && settings.myName) || '').trim(), role = settings ? roleName(ev, settings) : '';
@@ -1213,7 +1232,7 @@ ${team.length ? `<h2>Team</h2><table class="dp-team"><tbody>${team.map((m) => `<
     isActive, firstDay, lastDay, eventDays, roleName, findRole, money, euro, conflicts, worstLevel,
     eventsInYear, sortEvents, weekendKey,
     DEFAULT_CHECKLISTS, CHECKLIST_NAMES, CUSTOM_ROLE_RX, ROLE_MAX, hasTemplate, checklistName, terminOpen, weekendStreak, myRoom, featureOn,
-    seasonStats, EXTRA_STATUS, cleanExtraIncome, extraIn, MAIL_SECTIONS, TEAM_POSITIONS, MAIL_DEFAULTS, mailSections, mailDefaults, mailRules, officialMail, teamSorted, nights, MSG_DEFAULTS, MSG_VARS, templateMsg, planLines, addMinutes, offText, planSort, planTime, ROUND_RE, isRound, planDiscs, DAY_DISC, DAY_DISC_DEFAULT, dayTplOf, dayTplKeys, addRoundFollowers, planDayItems, planWho, planFor, planDone, meLabel, planDayText, planDayPrint, pdfLines, parseSchedule, scheduleDays, teamLinkUntil, teamLinkActive,
+    seasonStats, EXTRA_STATUS, cleanExtraIncome, extraIn, MAIL_SECTIONS, TEAM_POSITIONS, MAIL_DEFAULTS, mailSections, mailDefaults, mailRules, officialMail, teamSorted, nights, MSG_DEFAULTS, MSG_VARS, templateMsg, planLines, addMinutes, offText, planSort, planOrder, planTime, ROUND_RE, isRound, planDiscs, DAY_DISC, DAY_DISC_DEFAULT, dayTplOf, dayTplKeys, addRoundFollowers, planDayItems, planWho, planFor, planDone, meLabel, planDayText, planDayPrint, pdfLines, parseSchedule, scheduleDays, teamLinkUntil, teamLinkActive,
     materialWindow, materialConflicts, eventMaterial, packDue, backDue, invoiceDue, loansDue,
     TIME_RE, CAL_DEFAULTS, calendarDays, venueText, venueMaps, mapsLink,
     REPORT_LEVELS, REPORT_DISCIPLINES, guessLevel, guessDiscipline, reportDate, reportRow, reportTsv, reportDue, checklistOf, dueDate, offsetLabel, checklistRows, checklistSummary,
