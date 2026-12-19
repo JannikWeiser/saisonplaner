@@ -330,6 +330,7 @@ function renderLeitstand() {
       <span class="btn-row ls-top"><a class="link-btn" href="#tag?e=${ev.id}&d=${date}">← Tagesansicht</a><button type="button" class="btn ghost sm" data-ls-edit>Ablauf bearbeiten</button></span>
       <h2>${esc(ev.name)}</h2>
       <p class="muted small">Leitstand · ${esc(L.fmtWd(date))}${(ev.dayStart || {})[date] ? ` · Beginn ${esc(ev.dayStart[date])}` : ''}</p>
+      ${items.length ? '<div class="btn-row ls-actions"><button type="button" class="btn ghost sm" data-ls-text>Tag als Text kopieren</button><button type="button" class="btn ghost sm" data-ls-print>Tag drucken</button></div>' : ''}
     </div>
     ${days.length > 1 ? `<div class="day-chips">${days.map((d) => { const n = (ev.plan || []).filter((x) => x.d === d && x.todo && !done(x)).length; return `<button type="button" class="day-chip ${d === date ? 'on' : ''} ${d === today ? 'today' : ''}" data-ls-day="${d}">${esc(L.fmtWd(d))}<small>${n ? n + ' offen' : (ev.plan || []).some((x) => x.d === d && x.todo) ? 'alles erledigt' : (ev.plan || []).some((x) => x.d === d) ? 'kein To-do' : '–'}</small></button>`; }).join('')}</div>` : ''}
     ${!items.length ? `<div class="card pad empty">Für diesen Tag gibt es noch keinen Ablauf.<div class="btn-row"><button type="button" class="btn primary sm" data-ls-edit>Ablauf anlegen</button></div></div>` : `
@@ -339,6 +340,26 @@ function renderLeitstand() {
       <div class="ls-chips">${chip('', 'Alle', openOf(''))}${who.map((w) => chip(w.f, w.label, openOf(w.f), w.sub)).join('')}</div>
       <label class="check small"><input type="checkbox" data-ls-open ${onlyOpen ? 'checked' : ''}> Nur offene To-dos</label></section>` : ''}
     <ul class="ls-list card">${shown.map(row).join('') || '<li class="ls-empty muted">Nichts offen für diese Auswahl ✓</li>'}</ul>`}`;
+}
+/** Tag als Text für WhatsApp/Mail, mit Team-Link (ohne Passwort), solange er an ist. */
+async function copyDayText() {
+  const ev = findEvent(S.dayEv); if (!ev) return;
+  const link = L.teamLinkActive(ev) && (S.data.shareOrigin || S.data.mode !== 'cloud') ? (S.data.shareOrigin || location.origin) + '/teilen/team/' + ev.teamLink.token : '';
+  const text = L.planDayText(ev, S.dayDate, link);
+  try { await navigator.clipboard.writeText(text); }
+  catch { const t = document.createElement('textarea'); t.value = text; document.body.append(t); t.select(); document.execCommand('copy'); t.remove(); }
+  toast(link ? 'Text mit Team-Link kopiert – das Passwort schickst du separat' : 'Text kopiert – z. B. in WhatsApp einfügen');
+}
+/** Tag als A4-Ausdruck: eigener Druckbereich, der Rest der Seite wird beim Drucken ausgeblendet. */
+function printDay() {
+  const ev = findEvent(S.dayEv); if (!ev) return;
+  let box = $('#day-print');
+  if (!box) { box = document.createElement('div'); box.id = 'day-print'; document.body.append(box); }
+  box.innerHTML = L.planDayPrint(ev, S.dayDate);
+  document.body.classList.add('print-day');
+  const done = () => { document.body.classList.remove('print-day'); box.innerHTML = ''; window.removeEventListener('afterprint', done); };
+  window.addEventListener('afterprint', done);
+  window.print();
 }
 async function lsToggle(evId, item, on, box) {
   box.disabled = true;
@@ -2700,7 +2721,9 @@ function bind() {
     if (d) { S.dayDate = d.dataset.lsDay; history.replaceState(null, '', `#leitstand?e=${S.dayEv}&d=${S.dayDate}`); renderLeitstand(); return; }
     const f = e.target.closest('[data-ls-f]');
     if (f) { S.lsFilter = S.lsFilter === f.dataset.lsF ? '' : f.dataset.lsF; renderLeitstand(); return; }
-    if (e.target.closest('[data-ls-edit]')) { openTeam(S.dayEv); setMailTab('plan'); }
+    if (e.target.closest('[data-ls-edit]')) { openTeam(S.dayEv); setMailTab('plan'); return; }
+    if (e.target.closest('[data-ls-text]')) { copyDayText(); return; }
+    if (e.target.closest('[data-ls-print]')) printDay();
   });
   $('#ls-body').addEventListener('change', (e) => {
     const t = e.target;

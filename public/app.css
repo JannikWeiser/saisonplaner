@@ -1076,3 +1076,23 @@ body.privat #fs-role:not(.reveal) > legend::after { content: " · Beträge verbo
 .tl-box { margin: 10px 0 12px; padding: 10px 12px; border-radius: var(--radius); background: var(--surface-2); }
 .tl-box p { margin: 4px 0; }
 .tl-box .cl-add input { background: var(--surface); }
+
+/* Leitstand: Tag als Text / Ausdruck */
+.ls-actions { margin-top: 8px; }
+#day-print { display: none; }
+@media print {
+  body.print-day > *:not(#day-print) { display: none !important; }
+  body.print-day { background: #fff; color: #000; }
+  body.print-day #day-print { display: block; font: 11pt/1.35 -apple-system, "Helvetica Neue", Arial, sans-serif; color: #000; }
+  #day-print h1 { font-size: 18pt; margin: 0 0 2mm; }
+  #day-print header p { margin: 0 0 6mm; }
+  #day-print h2 { font-size: 13pt; margin: 8mm 0 2mm; }
+  #day-print table { width: 100%; border-collapse: collapse; }
+  #day-print th, #day-print td { text-align: left; padding: 1.6mm 2mm; border-bottom: .3mm solid #999; vertical-align: top; }
+  #day-print .dp-plan td:first-child { width: 16mm; font-weight: 700; white-space: nowrap; }
+  #day-print .dp-plan td:nth-child(2) { width: 6mm; font-size: 13pt; }
+  #day-print .dp-plan td:last-child { width: 45mm; }
+  #day-print tr.prog td { color: #444; }
+  #day-print tr { break-inside: avoid; }
+  @page { size: A4; margin: 15mm; }
+}
