@@ -297,6 +297,31 @@ function fakeD1() {
     assert.ok(!/seen/.test(fs.readFileSync(path.join(__dirname, '../worker/src/post.mjs'), 'utf8')), 'keine unnötigen Zeitstempel zu Personen');
   }
 
+  // Clon abgeschaltet / Clon-Datenbank weg: der eigene Planer läuft weiter, nur Einladungen fallen aus
+  {
+    const OWN = fakeD1();
+    const gone = { prepare() { throw new Error('D1_ERROR: no such database'); }, async batch() { throw new Error('D1_ERROR: no such database'); } };
+    const solo = { ...base, user: 'solo@example.org', store: d1Store(OWN), post: postBox(gone, acctOf('p', await tenantOf('solo@example.org'))) };
+    const origErr = console.error; console.error = () => {};
+    try {
+      let x = await call(solo, 'GET', '/api/data');
+      assert.strictEqual(x.status, 200, x.t);
+      assert.deepStrictEqual(x.j.post, { error: true });
+      assert.strictEqual((await call(solo, 'PUT', '/api/settings', { myName: 'Solo' })).status, 200);
+      x = await call(solo, 'POST', '/api/events', { name: 'Ohne Clon', location: 'Ort', start: '2027-06-01', end: '2027-06-01', status: 'zusage', role: 'delegate' });
+      assert.strictEqual(x.status, 200, 'Event anlegen ohne Clon: ' + x.t);
+      const id = x.j.event.id;
+      x = await call(solo, 'PUT', '/api/events/' + id, { ...x.j.event, name: 'Ohne Clon 2' });
+      assert.strictEqual(x.status, 200, 'Event ändern ohne Clon: ' + x.t);
+      assert.strictEqual((await call(solo, 'DELETE', '/api/events/' + id)).status, 200, 'Event löschen ohne Clon');
+      assert.strictEqual((await call(solo, 'POST', '/api/events/' + id + '/invite', { to: ['0123456789abcdef'], parts: [] })).status >= 400, true, 'Einladen schlägt sauber fehl');
+    } finally { console.error = origErr; }
+    // Ohne POST-Bindung (aus wrangler.jsonc entfernt) gibt es gar keinen Briefkasten
+    const none = { ...base, user: 'solo@example.org', store: d1Store(fakeD1()), post: null };
+    const y = await call(none, 'GET', '/api/data');
+    assert.strictEqual(y.status, 200); assert.strictEqual(y.j.post, null);
+  }
+
   // Übernommene Teile: reine Funktionen
   const pl = core.invitePayload({ name: 'X', start: '2027-01-01', end: '2027-01-01', dayRate: 5, notes: 'N', contact: { name: 'C', email: 'c@x.de' } }, ['contacts']);
   assert.deepStrictEqual(Object.keys(pl).sort(), ['contact', 'end', 'location', 'meldeschluss', 'name', 'start', 'venue', 'vlLink']);
