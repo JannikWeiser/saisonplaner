@@ -208,7 +208,7 @@ function renderWeek() {
   const fbHtml = fbDue.map((e) => `<section class="card pad week-remind fb-remind"><h3>Wie war ${esc(e.name)}?</h3>
       <p class="small muted">Zwei Sätze reichen – fürs nächste Jahr.</p>
       <div class="btn-row"><button type="button" class="btn primary sm" data-fb="${e.id}">Rückblick eintragen</button><button type="button" class="btn ghost sm" data-fb-skip="${e.id}">Überspringen</button></div></section>`).join('');
-  const nowHtml = running.map((e) => `<div class="card pad day-now"><a class="day-now-main" href="#tag?e=${e.id}"><small>Heute</small><b>${esc(e.name)}</b></a><span class="btn-row">${(e.plan || []).some((x) => x.d === today) ? `<a class="btn ghost sm" href="#leitstand?e=${e.id}">Leitstand</a>` : ''}<a class="btn primary sm" href="#tag?e=${e.id}">Tagesansicht →</a></span></div>`).join('');
+  const nowHtml = running.map((e) => `<div class="card pad day-now"><a class="day-now-main" href="#tag?e=${e.id}"><small>Heute</small><b>${esc(e.name)}</b></a><span class="btn-row">${(e.plan || []).some((x) => x.d === today) ? `<a class="btn ghost sm" href="#leitstand?e=${e.id}">Tagesübersicht</a>` : ''}<a class="btn primary sm" href="#tag?e=${e.id}">Tagesansicht →</a></span></div>`).join('');
   $('#week-body').innerHTML = nowHtml + bkHint + fbHtml + `<h2 class="week-title">${esc(L.fmtWd(today))}${new Date().getFullYear()} <span class="muted">· KW ${L.isoWeek(today)}</span></h2>
     ${tasks.length || extra ? `<section class="card pad week-todos"><h3>Diese Woche erledigen <span class="muted">${tasks.length + extra}</span></h3>
       ${tasks.length ? `<ul class="cl-list">${tkHtml}</ul>${tasks.length > 8 ? `<p class="muted small">… und ${tasks.length - 8} weitere</p>` : ''}` : ''}
@@ -266,7 +266,7 @@ function renderDay() {
       ${hotelOn ? `<p class="week-line"><b>Hotel</b> ${esc([hotel.name, hotel.address].filter(Boolean).join(', '))}</p>` : hotel.status === 'open' ? '<p class="week-line warn-txt"><b>Hotel</b> noch offen</p>' : ''}
       <div class="btn-row day-ways">${ways}${a(safeUrl(ev.vlLink), 'Vertical Life')}${docButtons(ev, 'btn ghost')}</div>
     </section>
-    ${sec(`Ablauf${plan.some((x) => x.todo) ? ` <a class="btn ghost sm sec-link" href="#leitstand?e=${ev.id}&d=${date}">Leitstand →</a>` : ''}`, plan.length ? `<ul class="day-plan">${plan.map((x) => `<li class="${x.todo ? 'todo' : ''} ${x.todo && L.planDone(ev, x.id) ? 'done' : ''}"><b>${esc(x.t || '')}</b><span>${x.todo ? (L.planDone(ev, x.id) ? '✓ ' : '☐ ') : ''}${esc(x.text)}${x.who ? ` <small class="muted">· ${esc(L.planWho(ev, x.who))}</small>` : ''}</span></li>`).join('')}</ul>` : '')}
+    ${sec(`Ablauf${plan.some((x) => x.todo) ? ` <a class="btn ghost sm sec-link" href="#leitstand?e=${ev.id}&d=${date}">Tagesübersicht →</a>` : ''}`, plan.length ? `<ul class="day-plan">${plan.map((x) => `<li class="${x.todo ? 'todo' : ''} ${x.todo && L.planDone(ev, x.id) ? 'done' : ''}"><b>${esc(x.t || '')}</b><span>${x.todo ? (L.planDone(ev, x.id) ? '✓ ' : '☐ ') : ''}${esc(x.text)}${x.who ? ` <small class="muted">· ${esc(L.planWho(ev, x.who))}</small>` : ''}</span></li>`).join('')}</ul>` : '')}
     ${sec(`Team ${team.length ? `<span class="muted">${team.length}</span>` : ''}`, people ? `<ul class="day-people">${people}</ul>` : '')}
     ${sec(`Offen <span class="muted">${todos.length}</span>`, todos.length ? `<ul class="cl-list">${todos.slice(0, 12).map((r) => todoRow(ev, r, false)).join('')}</ul>` : '')}
     ${mat.length ? sec('Material', `<p class="small">${packed} von ${mat.length} eingepackt</p><button type="button" class="btn ghost sm" data-open-sec="fs-material">Packliste</button>`) : ''}
@@ -331,7 +331,7 @@ function renderLeitstand() {
   body.innerHTML = `<div class="day-head">
       <span class="btn-row ls-top"><a class="link-btn" href="#tag?e=${ev.id}&d=${date}">← Tagesansicht</a><button type="button" class="btn ghost sm" data-ls-edit>Ablauf bearbeiten</button></span>
       <h2>${esc(ev.name)}</h2>
-      <p class="muted small">Leitstand · ${esc(L.fmtWd(date))}${(ev.dayStart || {})[date] ? ` · Beginn ${esc(ev.dayStart[date])}` : ''}</p>
+      <p class="muted small">Tagesübersicht · ${esc(L.fmtWd(date))}${(ev.dayStart || {})[date] ? ` · Beginn ${esc(ev.dayStart[date])}` : ''}</p>
       ${items.length ? '<div class="btn-row ls-actions"><button type="button" class="btn ghost sm" data-ls-text>Tag als Text kopieren</button><button type="button" class="btn ghost sm" data-ls-print>Tag drucken</button></div>' : ''}
     </div>
     ${days.length > 1 ? `<div class="day-chips">${days.map((d) => { const n = (ev.plan || []).filter((x) => x.d === d && x.todo && !done(x)).length; return `<button type="button" class="day-chip ${d === date ? 'on' : ''} ${d === today ? 'today' : ''}" data-ls-day="${d}">${esc(L.fmtWd(d))}<small>${n ? n + ' offen' : (ev.plan || []).some((x) => x.d === d && x.todo) ? 'alles erledigt' : (ev.plan || []).some((x) => x.d === d) ? 'kein To-do' : '–'}</small></button>`; }).join('')}</div>` : ''}
@@ -1817,7 +1817,7 @@ function renderTeamLink() {
   const origin = S.data.shareOrigin || location.origin, tl = ev.teamLink, until = L.teamLinkUntil(ev), over = L.todayIso() > until;
   const np = S.newTeamPw && S.newTeamPw.id === ev.id ? S.newTeamPw.pw : '';
   const local = S.data.mode === 'cloud' ? '' : '<p class="small warn-txt">Lokale Version: Der Link funktioniert nur auf diesem Mac.</p>';
-  const what = 'Ein Link mit Passwort fürs ganze Team: Alle sehen den Ablauf, wählen ihren Namen und haken ihre To-dos ab (direkt zugewiesen oder über die Position). Sichtbar sind nur Namen, Positionen und die Halle – keine Preise, Notizen, Kontaktdaten, Zimmer oder Hotel. Wer was abgehakt hat, siehst nur du im Leitstand.';
+  const what = 'Ein Link mit Passwort fürs ganze Team: Alle sehen den Ablauf, wählen ihren Namen und haken ihre To-dos ab (direkt zugewiesen oder über die Position). Sichtbar sind nur Namen, Positionen und die Halle – keine Preise, Notizen, Kontaktdaten, Zimmer oder Hotel. Wer was abgehakt hat, siehst nur du in der Tagesübersicht.';
   if (!tl) {
     box.innerHTML = `<div class="tl-line"><span><b>Team-Link</b> <span class="muted small">· aus</span></span>${over ? '<span class="muted small">Event ist vorbei</span>' : '<button type="button" class="btn ghost sm" data-tl="on">Freischalten</button>'}</div>
       <details class="tl-more"><summary>Was sieht das Team?</summary><p class="muted small">${what} ${over ? '' : `Schaltet sich am ${esc(L.fmtWd(until))} automatisch ab.`}</p></details>${local}`;
