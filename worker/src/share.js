@@ -2,10 +2,12 @@
  * Saisonplaner – öffentlicher Teilen-Worker (eigene Adresse, ohne Cloudflare Access).
  * Liefert ausschließlich die Seiten für eingeladene Personen aus: /teilen/<link> (Seite) und /teilen/api/<link> (Daten, nur mit Passwort oder Sitzung;
  * schreiben nur: gemeinsame Liste und – falls freigegeben – Checklistenpunkte abhaken),
+ * den Team-Link /teilen/team/<link> (Ablauf des Wettkampftags, eigene To-dos abhaken),
  * und das Kalender-Abo /kalender/<link>.ics (nur mit Benutzername + Passwort, ohne Preise).
  * Alles andere beantwortet core.js in diesem Modus mit 404 – Planerdaten, Preise oder Exporte sind hier nie erreichbar.
  */
 import core from '../../core.js';
+import { eventPutKeepDone, planDonePatch } from './store.mjs';
 
 function d1ShareStore(DB) {
   const kvGet = async (k) => { const r = await DB.prepare('SELECT v FROM kv WHERE k = ?').bind(k).first(); return r ? JSON.parse(r.v) : null; };
@@ -16,8 +18,10 @@ function d1ShareStore(DB) {
       for (const r of rows.results || []) (r.kind === 'event' ? events : blockers).push(JSON.parse(r.data));
       return { settings: core.normalizeSettings(settings), events, blockers };
     },
-    // Nur für das Abhaken von Checklistenpunkten durch berechtigte Personen (core.js /check)
-    async putEvent(ev) { await DB.prepare("INSERT OR REPLACE INTO items (kind, id, data) VALUES ('event', ?, ?)").bind(ev.id, JSON.stringify(ev)).run(); },
+    // Nur für das Abhaken von Checklistenpunkten durch berechtigte Personen (core.js /check); Häkchen im Ablauf bleiben unberührt
+    async putEvent(ev) { await eventPutKeepDone(DB, 'event', ev).run(); },
+    // Team-Link: genau ein Häkchen im Ablauf setzen/entfernen (atomar)
+    async patchPlanDone(evId, itemId, val) { await planDonePatch(DB, 'event', evId, itemId, val).run(); },
     async getKv(k) { return kvGet('x:' + k); },
     async putKv(k, v) { await DB.prepare('INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)').bind('x:' + k, JSON.stringify(v)).run(); },
     // Fehlversuch atomar hochzählen (parallele Anfragen können sich nicht gegenseitig überschreiben)

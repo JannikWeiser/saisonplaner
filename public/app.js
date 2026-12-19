@@ -1599,6 +1599,7 @@ function msgTypes() {
     ...(S.data.settings.msgTpls || []).map((t) => ({ ...t, custom: true }))];
 }
 function openTeam(id) {
+  S.newTeamPw = null; // Passwort des Team-Links nur direkt nach dem Setzen zeigen
   const fromForm = S.form && S.form.id === id && $('#dlg-event').open;
   const src = fromForm ? { ...readEventForm(), id, rev: S.form.rev, team: S.form.team, mail: S.form.mail, plan: S.form.plan, dayStart: S.form.dayStart } : findEvent(id);
   if (!src) return toast('Bitte das Event zuerst speichern', true);
@@ -1715,11 +1716,64 @@ function planRow(x, i) {
     <select data-p="who" class="pl-who ${x.who ? 'set' : ''}" aria-label="Zuständig">${whoOptions(x.who || '')}</select>
     <button type="button" class="icon-btn" data-pdel="${i}" aria-label="Entfernen">✕</button></div>`;
 }
+// ---------- Team-Link: ein Link + Passwort fürs ganze Team, Ablauf ansehen und eigene To-dos abhaken
+function renderTeamLink() {
+  const box = $('#team-link'), ev = S.mail && findEvent(S.mail.id);
+  if (!box) return;
+  if (!ev || S.data.multiUser) { box.hidden = true; return; }
+  box.hidden = false;
+  if (S.data.mode === 'cloud' && !S.data.shareOrigin) { box.innerHTML = '<p class="muted small"><b>Team-Link:</b> Die Teilen-Seite ist in dieser Installation noch nicht eingerichtet.</p>'; return; }
+  const origin = S.data.shareOrigin || location.origin, tl = ev.teamLink, until = L.teamLinkUntil(ev), over = L.todayIso() > until;
+  const np = S.newTeamPw && S.newTeamPw.id === ev.id ? S.newTeamPw.pw : '';
+  const local = S.data.mode === 'cloud' ? '' : '<p class="small warn-txt">Lokale Version: Der Link funktioniert nur auf diesem Mac.</p>';
+  const what = 'Ein Link mit Passwort fürs ganze Team: Alle sehen den Ablauf, wählen ihren Namen und haken ihre To-dos ab (direkt zugewiesen oder über die Position). Sichtbar sind nur Namen, Positionen und die Halle – keine Preise, Notizen, Kontaktdaten, Zimmer oder Hotel. Wer was abgehakt hat, siehst nur du im Leitstand.';
+  if (!tl) {
+    box.innerHTML = `<p><b>Team-Link</b> <span class="muted small">· aus</span></p><p class="muted small">${what} ${over ? 'Das Event ist vorbei.' : `Schaltet sich am ${esc(L.fmtWd(until))} automatisch ab.`}</p>${local}
+      ${over ? '' : '<div class="btn-row"><button type="button" class="btn ghost sm" data-tl="on">Team-Link freischalten</button></div>'}`;
+    return;
+  }
+  if (over) {
+    box.innerHTML = `<p><b>Team-Link</b> <span class="muted small">· am ${esc(L.fmtWd(until))} abgelaufen</span></p><div class="btn-row"><button type="button" class="link-btn danger-txt" data-tl="off">Link löschen</button></div>`;
+    return;
+  }
+  box.innerHTML = `<p><b>Team-Link</b> <span class="muted small">· an bis ${esc(L.fmtWd(until))}, danach automatisch aus</span></p>${local}
+    <div class="btn-row"><button type="button" class="btn ghost sm" data-tl="copy" data-link="${esc(origin + '/teilen/team/' + tl.token)}">Link kopieren</button>
+      <button type="button" class="btn ghost sm" data-tl="pw">Neues Passwort</button>
+      <button type="button" class="link-btn danger-txt" data-tl="off">Ausschalten</button></div>
+    ${np ? `<div class="cl-add share-newpw"><input readonly value="${esc(np)}" aria-label="Passwort für den Team-Link"><button type="button" class="btn ghost sm" data-tl="copypw">Passwort kopieren</button></div>
+    <p class="small">Passwort – wird nur jetzt angezeigt. Link und Passwort am besten getrennt schicken.</p>` : ''}`;
+}
+async function teamLinkAction(e) {
+  const b = e.target.closest('[data-tl]'), id = S.mail && S.mail.id;
+  if (!b || !id) return;
+  const k = b.dataset.tl;
+  try {
+    if (k === 'copy' || k === 'copypw') {
+      const v = k === 'copy' ? b.dataset.link : b.previousElementSibling.value;
+      try { await navigator.clipboard.writeText(v); } catch { const t = document.createElement('textarea'); t.value = v; document.body.append(t); t.select(); document.execCommand('copy'); t.remove(); }
+      toast(k === 'copy' ? 'Link kopiert – das Passwort schickst du am besten getrennt' : 'Passwort kopiert');
+      return;
+    }
+    if (k === 'off') {
+      if (!confirm('Team-Link ausschalten? Der Link funktioniert dann sofort nicht mehr. Abgehakte Punkte bleiben erhalten.')) return;
+      setData(await api('DELETE', `/api/events/${id}/teamlink`));
+      S.newTeamPw = null; toast('Team-Link ist aus');
+    } else if (k === 'on' || k === 'pw') {
+      if (k === 'pw' && !confirm('Neues Passwort setzen? Das alte gilt sofort nicht mehr, wer angemeldet ist, muss das neue eingeben. Der Link bleibt gleich.')) return;
+      const pw = randomPassword();
+      setData(await api('POST', `/api/events/${id}/teamlink`, { password: pw }));
+      S.newTeamPw = { id, pw };
+      toast(k === 'on' ? 'Team-Link ist an – Link und Passwort jetzt kopieren' : 'Neues Passwort gesetzt');
+    }
+  } catch (err) { toast(err.message, true); }
+  renderTeamLink();
+}
 function renderPlan() {
   planCalc(); sortPlan();
   const ev = mailEvent(), days = planDays(), ds = S.mail.dayStart, tpl = dayTemplate(ev);
   const todos = S.mail.plan.filter((x) => x.todo).length;
   $('#plan-summary').textContent = S.mail.plan.length ? `${S.mail.plan.length - todos} Programmpunkte, ${todos} To-dos` : '';
+  renderTeamLink();
   $('#plan-list').innerHTML = days.map((d) => {
     const items = S.mail.plan.map((x, i) => [x, i]).filter(([x]) => x.d === d);
     const needStart = items.some(([x]) => isRel(x)) && !ds[d];
@@ -1899,6 +1953,7 @@ function wireMailDialog() {
     const ins = e.target.closest('[data-tpl-ins]');
     if (ins) insertDayTemplate(ins.dataset.tplIns);
   });
+  $('#team-link').addEventListener('click', teamLinkAction);
   $('#plan-leitstand').onclick = async () => { const id = S.mail.id; await close(); if ($('#dlg-event').open) closeEventDialog?.(); location.hash = 'leitstand?e=' + id; };
   $('#plan-meet').addEventListener('input', () => { renderMailPreview(); saveMailSoon(); });
   // Officialmail-Abschnitte

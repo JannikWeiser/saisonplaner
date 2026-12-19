@@ -17,7 +17,7 @@ const run = (name, args) => {
   if (!ok) console.log(((r.stdout || '') + (r.stderr || '') + (r.error ? String(r.error) : '')).trim().split('\n').slice(0, 25).map((l) => '    ' + l).join('\n'));
 };
 
-for (const f of ['public/app.js', 'public/lib.js', 'public/print.js', 'public/theme.js', 'public/teilen/teilen.js', 'core.js', 'server.js']) run('Syntax ' + f, ['--check', f]);
+for (const f of ['public/app.js', 'public/lib.js', 'public/print.js', 'public/theme.js', 'public/teilen/teilen.js', 'public/teilen/team.js', 'core.js', 'server.js']) run('Syntax ' + f, ['--check', f]);
 for (const f of fs.readdirSync(__dirname).filter((x) => x.endsWith('.test.js')).sort()) run(f, [path.join('tests', f)]);
 
 const bad = results.filter((r) => !r.ok);

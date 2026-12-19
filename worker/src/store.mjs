@@ -17,6 +17,24 @@ export async function tenantOf(email) {
   return 't_' + [...h.slice(0, 16)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+/**
+ * Event speichern, die Häkchen im Ablauf (planDone) aber aus der Datenbank übernehmen: Sie ändern sich nur über planDonePatch.
+ * Ein gleichzeitig gespeichertes Formular (oder eine Gast-Checkliste) kann so kein Häkchen verlieren. Ein neues Event behält sein planDone.
+ * Ein einziger SQL-Befehl, also atomar.
+ */
+export const eventPutKeepDone = (DB, kind, ev) => DB.prepare(`INSERT OR REPLACE INTO items (kind, id, data) VALUES (?1, ?2,
+  json_set(?3, '$.planDone', json(COALESCE((SELECT json_extract(data, '$.planDone') FROM items WHERE kind = ?1 AND id = ?2), json_extract(?3, '$.planDone'), '{}'))))`)
+  .bind(kind, ev.id, JSON.stringify(ev));
+/** Ein Häkchen setzen (val) oder entfernen (null) – atomar, ohne das restliche Event anzufassen. */
+export function planDonePatch(DB, kind, evId, itemId, val) {
+  if (!/^[a-z0-9]{1,20}$/.test(itemId)) throw new Error('Ungültiger Punkt');
+  const base = `json_set(data, '$.planDone', json(COALESCE(json_extract(data, '$.planDone'), '{}')))`;
+  const path = `$.planDone."${itemId}"`;
+  return val
+    ? DB.prepare(`UPDATE items SET data = json_set(${base}, ?3, json(?4)) WHERE kind = ?1 AND id = ?2`).bind(kind, evId, path, JSON.stringify(val))
+    : DB.prepare(`UPDATE items SET data = json_remove(${base}, ?3) WHERE kind = ?1 AND id = ?2`).bind(kind, evId, path);
+}
+
 const TENANT_RX = /^t_[0-9a-f]{32}$/;
 
 export function d1Store(DB, tenant = '') {
@@ -37,7 +55,8 @@ export function d1Store(DB, tenant = '') {
       cache = { settings: core.normalizeSettings(settings), events, blockers };
       return cache;
     },
-    async putEvent(ev) { cache = null; await itemPut(EV, ev).run(); },
+    async putEvent(ev) { cache = null; await eventPutKeepDone(DB, EV, ev).run(); },
+    async patchPlanDone(evId, itemId, val) { cache = null; await planDonePatch(DB, EV, evId, itemId, val).run(); },
     async delEvent(id) { cache = null; await DB.prepare('DELETE FROM items WHERE kind = ? AND id = ?').bind(EV, id).run(); },
     async putBlocker(b) { cache = null; await itemPut(BL, b).run(); },
     async delBlocker(id) { cache = null; await DB.prepare('DELETE FROM items WHERE kind = ? AND id = ?').bind(BL, id).run(); },

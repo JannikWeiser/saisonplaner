@@ -1063,3 +1063,16 @@ body.privat #fs-role:not(.reveal) > legend::after { content: " · Beträge verbo
 .day-plan li.todo.done span { text-decoration: line-through; color: var(--muted); }
 .day-now { display: flex; align-items: center; gap: 10px; justify-content: space-between; flex-wrap: wrap; }
 .day-now-main { display: flex; flex-direction: column; color: inherit; text-decoration: none; }
+
+/* Team-Link (Ablauf fürs Team) */
+.team-pick-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 12px 0; }
+.team-pick-btn { height: auto; min-height: 48px; flex-direction: column; align-items: flex-start; justify-content: center; text-align: left; padding: 8px 12px; }
+.team-pick-btn small { color: var(--muted); font-weight: 400; font-size: 12px; }
+.team-me { margin: 8px 0 0; }
+.team-members { list-style: none; margin: 0; padding: 0; columns: 2 200px; }
+.team-members li { padding: 3px 0; break-inside: avoid; }
+.ls-item.mine { box-shadow: inset 4px 0 0 var(--accent); }
+.share-page .day-chips { margin-bottom: 10px; }
+.tl-box { margin: 10px 0 12px; padding: 10px 12px; border-radius: var(--radius); background: var(--surface-2); }
+.tl-box p { margin: 4px 0; }
+.tl-box .cl-add input { background: var(--surface); }

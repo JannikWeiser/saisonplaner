@@ -841,6 +841,9 @@
     return item.who.startsWith('pos:') && !!member.pos && item.who.slice(4).toLowerCase() === member.pos.toLowerCase();
   }
   function planDone(ev, id) { return !!(ev.planDone && ev.planDone[id]); }
+  /** Team-Link gilt bis 2 Tage nach dem letzten Event-Tag (danach automatisch aus). */
+  function teamLinkUntil(ev) { return addDays(lastDay(ev), 2); }
+  function teamLinkActive(ev, today) { return !!(ev && ev.teamLink) && (today || todayIso()) <= teamLinkUntil(ev); }
   function planLines(ev, bold) {
     const b = (t) => (bold ? `*${t}*` : t);
     const items = (ev.plan || []).filter((x) => isValidIso(x.d) && x.text && !x.todo).slice().sort((x, y) => (x.d + (x.t || '00:00')).localeCompare(y.d + (y.t || '00:00')));
@@ -1077,7 +1080,7 @@
     isActive, firstDay, lastDay, eventDays, roleName, findRole, money, euro, conflicts, worstLevel,
     eventsInYear, sortEvents, weekendKey,
     DEFAULT_CHECKLISTS, CHECKLIST_NAMES, CUSTOM_ROLE_RX, ROLE_MAX, hasTemplate, checklistName, terminOpen, weekendStreak, myRoom, featureOn,
-    seasonStats, EXTRA_STATUS, cleanExtraIncome, extraIn, MAIL_SECTIONS, TEAM_POSITIONS, MAIL_DEFAULTS, mailSections, mailDefaults, mailRules, officialMail, teamSorted, nights, MSG_DEFAULTS, MSG_VARS, templateMsg, planLines, addMinutes, offText, planSort, planDayItems, planWho, planFor, planDone,
+    seasonStats, EXTRA_STATUS, cleanExtraIncome, extraIn, MAIL_SECTIONS, TEAM_POSITIONS, MAIL_DEFAULTS, mailSections, mailDefaults, mailRules, officialMail, teamSorted, nights, MSG_DEFAULTS, MSG_VARS, templateMsg, planLines, addMinutes, offText, planSort, planDayItems, planWho, planFor, planDone, teamLinkUntil, teamLinkActive,
     materialWindow, materialConflicts, eventMaterial, packDue, backDue, invoiceDue, loansDue,
     TIME_RE, CAL_DEFAULTS, calendarDays, venueText, venueMaps, mapsLink,
     REPORT_LEVELS, REPORT_DISCIPLINES, guessLevel, guessDiscipline, reportDate, reportRow, reportTsv, reportDue, checklistOf, dueDate, offsetLabel, checklistRows, checklistSummary,

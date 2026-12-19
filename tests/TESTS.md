@@ -35,6 +35,7 @@ Sie laufen **automatisch vor jedem Deploy** (`cd worker && npm run deploy`). Sch
 | `tasks.test.js` | Google Aufgaben (ohne Preise) |
 | `docs.test.js` | Dokumente & Ordner pro Event |
 | `backup.test.js` | Verschlüsselte Sicherung |
+| `teamlink.test.js` | Team-Link: nur über eigene Schnittstelle freischaltbar, Passwort nur als Hash (nie im Browser), unbekannter Link = falsches Passwort, Sperre nach 5 Fehlversuchen, Team-Ansicht ohne Preise/Notizen/Kontakte/Zimmer/Hotel/„wer hat abgehakt“, Name nur aus dem Team, abhaken nur eigene To-dos, neues Passwort beendet Sitzungen, Ausschalten sofort, aus 2 Tage nach dem Event, D1-SQL: gleichzeitiges Speichern verliert kein Häkchen |
 | `dayplan.test.js` | Ablauf als Tages-Checkliste: relative Zeiten vom Server berechnet, Zuständige nur aus dem Team oder als Position, Häkchen nur über `/plan-done` (Formular setzt sie nie zurück, rev bleibt, Schreibschutz-Header nötig), Programmpunkte nicht abhakbar, eigene To-dos nie in Einladungen, Officialmail-Ablauf, Druck oder Kalender, Wettkampftag-Vorlage je Rolle |
 | `next.test.js` | „Fürs nächste Jahr“, Frei halten, Zusage-Check |
 | `setup.test.js` | Einrichtung für andere (`npm run setup`): Vorlagen ohne persönliche Werte, echte Konfiguration und `data/` stehen in `.gitignore`, erzeugte Konfiguration erfüllt dieselben Regeln wie die Live-Konfiguration (AUD, genau eine E-Mail, kein Testmodus online, Teilen-Worker ohne Mail), ungültige Eingaben werden abgelehnt |
@@ -44,6 +45,7 @@ Sie laufen **automatisch vor jedem Deploy** (`cd worker && npm run deploy`). Sch
 
 | Datum | Test | Änderung | Grund |
 |---|---|---|---|
+| 19.12.2026 | `teamlink.test.js` (neu), `run.js` | neuer Test; Syntaxprüfung zusätzlich für `public/teilen/team.js` – keine bestehende Erwartung geändert | Team-Link für den Wettkampftag (Stufe 2) |
 | 19.12.2026 | `dayplan.test.js` (neu) | neuer Test, keine bestehende Erwartung geändert | Ablauf als Tages-Checkliste mit Zuständigen, Leitstand und Wettkampftag-Vorlage (Stufe 1) |
 | 2026-12-14 | alle | Suite angelegt | Prüfung auf Bugs, Sicherheit, Datenschutz |
 | 2026-12-14 | `features.test.js` „Heute“ | immer deutsche Zeit → Systemzeit des Geräts als Standard, eigene Zeitzone einstellbar; Server: eigene Zone → Gerätezone → Berlin | Entscheidung Inhaber |
