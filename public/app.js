@@ -306,7 +306,7 @@ function renderLeitstand() {
   const items = L.planDayItems(ev, date), todos = items.filter((x) => x.todo);
   const isToday = date === today, now = nowHm();
   const done = (x) => L.planDone(ev, x.id);
-  const late = (x) => x.todo && !done(x) && (date < today || (isToday && x.t && x.t < now));
+  const late = (x) => x.todo && !done(x) && (date < today || (isToday && x.t && !x.after && x.t < now));
   const f = S.lsFilter || '', onlyOpen = !!S.lsOpen;
   // Zuständige mit offenen Punkten (Personen aus dem Team und Positionen aus dem Ablauf)
   const who = [];
@@ -318,13 +318,13 @@ function renderLeitstand() {
   const shown = items.filter((x) => lsMatch(ev, x, f) && (!onlyOpen || (x.todo && !done(x))));
   const nDone = todos.filter(done).length, nLate = todos.filter(late).length;
   // jetzt / als Nächstes (nur am heutigen Tag)
-  const timed = items.filter((x) => x.t);
+  const timed = items.filter((x) => x.t && !x.after);
   const cur = isToday ? timed.filter((x) => x.t <= now).pop() : null, nxt = isToday ? timed.find((x) => x.t > now && !(x.todo && done(x))) : null;
   const row = (x) => {
     const d = done(x), pd = (ev.planDone || {})[x.id];
     return `<li class="ls-item ${x.todo ? 'todo' : 'prog'} ${d ? 'done' : ''} ${late(x) ? 'late' : ''}">
       ${x.todo ? `<label class="ls-check"><input type="checkbox" data-ls-done="${x.id}" ${d ? 'checked' : ''} aria-label="${esc(x.text)} erledigt"></label>` : '<span class="ls-dot" aria-hidden="true">◷</span>'}
-      <span class="ls-time">${esc(x.t || '–')}</span>
+      <span class="ls-time ${x.after ? 'after' : ''}">${esc(L.planTime(x))}</span>
       <span class="ls-text"><span class="ls-t">${esc(x.text)}</span>${x.who ? `<small class="ls-who ${x.who === 'me' ? 'me' : ''}">${esc(L.planWho(ev, x.who))}</small>` : ''}${d && pd ? `<small class="ls-meta">✓ ${esc(hmText(pd.at))}${pd.by ? ' · ' + esc(pd.by) : ''}</small>` : late(x) ? '<small class="ls-meta late">überfällig</small>' : ''}
         ${noteBlock(((ev.planNotes || {})[x.id] || []).map((n) => ({ id: n.id, at: n.at, text: n.text, name: n.by === 'me' ? 'Ich' : n.name || 'Team', del: true })), x.id, true)}</span></li>`;
   };
@@ -1498,16 +1498,22 @@ function renderTemplates() {
     }).join('') + '</tbody>';
 }
 /** Wettkampftag-Vorlage der gewählten Rolle (Ablauf-Punkte). */
+const dtKey = () => S.dtplDisc || S.tplKey;
 function renderDayTpl() {
-  const list = S.dtpl[S.tplKey] = S.dtpl[S.tplKey] || [];
+  const k = dtKey();
+  if (!(k in S.dtpl)) S.dtpl[k] = JSON.parse(JSON.stringify(L.dayTplOf(S.dtpl, k)));
+  const list = S.dtpl[k];
+  $('#dtpl-disc').innerHTML = [['', 'Je Rolle'], ...L.DAY_DISC].map(([v, n]) => `<button type="button" data-dd="${v}" class="${(S.dtplDisc || '') === v ? 'on' : ''}">${esc(n)}</button>`).join('');
+  $('#tpl-seg').hidden = !!S.dtplDisc;
+  $('#dtpl-empty').textContent = S.dtplDisc ? 'Noch keine Punkte für diese Disziplin.' : 'Noch keine Punkte für den Wettkampftag dieser Rolle.';
   $('#dtpl-empty').hidden = list.length > 0;
   $('#dl-pos-tpl').innerHTML = [...new Set(['Ich', ...L.TEAM_POSITIONS, ...S.data.events.flatMap((e) => (e.team || []).map((m) => m.pos)).filter(Boolean)])].map((p) => `<option value="${esc(p)}">`).join('');
   $('#dtpl-list').innerHTML = list.map((it, i) => {
-    const rel = it.mode === 'rel';
+    const rel = it.mode === 'rel', round = it.mode === 'round';
     return `<div class="pl-row dtpl-row ${it.todo ? 'todo' : ''}" data-i="${i}">
       <button type="button" class="pl-kind" data-kind aria-pressed="${it.todo ? 'true' : 'false'}" title="${it.todo ? 'To-do – antippen für Programmpunkt' : 'Programmpunkt – antippen für To-do'}" aria-label="${it.todo ? 'To-do' : 'Programmpunkt'}">${it.todo ? '☐' : '◷'}</button>
-      <span class="pl-time"><select data-k="mode" aria-label="Zeitangabe"><option value="fix">Uhrzeit</option><option value="rel" ${rel ? 'selected' : ''}>± Beginn</option></select>
-        ${rel ? `<input type="number" data-k="off" value="${Number(it.off) || 0}" step="5" min="-720" max="720" aria-label="Minuten zum Beginn"><small class="pl-calc">${esc(L.offText(it.off))}</small>` : `<input type="time" data-k="t" value="${esc(it.t || '')}" aria-label="Uhrzeit (leer = ohne)">`}</span>
+      <span class="pl-time"><select data-k="mode" aria-label="Zeitangabe"><option value="fix">Uhrzeit</option><option value="rel" ${rel ? 'selected' : ''}>± Beginn</option><option value="round" ${round ? 'selected' : ''}>nach jeder Runde</option></select>
+        ${round ? '' : rel ? `<input type="number" data-k="off" value="${Number(it.off) || 0}" step="5" min="-720" max="720" aria-label="Minuten zum Beginn"><small class="pl-calc">${esc(L.offText(it.off))}</small>` : `<input type="time" data-k="t" value="${esc(it.t || '')}" aria-label="Uhrzeit (leer = ohne)">`}</span>
       <input data-k="text" value="${esc(it.text)}" maxlength="300" placeholder="${it.todo ? 'Was ist zu tun?' : 'Was passiert?'}" aria-label="Text">
       <input data-k="pos" class="pl-who" list="dl-pos-tpl" value="${esc(it.pos || '')}" maxlength="80" placeholder="Position oder „Ich“ (optional)" aria-label="Zuständige Position oder Ich">
       <span class="tpl-move"><button type="button" class="icon-btn" data-mv="-1" aria-label="Nach oben">↑</button><button type="button" class="icon-btn" data-mv="1" aria-label="Nach unten">↓</button><button type="button" class="icon-btn" data-del aria-label="Entfernen">✕</button></span></div>`;
@@ -1517,6 +1523,7 @@ function setTplKind(k) {
   S.tplKind = k;
   $$('#tpl-kind button').forEach((b) => b.classList.toggle('on', b.dataset.k === k));
   $('#dtpl-pane').hidden = k !== 'day'; $('#ptpl-pane').hidden = k === 'day';
+  $('#tpl-seg').hidden = k === 'day' && !!S.dtplDisc;
   if (k === 'day') renderDayTpl();
 }
 function readTplRow(tr) {
@@ -1724,11 +1731,24 @@ function planDayLabel(ev, d) {
 const isRel = (x) => x.off !== null && x.off !== undefined && x.off !== '';
 const minDiff = (a, b) => (Number(b.slice(0, 2)) * 60 + Number(b.slice(3))) - (Number(a.slice(0, 2)) * 60 + Number(a.slice(3)));
 /** Relative Zeiten aus dem Beginn des Tages neu berechnen (wie der Server). */
-function planCalc() { for (const x of S.mail.plan) if (isRel(x)) x.t = S.mail.dayStart[x.d] ? L.addMinutes(S.mail.dayStart[x.d], x.off) : ''; }
+function planCalc() {
+  for (const x of S.mail.plan) if (isRel(x)) x.t = S.mail.dayStart[x.d] ? L.addMinutes(S.mail.dayStart[x.d], x.off) : '';
+  for (const x of S.mail.plan) if (x.after) { const r = S.mail.plan.find((y) => y.id === x.after); if (r) x.t = r.t; else delete x.after; }
+}
 /** Wettkampftag-Vorlage der Rolle des Events. */
+/** Wettkampftag-Vorlage des Events: Rolle + alle Disziplinen + eigene Disziplin(en). „Nach jeder Runde“-Punkte kommen extra (addRounds). */
 function dayTemplate(ev) {
-  const st = S.data.settings;
-  return { name: L.checklistName(st, ev.role) || L.roleName(ev, st), items: ((st.dayTpls || {})[ev.role]) || [] };
+  const st = S.data.settings, discs = L.planDiscs(ev);
+  const items = L.dayTplKeys(ev).flatMap((k) => L.dayTplOf(st.dayTpls, k)).filter((it) => it.mode !== 'round');
+  const role = L.checklistName(st, ev.role) || L.roleName(ev, st);
+  const dn = discs.map((d) => (L.DAY_DISC.find(([k]) => k === 'disc-' + d) || [])[1]).filter(Boolean);
+  return { name: [role, ...dn].join(' + '), items };
+}
+/** Punkte „nach jeder Runde“ hinter Runden setzen (nur die genannten oder alle); meldet, wie viele dazukamen. */
+function addRounds(ids) {
+  const r = L.addRoundFollowers(S.mail.plan, mailEvent(), S.data.settings.dayTpls, rid, ids);
+  S.mail.plan = r.plan;
+  return r.n;
 }
 function whoOptions(cur) {
   const team = S.mail.team.filter((m) => m.name || m.pos);
@@ -1744,11 +1764,11 @@ function planRow(x, i) {
   const rel = isRel(x);
   return `<div class="pl-row ${x.todo ? 'todo' : ''}" data-i="${i}">
     <button type="button" class="pl-kind" data-kind aria-pressed="${x.todo ? 'true' : 'false'}" title="${x.todo ? 'To-do (abhakbar) – antippen für Programmpunkt' : 'Programmpunkt – antippen für To-do (abhakbar)'}" aria-label="${x.todo ? 'To-do' : 'Programmpunkt'}">${x.todo ? '☐' : '◷'}</button>
-    <span class="pl-time">
+    ${x.after ? `<span class="pl-time"><small class="pl-calc pl-round" title="Steht immer direkt hinter der Runde davor">danach</small></span>` : `<span class="pl-time">
       <select data-p="mode" class="pl-mode" aria-label="Zeitangabe" title="Feste Uhrzeit oder Minuten relativ zum Beginn"><option value="fix">Uhrzeit</option><option value="rel" ${rel ? 'selected' : ''}>± Beginn</option></select>
       ${rel ? `<input type="number" data-p="off" value="${esc(String(x.off))}" step="5" min="-720" max="720" aria-label="Minuten relativ zum Beginn" title="Minuten zum Wettkampfbeginn: −60 = eine Stunde vorher"><small class="pl-calc ${x.t ? '' : 'warn-txt'}">${x.t ? esc(x.t) : 'Beginn?'}</small>`
         : `<input type="time" data-p="t" value="${esc(x.t)}" aria-label="Uhrzeit (leer = ohne)">`}
-    </span>
+    </span>`}
     <input data-p="text" list="dl-plan" value="${esc(x.text)}" placeholder="${x.todo ? 'Was ist zu tun?' : 'Was passiert?'}" aria-label="${x.todo ? 'To-do' : 'Programmpunkt'}" maxlength="300">
     <select data-p="who" class="pl-who ${x.who ? 'set' : ''} ${x.who === 'me' ? 'me' : ''}" aria-label="Zuständig">${whoOptions(x.who || '')}</select>
     <button type="button" class="icon-btn pl-del" data-pdel="${i}" aria-label="Entfernen" title="Punkt entfernen">✕</button></div>`;
@@ -1813,8 +1833,10 @@ function renderSched() {
 }
 function takeSched() {
   let n = 0;
-  for (const g of S.sched || []) if (g.target) for (const x of g.items) if (x.on) { S.mail.plan.push({ id: rid(), d: g.target, t: x.t, text: x.text, todo: false, who: '' }); n++; }
+  const ids = [];
+  for (const g of S.sched || []) if (g.target) for (const x of g.items) if (x.on) { const id = rid(); ids.push(id); S.mail.plan.push({ id, d: g.target, t: x.t, text: x.text, todo: false, who: '' }); n++; }
   if (!n) return;
+  sortPlan(); n += addRounds(ids);
   $('#dlg-sched').close();
   renderPlan(); renderMailPreview(); saveMailSoon();
   toast(`${n} Punkte in den Ablauf übernommen`);
@@ -1905,7 +1927,8 @@ function renderPlan() {
 function copyPlanDay(from, to) {
   const src = S.mail.plan.filter((x) => x.d === from);
   if (!to || !src.length) return;
-  S.mail.plan.push(...src.map((x) => ({ ...x, id: rid(), d: to })));
+  const ids = new Map(src.map((x) => [x.id, rid()]));
+  S.mail.plan.push(...src.map((x) => ({ ...x, id: ids.get(x.id), d: to, ...(x.after ? { after: ids.get(x.after) } : {}) })));
   if (!S.mail.dayStart[to] && S.mail.dayStart[from]) S.mail.dayStart[to] = S.mail.dayStart[from];
   renderPlan(); renderMailPreview(); saveMailSoon();
   toast(`${src.length} ${src.length === 1 ? 'Punkt' : 'Punkte'} nach ${L.fmtWd(to)} kopiert (ohne Häkchen) – bitte anpassen`);
@@ -1915,8 +1938,10 @@ function insertDayTemplate(d) {
   if (S.mail.plan.some((x) => x.d === d) && !confirm(`Die Vorlage ${tpl.name} zusätzlich zu den vorhandenen Punkten am ${L.fmtWd(d)} einfügen?`)) return;
   S.mail.plan.push(...tpl.items.map((it) => ({ id: rid(), d, text: it.text, todo: !!it.todo, who: /^ich$/i.test(it.pos || '') ? 'me' : it.pos ? 'pos:' + it.pos : '',
     off: it.mode === 'rel' ? Number(it.off) || 0 : null, t: it.mode === 'fix' ? it.t || '' : '' })));
+  planCalc(); sortPlan();
+  const n = tpl.items.length + addRounds();
   renderPlan(); renderMailPreview(); saveMailSoon();
-  toast(`${tpl.items.length} Punkte eingefügt${S.mail.dayStart[d] ? '' : ' – jetzt den Beginn eintragen'}`);
+  toast(`${n} Punkte eingefügt${S.mail.dayStart[d] ? '' : ' – jetzt den Beginn eintragen'}`);
 }
 function renderMailSections() {
   const secs = S.mail.mail.sections, mm = S.mail.mail;
@@ -2035,7 +2060,8 @@ function wireMailDialog() {
     if (t.dataset.ds) { if (L.TIME_RE.test(t.value)) S.mail.dayStart[t.dataset.ds] = t.value; else delete S.mail.dayStart[t.dataset.ds]; renderPlan(); renderMailPreview(); saveMailSoon(); return; }
     if (t.dataset.copy) { const to = t.value; t.value = ''; copyPlanDay(t.dataset.copy, to); return; }
     const row = t.closest('.pl-row'), k = t.dataset.p;
-    if (!row || !k || k === 'text') return;
+    if (row && k === 'text') { const x = S.mail.plan[Number(row.dataset.i)]; if (L.isRound(x) && addRounds([x.id])) { renderPlan(); renderMailPreview(); saveMailSoon(); } return; }
+    if (!row || !k) return;
     const x = S.mail.plan[Number(row.dataset.i)];
     if (k === 'mode') {
       if (t.value === 'rel') { const ds = S.mail.dayStart[x.d]; x.off = ds && x.t ? Math.max(-720, Math.min(720, minDiff(ds, x.t))) : 0; } else x.off = null;
@@ -2046,9 +2072,14 @@ function wireMailDialog() {
   });
   pl.addEventListener('click', (e) => {
     const del = e.target.closest('[data-pdel]');
-    if (del) { S.mail.plan.splice(Number(del.dataset.pdel), 1); renderPlan(); renderMailPreview(); saveMailSoon(); return; }
+    if (del) {
+      // mit der Runde gehen auch ihre „danach“-Punkte
+      const gone = S.mail.plan[Number(del.dataset.pdel)];
+      S.mail.plan = S.mail.plan.filter((x) => x !== gone && x.after !== gone.id);
+      renderPlan(); renderMailPreview(); saveMailSoon(); return;
+    }
     const kind = e.target.closest('[data-kind]');
-    if (kind) { const x = S.mail.plan[Number(kind.closest('.pl-row').dataset.i)]; x.todo = !x.todo; renderPlan(); renderMailPreview(); saveMailSoon(); return; }
+    if (kind) { const x = S.mail.plan[Number(kind.closest('.pl-row').dataset.i)]; x.todo = !x.todo; if (L.isRound(x)) addRounds([x.id]); renderPlan(); renderMailPreview(); saveMailSoon(); return; }
     const add = e.target.closest('[data-add]');
     if (add) {
       const d = add.dataset.add;
@@ -3192,16 +3223,17 @@ function bind() {
   // Vorlagen
   $('#tpl-seg').onclick = (e) => { const b = e.target.closest('[data-t]'); if (b) { S.tplKey = b.dataset.t; renderTemplates(); if (S.tplKind === 'day') renderDayTpl(); } };
   $('#tpl-kind').onclick = (e) => { const b = e.target.closest('[data-k]'); if (b) setTplKind(b.dataset.k); };
+  $('#dtpl-disc').onclick = (e) => { const b = e.target.closest('[data-dd]'); if (b) { S.dtplDisc = b.dataset.dd; setTplKind('day'); } };
   const dtDirty = () => { S.tplDirty = true; markSettingsDirty(!!S.setDirty); };
   $('#dtpl-list').addEventListener('input', (e) => {
     const row = e.target.closest('.dtpl-row'), k = e.target.dataset.k;
     if (!row || (k !== 'text' && k !== 'pos')) return;
-    S.dtpl[S.tplKey][Number(row.dataset.i)][k] = e.target.value; dtDirty();
+    S.dtpl[dtKey()][Number(row.dataset.i)][k] = e.target.value; dtDirty();
   });
   $('#dtpl-list').addEventListener('change', (e) => {
     const row = e.target.closest('.dtpl-row'), k = e.target.dataset.k;
     if (!row || !['mode', 't', 'off'].includes(k)) return;
-    const it = S.dtpl[S.tplKey][Number(row.dataset.i)];
+    const it = S.dtpl[dtKey()][Number(row.dataset.i)];
     if (k === 'mode') { it.mode = e.target.value; if (it.mode === 'rel') it.off = Number(it.off) || 0; }
     else if (k === 't') it.t = L.TIME_RE.test(e.target.value) ? e.target.value : '';
     else it.off = Math.max(-720, Math.min(720, Math.round(Number(e.target.value) || 0)));
@@ -3209,14 +3241,14 @@ function bind() {
   });
   $('#dtpl-list').addEventListener('click', (e) => {
     const row = e.target.closest('.dtpl-row'); if (!row) return;
-    const list = S.dtpl[S.tplKey], i = Number(row.dataset.i);
+    const list = S.dtpl[dtKey()], i = Number(row.dataset.i);
     if (e.target.closest('[data-kind]')) { list[i].todo = !list[i].todo; dtDirty(); renderDayTpl(); return; }
     if (e.target.closest('[data-del]')) { list.splice(i, 1); dtDirty(); renderDayTpl(); return; }
     const mv = e.target.closest('[data-mv]');
     if (mv) { const j = i + Number(mv.dataset.mv); if (j >= 0 && j < list.length) { [list[i], list[j]] = [list[j], list[i]]; dtDirty(); renderDayTpl(); } }
   });
   $('#dtpl-add').onclick = () => {
-    (S.dtpl[S.tplKey] = S.dtpl[S.tplKey] || []).push({ id: rid(), text: '', todo: true, mode: 'rel', t: '', off: -30, pos: '' });
+    (S.dtpl[dtKey()] = S.dtpl[dtKey()] || []).push({ id: rid(), text: '', todo: true, mode: 'rel', t: '', off: -30, pos: '' });
     dtDirty(); renderDayTpl(); $$('#dtpl-list [data-k="text"]').pop()?.focus();
   };
   const tplRead = (e) => { const tr = e.target.closest('tr[data-i]'); if (tr) readTplRow(tr); };

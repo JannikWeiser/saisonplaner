@@ -1153,3 +1153,9 @@ body.privat #fs-role:not(.reveal) > legend::after { content: " · Beträge verbo
 @media (hover: hover) { .ls-item:not(:hover):not(:focus-within) .ls-note-add { opacity: 0; } }
 .ls-note-form { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
 .ls-note-form input { flex: 1 1 180px; min-width: 0; height: 34px; }
+
+/* Punkte „nach jeder Runde“ */
+.pl-round { font-weight: 600; color: var(--accent); white-space: nowrap; }
+.pl-round::before { content: '↳ '; font-weight: 400; }
+.ls-time.after { font-size: 12px; font-weight: 500; color: var(--muted); }
+#dtpl-disc { margin: 4px 0 8px; }

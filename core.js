@@ -100,17 +100,18 @@ function normalizeSettingsInner(s) {
       return [k, cleanItems(list, true)];
     })),
     // Wettkampftag-Vorlage je Rolle (Ablauf-Punkte); nur Rollen, die es gibt
-    dayTpls: Object.fromEntries([...Object.keys(Lib.DEFAULT_CHECKLISTS), ...roles.filter((r) => r.custom).map((r) => r.id)]
-      .map((k) => [k, cleanDayTpl(s.dayTpls && s.dayTpls[k])]).filter(([, v]) => v.length)),
+    // dazu je Disziplin (disc-all, disc-B …); „Alle Disziplinen“ gilt ohne Eintrag als vorbelegt (Lib.dayTplOf), ein geleertes bleibt als [] stehen
+    dayTpls: Object.fromEntries([...Object.keys(Lib.DEFAULT_CHECKLISTS), ...roles.filter((r) => r.custom).map((r) => r.id), ...Lib.DAY_DISC.map(([k]) => k)]
+      .map((k) => [k, cleanDayTpl(s.dayTpls && s.dayTpls[k])]).filter(([k, v]) => v.length || (k === 'disc-all' && s.dayTpls && k in s.dayTpls))),
   };
 }
 
-/** Wettkampftag-Vorlage: { id, text, todo, mode: 'fix'|'rel', t, off, pos } – höchstens 100 Punkte. */
+/** Wettkampftag-Vorlage: { id, text, todo, mode: 'fix'|'rel'|'round', t, off, pos } – höchstens 100 Punkte. 'round' = direkt nach jeder Runde. */
 function cleanDayTpl(list) {
   return (Array.isArray(list) ? list : []).filter((x) => x && typeof x === 'object').slice(0, 100).map((x) => {
     const rel = x.mode === 'rel', o = Number(x.off);
     return { id: midOk(x.id) ? x.id : Math.random().toString(36).slice(2, 10), text: str(x.text, 300), todo: x.todo === true,
-      mode: rel ? 'rel' : 'fix', t: !rel && TIME_RE.test(x.t) ? x.t : '', off: rel && Number.isFinite(o) ? Math.max(-720, Math.min(720, Math.round(o))) : 0, pos: str(x.pos, 80) };
+      mode: rel ? 'rel' : x.mode === 'round' ? 'round' : 'fix', t: !rel && TIME_RE.test(x.t) ? x.t : '', off: rel && Number.isFinite(o) ? Math.max(-720, Math.min(720, Math.round(o))) : 0, pos: str(x.pos, 80) };
   }).filter((x) => x.text);
 }
 
@@ -310,7 +311,7 @@ function cleanWho(w, teamIds) {
   return '';
 }
 function cleanPlan(list, dayStart = {}, teamIds = null) {
-  return (Array.isArray(list) ? list : []).filter((x) => x && typeof x === 'object').slice(0, PLAN_MAX).map((x) => {
+  const out = (Array.isArray(list) ? list : []).filter((x) => x && typeof x === 'object').slice(0, PLAN_MAX).map((x) => {
     const d = Lib.isValidIso(x.d) ? x.d : '';
     const o = Number(x.off), off = x.off === null || x.off === undefined || x.off === '' || !Number.isFinite(o) ? null : Math.max(-720, Math.min(720, Math.round(o)));
     // relative Zeit: Uhrzeit immer aus dem Beginn des Tages berechnet (leer, solange keiner eingetragen ist)
@@ -320,8 +321,18 @@ function cleanPlan(list, dayStart = {}, teamIds = null) {
     if (x.todo === true) item.todo = true;
     const who = cleanWho(x.who, teamIds);
     if (who) item.who = who;
+    if (midOk(x.after)) item.after = x.after;
     return item;
   }).filter((x) => x.d && x.text);
+  // „Nach der Runde“: nur hinter einem vorhandenen Punkt desselben Tags, der selbst keiner ist; Uhrzeit wie die Runde
+  const byId = new Map(out.map((x) => [x.id, x]));
+  for (const x of out) {
+    if (!x.after) continue;
+    const ref = byId.get(x.after);
+    if (!ref || ref === x || ref.after || ref.d !== x.d) { delete x.after; continue; }
+    x.t = ref.t; delete x.off;
+  }
+  return out;
 }
 /** Kommentare zu Ablauf-Punkten: { punktId: [{ id, at, by: 'me' | 'p:<teamId>', name, text }] }, höchstens 20 je Punkt. */
 const PLAN_NOTE_MAX = 20;
@@ -1349,7 +1360,7 @@ function teamView(ev, settings, member) {
     members: Lib.teamSorted(ev.team).map((m) => ({ id: m.id, name: m.name, pos: m.pos })),
     me: member ? { id: member.id, name: member.name, pos: member.pos } : null,
     days: [...new Set(plan.map((x) => x.d))].map((d) => ({ d, start: ds[d] || '' })),
-    plan: plan.map((x) => ({ id: x.id, d: x.d, t: x.t || '', text: x.text, todo: !!x.todo, who: Lib.planWho(ev, x.who, Lib.meLabel(ev, settings)),
+    plan: plan.map((x) => ({ id: x.id, d: x.d, t: x.t || '', after: !!x.after, text: x.text, todo: !!x.todo, who: Lib.planWho(ev, x.who, Lib.meLabel(ev, settings)),
       mine: !!member && Lib.planFor(x, member), done: !!x.todo && Lib.planDone(ev, x.id),
       notes: ((ev.planNotes || {})[x.id] || []).map((n) => ({ id: n.id, at: n.at, text: n.text, name: n.by === 'me' ? Lib.meLabel(ev, settings) : n.name || 'Team',
         own: !!member && n.by === 'p:' + member.id })) })),

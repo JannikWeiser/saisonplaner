@@ -40,6 +40,7 @@ Sie laufen **automatisch vor jedem Deploy** (`cd worker && npm run deploy`). Sch
 | `dayexport.test.js` | Wettkampftag als Text (ganzer Tag mit Zuständigen, Team-Link ohne Passwort, nur dieser Tag) und als Ausdruck (Team nur Name + Position, nie Telefon, E-Mail, Zimmer, Preise, Notizen, wer abgehakt hat; Text maskiert; beim Drucken nur der Tag) |
 | `dayplan-me.test.js` | Ablauf mit „Ich“ als Zuständige: nur genau „me“, im Planer „Ich“, im Team-Link/Text/Ausdruck Name + Rolle, Team kann diese Punkte nicht abhaken |
 | `plannotes.test.js` | Kommentare zu Ablauf-Punkten: ich schreibe/lösche alle; Team nur zu eigenen Punkten (direkt/Position), löscht nur eigene, liest alle; leer/zu lang/fremd/ohne Sitzung/ohne Link abgelehnt; höchstens 20 je Punkt; Stand (rev) bleibt; Formular kann Kommentare weder setzen noch löschen; gelöschter Punkt nimmt Kommentare mit; nicht im Export ohne Preise; D1 atomar ohne Verlust beim Speichern, keine eingeschleusten Pfade |
+| `rounds.test.js` | Standardpunkte je Disziplin und „nach jeder Runde“: Runden erkennen (Qualifikation/Halbfinale/Finale, nicht „Isoschluss Finale“), Disziplin aus Feld oder Name, Vorbelegung „Ergebnislisten veröffentlichen“ (geleert bleibt leer), Punkte direkt hinter jeder Runde, nie doppelt, nur passende Disziplin; Server: Bezug nur auf Runde am selben Tag, Uhrzeit immer wie die Runde, unbekannte Disziplin-Schlüssel fallen weg; Text zeigt „danach“ |
 | `dayplan.test.js` | Ablauf als Tages-Checkliste: relative Zeiten vom Server berechnet, Zuständige nur aus dem Team oder als Position, Häkchen nur über `/plan-done` (Formular setzt sie nie zurück, rev bleibt, Schreibschutz-Header nötig), Programmpunkte nicht abhakbar, eigene To-dos nie in Einladungen, Officialmail-Ablauf, Druck oder Kalender, Wettkampftag-Vorlage je Rolle |
 | `next.test.js` | „Fürs nächste Jahr“, Frei halten, Zusage-Check |
 | `setup.test.js` | Einrichtung für andere (`npm run setup`): Vorlagen ohne persönliche Werte, echte Konfiguration und `data/` stehen in `.gitignore`, erzeugte Konfiguration erfüllt dieselben Regeln wie die Live-Konfiguration (AUD, genau eine E-Mail, kein Testmodus online, Teilen-Worker ohne Mail), ungültige Eingaben werden abgelehnt |
@@ -49,6 +50,7 @@ Sie laufen **automatisch vor jedem Deploy** (`cd worker && npm run deploy`). Sch
 
 | Datum | Test | Änderung | Grund |
 |---|---|---|---|
+| 19.12.2026 | `rounds.test.js` (neu) | neuer Test, keine bestehende Erwartung geändert (Vorbelegung bewusst nicht in gespeicherte Einstellungen, damit `dayplan.test.js` unverändert gilt) | Ergebnislisten nach jeder Runde, Standardpunkte je Disziplin |
 | 19.12.2026 | `plannotes.test.js` (neu) | neuer Test, keine bestehende Erwartung geändert | Kommentare zu Ablauf-Punkten (Team kann zu eigenen Punkten schreiben) |
 | 19.12.2026 | `dayplan-me.test.js` (neu) | neuer Test, keine bestehende Erwartung geändert | „Ich“ als Zuständige im Ablauf |
 | 19.12.2026 | `schedule.test.js` (neu) | neuer Test, keine bestehende Erwartung geändert | Zeitplan aus der Ausschreibung (Stufe 4) |

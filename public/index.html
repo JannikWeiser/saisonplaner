@@ -261,7 +261,8 @@
           <div class="seg" id="tpl-seg"></div>
           <div class="seg tpl-kind" id="tpl-kind"><button type="button" data-k="prep" class="on">Vorbereitung (Fristen)</button><button type="button" data-k="day">Wettkampftag (Ablauf)</button></div>
           <div id="dtpl-pane" hidden>
-            <p class="muted small">Punkte für den Ablauf des ersten Wettkampftags. Im Event unter Team &amp; Nachrichten → Ablauf mit „Vorlage … einfügen“ übernehmen, weitere Tage mit „Tag kopieren“. ☐ = To-do zum Abhaken, ◷ = Programmpunkt. Zeiten fest oder in Minuten zum Wettkampfbeginn (−60 = eine Stunde vorher). Position: zuständig sind im Event alle mit dieser Position.</p>
+            <div class="seg" id="dtpl-disc"></div>
+            <p class="muted small">Punkte für den Ablauf des ersten Wettkampftags – je Rolle und zusätzlich je Disziplin (aus dem Feld Disziplin des Events, sonst aus dem Namen). Im Event unter Team &amp; Nachrichten → Ablauf mit „Vorlage … einfügen“ übernehmen. ☐ = To-do, ◷ = Programmpunkt. Zeit fest, in Minuten zum Beginn (−60 = eine Stunde vorher) oder <b>nach jeder Runde</b>: kommt automatisch direkt hinter jede Qualifikation, jedes Halbfinale und Finale im Ablauf.</p>
             <p class="muted small" id="dtpl-empty" hidden>Noch keine Punkte für den Wettkampftag dieser Rolle.</p>
             <div id="dtpl-list"></div>
             <datalist id="dl-pos-tpl"></datalist>
