@@ -51,6 +51,7 @@ Sie laufen **automatisch vor jedem Deploy** (`cd worker && npm run deploy`). Sch
 
 | Datum | Test | Änderung | Grund |
 |---|---|---|---|
+| 19.12.2026 | `help.test.js` (erweitert) | Texte ohne Technikbegriffe, Reiter nie in der Hilfe, sicherer Modus gibt nur das angetippte Element frei (nie allgemeines `[data-tab]` o. Ä.) | Prüfung aller Knöpfe auf Wunsch Inhaber: Im Ablauf-Fenster ließ die Freigabe für Reiter jeden Knopf durch (z. B. Punkt löschen) – behoben, nur Ergänzungen |
 | 19.12.2026 | `help.test.js` (neu), `run.js` (Syntax `help.js`) | neuer Test, keine bestehende Erwartung geändert | Hilfe-Modus für die Knöpfe |
 | 19.12.2026 | `teamlink.test.js` (präzisiert) | Suche nach verbotenen Werten (z. B. Tagessatz „4321“) nimmt nur das Sitzungs-Token aus, dessen Zeitstempel in Millisekunden die Ziffern zufällig enthalten kann (Fehlalarm vor dem Deploy, ca. 1 von 1000 Läufen); alle anderen Inhalte werden weiter geprüft, keine Erwartung gelockert | Fehlalarm beim Deploy der Disziplin-Punkte |
 | 19.12.2026 | `rounds.test.js` (neu) | neuer Test, keine bestehende Erwartung geändert (Vorbelegung bewusst nicht in gespeicherte Einstellungen, damit `dayplan.test.js` unverändert gilt) | Ergebnislisten nach jeder Runde, Standardpunkte je Disziplin |

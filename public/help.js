@@ -1,31 +1,30 @@
 'use strict';
 /* Hilfe-Modus: „?“ oben (oder Taste ?) schaltet ihn ein. Dann sind erklärte Knöpfe markiert; ein Klick zeigt die Erklärung,
-   statt die Aktion auszulösen. Alle anderen Knöpfe (Navigation, Schließen) funktionieren normal. Texte nur hier, keine Daten. */
+   statt die Aktion auszulösen. Sicherer Modus: auch alle anderen Knöpfe und Felder lösen nichts aus (kurzer Hinweis);
+   nur Reiter, Menüs, Fenster öffnen/schließen bleiben bedienbar (PASS) – Reiter deshalb nie in HELP eintragen.
+   Texte nur hier, für Nutzer geschrieben (was passiert für mich), keine Technik, keine Daten. */
 (function () {
   // [CSS-Selektor, Titel, Erklärung] – nur Knöpfe, die nicht selbsterklärend sind
   const HELP = [
     // Kopfzeile
-    ['#priv-btn', 'Privat-Modus', 'Blendet Übersicht und Beträge aus, z. B. wenn jemand mit auf den Bildschirm schaut. Nochmal tippen (oder Taste P) zeigt alles wieder.'],
-    ['#google-pill', 'Google-Kalender', 'Verbindet den Planer mit deinem Google-Kalender. Zusagen und Anfragen werden dann dort eingetragen und aktuell gehalten.'],
-    ['#export-btn', 'Export', 'Öffnet die Exporte: PDF mit Preisen (für dich), PDF zum Teilen (ohne Preise und Notizen), CSV für Excel und Kalenderdateien.'],
+    ['#priv-btn', 'Privat-Modus', 'Blendet Übersicht und Beträge aus, z. B. wenn jemand mit auf den Bildschirm schaut. Nochmal tippen (oder Taste P) zeigt alles wieder. Gilt nur auf diesem Gerät.'],
+    ['#google-pill', 'Google-Kalender', 'Zeigt, ob dein Google-Kalender verbunden ist. Antippen führt zu den Einstellungen. Verbunden erscheinen deine Events automatisch in deinem Google-Kalender.'],
     ['[data-export="pdf0"]', 'PDF zum Teilen', 'Jahresübersicht ohne Preise, Notizen und Gründe von Blockern – zum Weitergeben gedacht.'],
     ['[data-export="pdf1"]', 'PDF mit Preisen', 'Jahresübersicht mit allen Beträgen. Nur für dich, nicht weitergeben.'],
-    ['[data-export="ics"]', 'Kalenderdatei ausführlich', 'Alle Events als .ics-Datei zum Import in einen Kalender, ohne Preise. Ein erneuter Import erzeugt keine doppelten Einträge.'],
+    ['[data-export="ics"]', 'Kalenderdatei ausführlich', 'Alle Events als Datei zum Importieren in Outlook, Apple- oder Google-Kalender, ohne Preise. Erneutes Importieren erzeugt keine doppelten Einträge.'],
     ['[data-export="icsk"]', 'Kalenderdatei nur Name & Ort', 'Wie die ausführliche Kalenderdatei, aber pro Event nur Name und Ort – z. B. für einen geteilten Familienkalender.'],
-    ['#new-blocker, #mehr-blocker', 'Blocker', 'Sperrt Tage, an denen du nicht kannst (Geblockt), unsicher bist oder die du frei halten willst. Neue Events auf diesen Tagen bekommen eine Warnung.'],
+    ['#new-blocker, #mehr-blocker', 'Blocker', 'Sperrt Tage, an denen du nicht kannst (Geblockt), unsicher bist oder die du frei halten willst. Events an diesen Tagen bekommen eine Warnung.'],
     ['#inbox-btn', 'Einladungen', 'Termine, die dir jemand aus einer anderen Planer-Installation geschickt hat. Du kannst sie annehmen oder ablehnen.'],
     // Event
-    ['#ev-status', 'Status', 'Zusage = fest eingeplant und abgerechnet. Angefragt = noch offen. Nur Kalenderinfo = steht im Kalender, zählt aber nicht als Einsatz.'],
-    ['#ev-ms-clear', 'Kein Meldeschluss', 'Entfernt den Meldeschluss. Fristen in der Checkliste, die am Meldeschluss hängen, entfallen dann.'],
-    ['[data-reset]', 'Standard', 'Setzt den Betrag auf deinen Standardsatz aus den Einstellungen zurück.'],
-    ['#ev-route', 'Strecke berechnen', 'Berechnet die Kilometer von deiner Adresse zur Halle für die Fahrtkosten (über OpenStreetMap).'],
+    ['#ev-status', 'Status', 'Zusage: Du bist fest dabei, zählt in Finanzen und Einsatzübersicht. Angefragt: noch offen, wird bei Überschneidungen mitgeprüft. Nur Kalenderinfo: steht nur im Kalender, ohne Warnungen und Vergütung.'],
+    ['#ev-ms-clear', 'Kein Meldeschluss', 'Entfernt den Meldeschluss – wenn es keinen gibt oder er falsch eingetragen ist.'],
+    ['[data-reset]', 'Standard', 'Setzt den Betrag auf deinen Standardsatz aus den Einstellungen zurück. Ausgegraut: Der Betrag entspricht schon dem Standard.'],
+    ['#ev-route', 'Strecke berechnen', 'Berechnet die Fahrstrecke von deiner Heimatadresse (Einstellungen) zur Halle, hin und zurück, für die Fahrtkosten.'],
     ['#ev-mail-open', 'Team & Nachrichten', 'Öffnet Team, Ablauf des Wettkampftags und die Officialmail für dieses Event.'],
     ['#ev-report-copy', 'Zeile kopieren', 'Kopiert die Zeile für die Einsatzübersicht (Datum, Veranstaltung, Ebene, Ort, Disziplin, Rolle) zum Einfügen in Excel.'],
-    ['#ev-duplicate', 'Duplizieren', 'Legt eine Kopie dieses Events an, z. B. für einen ähnlichen Wettkampf.'],
-    ['#ev-nextyear', 'Fürs nächste Jahr', 'Legt das Event fürs nächste Jahr am gleichen Wochentag als Anfrage an – mit Team, Ablauf und Halle, ohne Häkchen.'],
+    ['#ev-duplicate', 'Duplizieren', 'Öffnet eine Kopie dieses Events zum Anpassen, z. B. für einen ähnlichen Wettkampf. Rechnung, Checkliste und Zimmer sind leer. Gespeichert wird erst mit „Speichern“.'],
+    ['#ev-nextyear', 'Fürs nächste Jahr', 'Öffnet das Event fürs nächste Jahr am gleichen Wochentag als Anfrage – mit Team, Ablauf und Halle, ohne Häkchen. Gespeichert wird erst mit „Speichern“.'],
     // Team & Nachrichten
-    ['#mail-tabs [data-tab="plan"]', 'Ablauf', 'Der Tagesablauf: Programmpunkte (◷) und To-dos (☐) mit Zeit und Zuständigen – Grundlage für Tagesübersicht, Team-Link und Ausdruck.'],
-    ['#mail-tabs [data-tab="preview"]', 'Vorschau', 'Zeigt die fertige Officialmail so, wie sie verschickt wird.'],
     ['#plan-sched', 'Zeitplan aus der Ausschreibung', 'Liest den Zeitplan aus dem PDF der Ausschreibung (Link oder Datei). Du wählst aus, welche Punkte in den Ablauf kommen.'],
     ['a[href^="#leitstand"]', 'Tagesübersicht', 'Der Wettkampftag fürs Handy: was jetzt und als Nächstes ansteht, To-dos abhaken, Stand pro Person.'],
     ['#plan-leitstand', 'Tagesübersicht', 'Der Wettkampftag fürs Handy: was jetzt und als Nächstes ansteht, To-dos abhaken, Stand pro Person.'],
@@ -35,36 +34,45 @@
     ['[data-tl="off"]', 'Team-Link ausschalten', 'Der Link funktioniert sofort nicht mehr. Häkchen und Kommentare bleiben im Planer.'],
     ['[data-tpl-ins]', 'Vorlage einfügen', 'Übernimmt die Punkte aus deinen Wettkampftag-Vorlagen (Rolle und Disziplin) in diesen Tag.'],
     ['.pd-copy', 'Tag kopieren nach …', 'Kopiert alle Punkte dieses Tages auf einen anderen Tag – ohne Häkchen und Kommentare.'],
-    ['.pd-day .pl-kind', 'Programmpunkt oder To-do', '◷ = Programmpunkt (geht in Mails und WhatsApp-Text). ☐ = To-do zum Abhaken. Antippen wechselt.'],
+    ['.pd-day .pl-kind', 'Programmpunkt oder To-do', '◷ = Programmpunkt, steht auch in der Officialmail. ☐ = To-do zum Abhaken. Antippen wechselt zwischen beidem.'],
     ['.pd-day .pl-mode', 'Zeitangabe', 'Uhrzeit = feste Zeit. ± Beginn = Minuten zum Wettkampfbeginn des Tages (−60 = eine Stunde vorher); verschiebt sich mit, wenn sich der Beginn ändert.'],
     ['.pd-day .pl-who', 'Zuständig', 'Wer den Punkt erledigt: du („Ich“), eine Person aus dem Team oder alle mit einer Position. Im Team-Link können nur Zuständige abhaken.'],
     ['.pd-start', 'Beginn', 'Wettkampfbeginn dieses Tages. Alle Zeiten „± Beginn“ rechnen von hier aus.'],
     ['.pl-round', 'danach', 'Steht automatisch direkt hinter einer Runde (Qualifikation, Halbfinale, Finale). Kommt aus den Wettkampftag-Vorlagen mit „nach jeder Runde“.'],
     ['#mail-copy', 'Mail kopieren', 'Kopiert den Mailtext zum Einfügen in dein Mailprogramm.'],
-    ['#mail-copy-to', 'Empfänger kopieren', 'Kopiert die Mailadressen aller Personen im Team.'],
+    ['#mail-copy-to', 'Empfänger kopieren', 'Kopiert die Mailadressen aller Personen im Team. Ausgegraut: Noch niemand im Team hat eine Mailadresse.'],
     // Tagesübersicht
     ['[data-ls-text]', 'Tag als Text kopieren', 'Kopiert den ganzen Tag mit Uhrzeiten, To-dos und Zuständigen – fertig für WhatsApp oder Mail. Mit Team-Link, solange er an ist, nie mit Passwort.'],
     ['[data-ls-print]', 'Tag drucken', 'A4-Ausdruck des Tages: Ablauf mit Zuständigen und das Team nur mit Name und Position.'],
-    ['[data-ls-f]', 'Filter nach Person', 'Zeigt nur die Punkte dieser Person oder Position. Die Zahl sind offene To-dos, ✓ heißt alles erledigt.'],
+    ['[data-ls-f]', 'Filter nach Person', 'Zeigt nur die Punkte dieser Person oder Position. Die Zahl zeigt die offenen To-dos, ✓ heißt: alles erledigt.'],
     ['[data-note-open]', 'Kommentar', 'Hinweis zu diesem Punkt schreiben. Im Team-Link lesen alle mit; Zuständige können dort auch antworten.'],
     // Einstellungen
-    ['#tpl-kind [data-k="day"]', 'Wettkampftag-Vorlagen', 'Punkte für den Ablauf am Wettkampftag – je Rolle und je Disziplin. Im Event mit „Vorlage einfügen“ übernehmen.'],
-    ['#tpl-kind [data-k="prep"]', 'Vorbereitungs-Checkliste', 'Aufgaben mit Fristen vor dem Wettkampf (z. B. Meldeliste prüfen). Jedes Event bekommt automatisch die Liste seiner Rolle.'],
-    ['#dtpl-disc', 'Je Rolle / je Disziplin', 'Je Rolle gilt für alle Events dieser Rolle. Die Disziplin-Reiter kommen zusätzlich dazu, passend zur Disziplin des Events.'],
     ['#tpl-reset', 'Auf Standard zurücksetzen', 'Ersetzt die Punkte dieser Vorlage durch die mitgelieferten. Wirkt erst nach „Einstellungen speichern“.'],
-    ['#tax-routes', 'Fehlende Strecken berechnen', 'Berechnet die Kilometer für alle Events, bei denen noch keine Strecke eingetragen ist.'],
-    ['#import-btn', 'Sicherung einspielen', 'Lädt eine gespeicherte Sicherung. Achtung: ersetzt die aktuellen Daten.'],
-    ['#bk-send', 'Sicherung senden', 'Schickt jetzt eine verschlüsselte Sicherung an deine Mailadresse.'],
+    ['#tax-routes', 'Fehlende Strecken berechnen', 'Berechnet die Fahrstrecke für alle Events, bei denen noch keine eingetragen ist.'],
+    ['#import-btn', 'Sicherung einspielen', 'Lädt eine gespeicherte Sicherung. Sie ersetzt alle aktuellen Daten – du wirst vorher gefragt und kannst es direkt danach rückgängig machen.'],
+    ['#bk-send', 'Sicherung senden', 'Schickt die verschlüsselte Sicherung sofort per Mail, statt auf die wöchentliche zu warten.'],
   ];
   const SEL = HELP.map((h) => h[0]).join(', ');
+  // Bleiben im Hilfe-Modus bedienbar: nur Ansicht wechseln, Fenster öffnen/schließen, Menüs – nie etwas, das Daten ändert
+  // Wird nur gegen das angetippte Element selbst geprüft (matches, nicht closest) – Fenster tragen z. B. selbst data-tab
+  const PASS = '[data-close], #mail-close, nav a, a[data-view], #mail-tabs [data-tab], #tpl-kind button, #tpl-seg button, #dtpl-disc button, #export-btn, summary, '
+    + '#year-prev, #year-next, [data-day], [data-ls-day], [data-open], [data-open-sec], [data-f], #ev-mail-open, a[href^="#"]';
+  // Alles, womit man etwas auslösen oder eingeben kann
+  const ACT = 'button, a[href], input, select, textarea, label, [role="button"], [contenteditable]';
   if (typeof document === 'undefined') { module.exports = { HELP }; return; }
   const find = (el) => { for (const h of HELP) { const m = el.closest(h[0]); if (m) return [m, h]; } return null; };
-  let on = false, pop, bar, mo;
+  let on = false, pop, bar, mo, shownAt = 0;
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const topLayer = (el) => { try { if (el.matches(':popover-open')) el.hidePopover(); el.showPopover(); } catch { /* ältere Browser: normal anzeigen */ } };
 
   function mark() { document.querySelectorAll(SEL).forEach((el) => el.classList.add('help-mark')); }
   function unmark() { document.querySelectorAll('.help-mark').forEach((el) => el.classList.remove('help-mark')); }
+  // Leiste unten nur ohne offenes Fenster – sonst verdeckt sie dessen Knöpfe; im Fenster zeigt der „?“-Knopf „Hilfe beenden“
+  function syncBar() {
+    const show = on && !document.querySelector('dialog[open]');
+    bar.hidden = !show;
+    if (show) topLayer(bar); else { try { bar.hidePopover(); } catch {} }
+  }
   function hidePop() { if (pop && !pop.hidden) { pop.hidden = true; try { pop.hidePopover(); } catch {} } }
 
   function set(v) {
@@ -75,12 +83,11 @@
     if (on) {
       mark();
       mo = new MutationObserver(mark); mo.observe(document.body, { childList: true, subtree: true });
-      bar.hidden = false; topLayer(bar);
     } else {
       if (mo) mo.disconnect();
       unmark();
-      bar.hidden = true; try { bar.hidePopover(); } catch {}
     }
+    syncBar();
   }
 
   function show(el, h) {
@@ -89,9 +96,12 @@
     const r = el.getBoundingClientRect(), w = Math.min(320, window.innerWidth - 16);
     pop.style.width = w + 'px';
     const left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8));
+    // unten nicht unter die Hilfe-Leiste legen
+    const floor = (bar.hidden ? window.innerHeight : bar.getBoundingClientRect().top) - 8;
     const below = r.bottom + 8, ph = pop.offsetHeight;
     pop.style.left = left + 'px';
-    pop.style.top = (below + ph > window.innerHeight - 8 ? Math.max(8, r.top - ph - 8) : below) + 'px';
+    pop.style.top = (below + ph > floor ? Math.max(8, r.top - ph - 8) : below) + 'px';
+    shownAt = Date.now();
   }
 
   // Im Hilfe-Modus: Klick auf einen erklärten Knopf zeigt die Erklärung statt der Aktion (auch Auswahllisten öffnen sich nicht)
@@ -99,12 +109,30 @@
     if (!on) return;
     const t = e.target;
     if (t.closest('[data-help-toggle], #help-pop, #help-bar')) return;
-    const f = find(t);
-    if (!f) { if (e.type === 'click') hidePop(); return; }
+    let f = find(t);
+    // Ausgegraute Knöpfe bekommen keine Klicks: im Hilfe-Modus lassen sie sie durch (CSS), hier über die Position zuordnen
+    if (!f && Number.isFinite(e.clientX)) {
+      const d = [...document.querySelectorAll('.help-mark:disabled')].find((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; });
+      if (d) f = find(d);
+    }
+    if (!f) {
+      const act = t.closest(ACT);
+      if (!act || act.matches(PASS)) { if (e.type === 'click') hidePop(); return; }
+      // ohne eigenen Hinweis: nichts auslösen, nur sagen, was es ist
+      const box = act.matches('input[type=checkbox], input[type=radio]') || (act.matches('label') && act.querySelector('input[type=checkbox], input[type=radio]'));
+      const field = act.matches('input, select, textarea, [contenteditable]') && !box;
+      f = [act, [null, label(act), box ? 'Zum Abhaken oder Auswählen den Hilfe-Modus beenden.' : field ? 'Eingabefeld. Zum Ausfüllen den Hilfe-Modus beenden.' : 'Keine extra Erklärung – macht, was draufsteht. Zum Benutzen den Hilfe-Modus beenden.']];
+    }
     e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
     if (e.type === 'click') show(f[0], f[1]);
   }
 
+  function label(el) {
+    const l = el.getAttribute('aria-label') || (el.labels && el.labels[0] && el.labels[0].textContent) || (el.title || '').split(/[:(]/)[0]
+      || el.innerText || el.getAttribute('placeholder') || '';
+    const t = l.replace(/\s+/g, ' ').trim();
+    return t ? (t.length > 40 ? t.slice(0, 38) + '…' : t) : 'Knopf';
+  }
   function addToggle(where, cls) {
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'icon-btn help-btn ' + (cls || '');
@@ -135,8 +163,9 @@
     }, true);
     document.addEventListener('cancel', (e) => { if (on) e.preventDefault(); }, true);
     // Ein Dialog liegt über der Leiste: beim Öffnen Leiste neu nach oben holen
-    new MutationObserver(() => { if (on) topLayer(bar); hidePop(); }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['open'] });
-    window.addEventListener('scroll', hidePop, true);
+    new MutationObserver(() => { syncBar(); hidePop(); }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['open'] });
+    // Scrollen schließt die Erklärung – nicht das Nachschwingen direkt nach dem Antippen
+    window.addEventListener('scroll', () => { if (Date.now() - shownAt > 500) hidePop(); }, true);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();

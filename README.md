@@ -173,7 +173,7 @@ In der Woche hat jedes Event den Knopf „Tagesansicht“; läuft ein Event heut
 
 ## Hilfe-Modus
 
-Das **„?“** oben rechts (und in jedem Fenster, Taste **?**) schaltet den Hilfe-Modus ein. Knöpfe, die nicht selbsterklärend sind, werden markiert; ein Tipp darauf zeigt eine kurze Erklärung, statt die Aktion auszulösen. Alle anderen Knöpfe funktionieren normal. Beenden mit „Beenden“, „?“ oder Esc. Die Texte stehen in `public/help.js`; der Test prüft, dass jede Erklärung zu einem vorhandenen Knopf gehört.
+Das **„?“** oben rechts (und in jedem Fenster, Taste **?**) schaltet den Hilfe-Modus ein. Knöpfe, die nicht selbsterklärend sind, werden markiert; ein Tipp darauf zeigt eine kurze Erklärung, statt die Aktion auszulösen. Der Modus ist sicher zum Erkunden: Auch alle anderen Knöpfe, Häkchen und Felder lösen nichts aus (kurzer Hinweis); nur Reiter, Menüs und Fenster öffnen/schließen bleiben bedienbar. Beenden mit „Beenden“ (unten), „Hilfe beenden“ (im Fenster), „?“ oder Esc – Esc schließt dabei nie das Fenster. Die Texte stehen in `public/help.js`; der Test prüft, dass jede Erklärung zu einem vorhandenen Knopf gehört.
 
 ## Wettkampftag: Ablauf, To-dos und Tagesübersicht
 - **Ablauf pro Tag** (Event → Team & Nachrichten → Ablauf): Jeder Tag hat einen **Beginn** (Wettkampfbeginn) und Punkte. **◷ Programmpunkte** (z. B. 09:00 Halle offen) landen wie bisher über {ablauf} in WhatsApp und Mails. **☐ To-dos** (z. B. Funkgeräte verteilen) sind zum Abhaken und gehen nie in Mails, Einladungen, Druck oder Kalender.
