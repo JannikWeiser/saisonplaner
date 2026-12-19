@@ -845,6 +845,7 @@
   function planTime(x) { return x.before ? 'davor' : x.after ? 'danach' : x.t || '–'; }
   /** Wettkampfrunde im Ablauf (Programmpunkt, Text beginnt mit der Runde) – z. B. „Qualifikation Damen“, „Finale U17“, nicht „Isoschluss Finale“. */
   const ROUND_RE = /^(beginn |start )?(qualifikation|qualification|quali|halbfinale|semifinale|semi-final|semifinal|finalrunde|finale|final)\b/i;
+  const FINAL_RE = /^(beginn |start )?(finalrunde|finale|final)\b/i;
   const isRound = (x) => !!x && !x.todo && !x.after && !x.before && ROUND_RE.test(String(x.text || '').trim());
   /** Disziplinen eines Events (B, L, S, Para): aus dem Feld Disziplin, sonst aus dem Namen. */
   function planDiscs(ev) {
@@ -855,7 +856,7 @@
   // Vorbelegung, solange man die Disziplin-Vorlage nicht selbst geändert hat
   const roundTodo = (id, text, mode) => ({ id, text, todo: true, mode, t: '', off: 0, pos: '' });
   const DAY_DISC_DEFAULT = {
-    'disc-all': [roundTodo('erg1', 'Ergebnislisten veröffentlichen', 'round')],
+    'disc-all': [roundTodo('erg1', 'Ergebnislisten veröffentlichen', 'round'), roundTodo('ein1', 'Einspruchsfrist beachten', 'round'), roundTodo('stn1', 'Startliste nächste Runde erstellen', 'round')],
     'disc-B': [roundTodo('stv1', 'Startlisten und Tablets verteilen', 'before'), roundTodo('ste1', 'Startlisten und Tablets einsammeln', 'round')],
     'disc-L': [roundTodo('stv1', 'Startlisten und Tablets verteilen', 'before'), roundTodo('ste1', 'Startlisten und Tablets einsammeln', 'round')],
   };
@@ -873,6 +874,8 @@
     const out = [];
     let n = 0;
     const has = (rel, id, text) => plan.some((y) => y[rel] === id && y.text === text) || out.some((y) => y[rel] === id && y.text === text);
+    // „nächste Runde“ gibt es nach einem Finale nicht
+    const fits = (x, it) => !(FINAL_RE.test(String(x.text || '').trim()) && /nächste runde/i.test(it.text));
     const make = (x, it, rel) => { n++; return { id: newId(), d: x.d, t: x.t || '', text: it.text, todo: !!it.todo, who: /^ich$/i.test(it.pos || '') ? 'me' : it.pos ? 'pos:' + it.pos : '', [rel]: x.id }; };
     // Neue Danach-Punkte kommen hinter die schon vorhandenen Danach-Punkte derselben Runde
     let wait = null;
@@ -882,7 +885,7 @@
       const go = (pre.length || post.length) && isRound(x) && (!roundIds || roundIds.includes(x.id));
       if (go) for (const it of pre) if (!has('before', x.id, it.text)) out.push(make(x, it, 'before'));
       out.push(x);
-      if (go) wait = { id: x.id, items: post.filter((it) => !has('after', x.id, it.text)).map((it) => make(x, it, 'after')) };
+      if (go) wait = { id: x.id, items: post.filter((it) => fits(x, it) && !has('after', x.id, it.text)).map((it) => make(x, it, 'after')) };
     }
     flush();
     return { plan: out, n };
