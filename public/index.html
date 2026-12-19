@@ -63,6 +63,10 @@
       <div id="day-body"></div>
     </section>
 
+    <section class="view" id="view-leitstand" hidden>
+      <div id="ls-body"></div>
+    </section>
+
     <section class="view" id="view-jahr">
       <div class="legend">
         <span class="lg zusage">Zusage</span>
@@ -255,11 +259,21 @@
           <h2>Checklisten-Vorlagen</h2>
           <p class="muted small">Jedes Event (Zusage oder Anfrage) bekommt automatisch die Liste seiner Rolle; Rollen ohne Punkte bekommen keine. Fristen sind Spätestens-Termine ab dem ersten Wettkampftag (WK) oder dem Meldeschluss und wandern mit, wenn sich das Event verschiebt. Änderungen gelten für alle Checklisten, die du noch nicht angefasst hast. Termine (z. B. Briefing) kommen erst mit festem Datum in den Kalender.</p>
           <div class="seg" id="tpl-seg"></div>
+          <div class="seg tpl-kind" id="tpl-kind"><button type="button" data-k="prep" class="on">Vorbereitung (Fristen)</button><button type="button" data-k="day">Wettkampftag (Ablauf)</button></div>
+          <div id="dtpl-pane" hidden>
+            <p class="muted small">Punkte für den Ablauf des ersten Wettkampftags. Im Event unter Team &amp; Nachrichten → Ablauf mit „Vorlage … einfügen“ übernehmen, weitere Tage mit „Tag kopieren“. ☐ = To-do zum Abhaken, ◷ = Programmpunkt. Zeiten fest oder in Minuten zum Wettkampfbeginn (−60 = eine Stunde vorher). Position: zuständig sind im Event alle mit dieser Position.</p>
+            <p class="muted small" id="dtpl-empty" hidden>Noch keine Punkte für den Wettkampftag dieser Rolle.</p>
+            <div id="dtpl-list"></div>
+            <datalist id="dl-pos-tpl"></datalist>
+            <div class="btn-row"><button type="button" class="btn ghost" id="dtpl-add">+ Punkt</button></div>
+          </div>
+          <div id="ptpl-pane">
           <p class="muted small" id="tpl-empty" hidden>Noch keine Punkte für diese Rolle. Mit „+ Punkt“ anlegen, z. B. „Fahrkarte buchen – 21 Tage vor dem Wettkampf“.</p>
           <table class="tpl-table" id="tpl-table"></table>
           <div class="btn-row">
             <button type="button" class="btn ghost" id="tpl-add">+ Punkt</button>
             <button type="button" class="btn ghost" id="tpl-reset">Diese Vorlage auf Standard zurücksetzen</button>
+          </div>
           </div>
         </div>
 
@@ -556,9 +570,9 @@
           </div>
           <div id="mail-plan-pane" hidden>
             <label class="field"><span>Treffpunkt</span><input id="plan-meet" maxlength="300" placeholder="z. B. 08:15 Haupteingang, Teambriefing im Jury-Raum"></label>
+            <div class="plan-top"><p class="muted small">Pro Tag: <b>◷ Programmpunkte</b> (landen über {ablauf} in WhatsApp und Mails) und <b>☐ To-dos</b> zum Abhaken, optional mit Zuständigen. Zeiten fest oder „± Beginn“. <span id="plan-summary"></span></p>
+              <button type="button" class="btn ghost sm" id="plan-leitstand">Leitstand →</button></div>
             <div id="plan-list"></div>
-            <div class="btn-row"><button type="button" class="btn ghost sm" id="plan-add">+ Zeit</button></div>
-            <p class="muted small">Zeitplan für dein Team, nach Tagen sortiert. Er landet über {ablauf} in WhatsApp und Mails.</p>
           </div>
           <div id="mail-content-pane" hidden>
             <label class="field"><span>Nachricht</span><select id="msg-type"></select></label>

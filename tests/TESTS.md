@@ -35,6 +35,7 @@ Sie laufen **automatisch vor jedem Deploy** (`cd worker && npm run deploy`). Sch
 | `tasks.test.js` | Google Aufgaben (ohne Preise) |
 | `docs.test.js` | Dokumente & Ordner pro Event |
 | `backup.test.js` | Verschlüsselte Sicherung |
+| `dayplan.test.js` | Ablauf als Tages-Checkliste: relative Zeiten vom Server berechnet, Zuständige nur aus dem Team oder als Position, Häkchen nur über `/plan-done` (Formular setzt sie nie zurück, rev bleibt, Schreibschutz-Header nötig), Programmpunkte nicht abhakbar, eigene To-dos nie in Einladungen, Officialmail-Ablauf, Druck oder Kalender, Wettkampftag-Vorlage je Rolle |
 | `next.test.js` | „Fürs nächste Jahr“, Frei halten, Zusage-Check |
 | `setup.test.js` | Einrichtung für andere (`npm run setup`): Vorlagen ohne persönliche Werte, echte Konfiguration und `data/` stehen in `.gitignore`, erzeugte Konfiguration erfüllt dieselben Regeln wie die Live-Konfiguration (AUD, genau eine E-Mail, kein Testmodus online, Teilen-Worker ohne Mail), ungültige Eingaben werden abgelehnt |
 | Syntax | `node --check` aller Browser- und Server-Dateien |
@@ -43,6 +44,7 @@ Sie laufen **automatisch vor jedem Deploy** (`cd worker && npm run deploy`). Sch
 
 | Datum | Test | Änderung | Grund |
 |---|---|---|---|
+| 19.12.2026 | `dayplan.test.js` (neu) | neuer Test, keine bestehende Erwartung geändert | Ablauf als Tages-Checkliste mit Zuständigen, Leitstand und Wettkampftag-Vorlage (Stufe 1) |
 | 2026-12-14 | alle | Suite angelegt | Prüfung auf Bugs, Sicherheit, Datenschutz |
 | 2026-12-14 | `features.test.js` „Heute“ | immer deutsche Zeit → Systemzeit des Geräts als Standard, eigene Zeitzone einstellbar; Server: eigene Zone → Gerätezone → Berlin | Entscheidung Inhaber |
 | 2026-12-14 | `security.test.js` Testdaten | Beträge 987/876/765/654/55 → 98761/87651/76541/65431/13579, Prüfungen unverändert | Fehlalarm: „55“ usw. kam zufällig in Zeitstempeln vor (z. B. 15:55); 5-stellige Zahlen kommen in Zeitstempeln nie vor |

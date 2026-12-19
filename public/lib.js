@@ -812,9 +812,38 @@
     ['aufgaben', 'Wer macht was'], ['team', 'Position und Name'], ['zimmer', 'Zimmer mit Nächten'], ['route', 'Route Hotel → Halle'],
     ['athleten', 'Link Athletenliste'], ['jahr', 'Jahr'],
   ];
+  /* ---------- Ablauf als Tages-Checkliste ----------
+     Punkt: { id, d, t, text, off?, todo?, who? }. off = Minuten relativ zum Wettkampfbeginn des Tages (ev.dayStart[d]);
+     t ist dann vom Server berechnet (leer, solange kein Beginn eingetragen ist). who = 'p:<Team-ID>' oder 'pos:<Position>'.
+     Erledigt steht getrennt in ev.planDone[id] = { at, by } – so überschreibt Bearbeiten nie ein Häkchen. */
+  function addMinutes(t, off) {
+    if (!TIME_RE.test(t || '')) return '';
+    let v = Number(t.slice(0, 2)) * 60 + Number(t.slice(3)) + (Number(off) || 0);
+    v = Math.max(0, Math.min(23 * 60 + 59, v));
+    return pad(Math.floor(v / 60)) + ':' + pad(v % 60);
+  }
+  function offText(off) {
+    const n = Math.abs(Number(off) || 0), h = Math.floor(n / 60), m = n % 60;
+    const dur = h ? (m ? `${h}:${pad(m)} h` : `${h} h`) : `${m} min`;
+    return !n ? 'zum Beginn' : `${dur} ${off < 0 ? 'vor' : 'nach'} Beginn`;
+  }
+  function planSort(a, b) { return (a.d + (a.t || '00:00')).localeCompare(b.d + (b.t || '00:00')); }
+  function planDayItems(ev, d) { return (ev.plan || []).filter((x) => x.d === d && x.text).slice().sort(planSort); }
+  function planWho(ev, who) {
+    if (typeof who !== 'string' || !who) return '';
+    if (who.startsWith('p:')) { const m = (ev.team || []).find((x) => x.id === who.slice(2)); return m ? m.name || m.pos || '' : ''; }
+    return who.startsWith('pos:') ? who.slice(4) : '';
+  }
+  /** Gehört der Punkt zu dieser Team-Person (direkt oder über ihre Position)? */
+  function planFor(item, member) {
+    if (!item.who || !member) return false;
+    if (item.who === 'p:' + member.id) return true;
+    return item.who.startsWith('pos:') && !!member.pos && item.who.slice(4).toLowerCase() === member.pos.toLowerCase();
+  }
+  function planDone(ev, id) { return !!(ev.planDone && ev.planDone[id]); }
   function planLines(ev, bold) {
     const b = (t) => (bold ? `*${t}*` : t);
-    const items = (ev.plan || []).filter((x) => isValidIso(x.d) && x.text).slice().sort((x, y) => (x.d + (x.t || '00:00')).localeCompare(y.d + (y.t || '00:00')));
+    const items = (ev.plan || []).filter((x) => isValidIso(x.d) && x.text && !x.todo).slice().sort((x, y) => (x.d + (x.t || '00:00')).localeCompare(y.d + (y.t || '00:00')));
     const days = [...new Set(items.map((x) => x.d))];
     return days.map((d) => (days.length > 1 || d !== ev.start ? b(fmtWd(d)) + '\n' : '') + items.filter((x) => x.d === d).map((x) => (x.t ? x.t + ' ' : '') + x.text).join('\n')).join('\n\n');
   }
@@ -1048,7 +1077,7 @@
     isActive, firstDay, lastDay, eventDays, roleName, findRole, money, euro, conflicts, worstLevel,
     eventsInYear, sortEvents, weekendKey,
     DEFAULT_CHECKLISTS, CHECKLIST_NAMES, CUSTOM_ROLE_RX, ROLE_MAX, hasTemplate, checklistName, terminOpen, weekendStreak, myRoom, featureOn,
-    seasonStats, EXTRA_STATUS, cleanExtraIncome, extraIn, MAIL_SECTIONS, TEAM_POSITIONS, MAIL_DEFAULTS, mailSections, mailDefaults, mailRules, officialMail, teamSorted, nights, MSG_DEFAULTS, MSG_VARS, templateMsg, planLines,
+    seasonStats, EXTRA_STATUS, cleanExtraIncome, extraIn, MAIL_SECTIONS, TEAM_POSITIONS, MAIL_DEFAULTS, mailSections, mailDefaults, mailRules, officialMail, teamSorted, nights, MSG_DEFAULTS, MSG_VARS, templateMsg, planLines, addMinutes, offText, planSort, planDayItems, planWho, planFor, planDone,
     materialWindow, materialConflicts, eventMaterial, packDue, backDue, invoiceDue, loansDue,
     TIME_RE, CAL_DEFAULTS, calendarDays, venueText, venueMaps, mapsLink,
     REPORT_LEVELS, REPORT_DISCIPLINES, guessLevel, guessDiscipline, reportDate, reportRow, reportTsv, reportDue, checklistOf, dueDate, offsetLabel, checklistRows, checklistSummary,

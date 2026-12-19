@@ -171,6 +171,13 @@ Einstellungen → Darstellung: Automatisch (wie das System), Hell oder Dunkel �
 ## Tagesansicht (Event-Tag)
 In der Woche hat jedes Event den Knopf „Tagesansicht“; läuft ein Event heute, steht oben ein Hinweis „Heute: …“. Die Ansicht zeigt für einen Tag: Zeit, Halle und Hotel mit Navigation, Ordner und Dokumente, den Ablauf aus „Team & Nachrichten“, das Team an diesem Tag mit Anrufen/Mail (Telefon aus der Personenliste), offene To-dos zum Abhaken, Material und Notizen. Oben lassen sich die Tage (Anreise, Aufbau, Wettkampf) wechseln; am Event-Tag ist automatisch „heute“ gewählt.
 
+## Wettkampftag: Ablauf, To-dos und Leitstand
+- **Ablauf pro Tag** (Event → Team & Nachrichten → Ablauf): Jeder Tag hat einen **Beginn** (Wettkampfbeginn) und Punkte. **◷ Programmpunkte** (z. B. 09:00 Halle offen) landen wie bisher über {ablauf} in WhatsApp und Mails. **☐ To-dos** (z. B. Funkgeräte verteilen) sind zum Abhaken und gehen nie in Mails, Einladungen, Druck oder Kalender.
+- **Zeiten** fest (08:00), „± Beginn“ in Minuten (−60 = eine Stunde vor dem Beginn; verschiebt sich der Beginn, wandern sie mit) oder ohne Uhrzeit.
+- **Zuständig**: eine Person aus dem Team des Events oder eine **Position** (z. B. „Routenrichter“ = alle mit dieser Position).
+- **Vorlage je Rolle**: Einstellungen → Checklisten-Vorlagen → Rolle → **Wettkampftag (Ablauf)**. Im Event am ersten Wettkampftag „Vorlage … einfügen“; weitere Tage mit **Tag kopieren nach …** (ohne Häkchen).
+- **Leitstand** (aus Tagesansicht, „Heute“-Karte in der Woche oder dem Ablauf): fürs Handy. Oben „Jetzt / als Nächstes“, darunter der Stand (x von y erledigt, überfällig), Filter nach Person oder Position mit offenen Punkten, große Felder zum Abhaken. Häkchen werden sofort gespeichert, getrennt vom übrigen Event: Ein gleichzeitig offenes Event-Formular kann sie nicht zurücksetzen.
+
 ## Handy-Ansicht
 Unter 700 px Breite (Handy) gibt es unten eine Navigationsleiste mit fünf Reitern: Woche, Jahr, Liste, To-dos und **Mehr** (Team, Geld & Reisekosten, Einstellungen, Blocker, alle Exporte). Im Event sind Nebensachen (Hotel, Ansprechpartner, Fahrt & Steuer, Material, Kalenderzeiten, Einsatzübersicht, leere Checkliste) eingeklappt und zeigen eine Zeile Zusammenfassung; antippen klappt sie auf. Die Einstellungen sind am Handy aufklappbare Karten. Startseite ist **Woche**: was diese Woche zu erledigen ist und die nächsten Einsätze mit Navigation zur Halle und zum Hotel. Das Jahr erscheint als Monatsliste (mit „+ Blocker“ und „Wochenende frei halten“), die Liste als Karten, Dialoge im Vollbild. Es ist eine normale Webseite, keine App-Installation. Die Zahl am Reiter „Woche“ zeigt, was in den nächsten 7 Tagen fällig ist.
 

@@ -99,7 +99,19 @@ function normalizeSettingsInner(s) {
       const list = s.checklists && Array.isArray(s.checklists[k]) ? s.checklists[k] : d.checklists[k] || [];
       return [k, cleanItems(list, true)];
     })),
+    // Wettkampftag-Vorlage je Rolle (Ablauf-Punkte); nur Rollen, die es gibt
+    dayTpls: Object.fromEntries([...Object.keys(Lib.DEFAULT_CHECKLISTS), ...roles.filter((r) => r.custom).map((r) => r.id)]
+      .map((k) => [k, cleanDayTpl(s.dayTpls && s.dayTpls[k])]).filter(([, v]) => v.length)),
   };
+}
+
+/** Wettkampftag-Vorlage: { id, text, todo, mode: 'fix'|'rel', t, off, pos } – höchstens 100 Punkte. */
+function cleanDayTpl(list) {
+  return (Array.isArray(list) ? list : []).filter((x) => x && typeof x === 'object').slice(0, 100).map((x) => {
+    const rel = x.mode === 'rel', o = Number(x.off);
+    return { id: midOk(x.id) ? x.id : Math.random().toString(36).slice(2, 10), text: str(x.text, 300), todo: x.todo === true,
+      mode: rel ? 'rel' : 'fix', t: !rel && TIME_RE.test(x.t) ? x.t : '', off: rel && Number.isFinite(o) ? Math.max(-720, Math.min(720, Math.round(o))) : 0, pos: str(x.pos, 80) };
+  }).filter((x) => x.text);
 }
 
 // ---------- Checklisten-Punkte ----------
@@ -280,11 +292,45 @@ function cleanFeedback(f) {
   return { rating: r >= 1 && r <= 5 ? r : 0, good: str(f.good, 3000), better: str(f.better, 3000), skip: f.skip === true };
 }
 
-function cleanPlan(list) {
-  return (Array.isArray(list) ? list : []).filter((x) => x && typeof x === 'object').slice(0, 80).map((x) => ({
-    id: midOk(x.id) ? x.id : Math.random().toString(36).slice(2, 10),
-    d: Lib.isValidIso(x.d) ? x.d : '', t: TIME_RE.test(x.t) ? x.t : '', text: str(x.text, 300),
-  })).filter((x) => x.d && x.text);
+const PLAN_MAX = 200;
+/** Wettkampfbeginn je Tag ({ '2027-02-06': '09:00' }) – Anker für relative Ablauf-Zeiten. */
+function cleanDayStart(ds) {
+  const out = {};
+  if (ds && typeof ds === 'object' && !Array.isArray(ds)) for (const [d, t] of Object.entries(ds).slice(0, 70)) if (Lib.isValidIso(d) && TIME_RE.test(t)) out[d] = t;
+  return out;
+}
+/** Zuständig: Person aus dem Team dieses Events ('p:<id>') oder eine Position ('pos:<Text>'). Unbekannte Personen fallen weg. */
+function cleanWho(w, teamIds) {
+  if (typeof w !== 'string' || !teamIds) return '';
+  if (w.startsWith('p:')) return teamIds.has(w.slice(2)) ? w : '';
+  if (w.startsWith('pos:')) { const p = str(w.slice(4), 80); return p ? 'pos:' + p : ''; }
+  return '';
+}
+function cleanPlan(list, dayStart = {}, teamIds = null) {
+  return (Array.isArray(list) ? list : []).filter((x) => x && typeof x === 'object').slice(0, PLAN_MAX).map((x) => {
+    const d = Lib.isValidIso(x.d) ? x.d : '';
+    const o = Number(x.off), off = x.off === null || x.off === undefined || x.off === '' || !Number.isFinite(o) ? null : Math.max(-720, Math.min(720, Math.round(o)));
+    // relative Zeit: Uhrzeit immer aus dem Beginn des Tages berechnet (leer, solange keiner eingetragen ist)
+    const t = off !== null ? (dayStart[d] ? Lib.addMinutes(dayStart[d], off) : '') : TIME_RE.test(x.t) ? x.t : '';
+    const item = { id: midOk(x.id) ? x.id : Math.random().toString(36).slice(2, 10), d, t, text: str(x.text, 300) };
+    if (off !== null) item.off = off;
+    if (x.todo === true) item.todo = true;
+    const who = cleanWho(x.who, teamIds);
+    if (who) item.who = who;
+    return item;
+  }).filter((x) => x.d && x.text);
+}
+/** Erledigt-Stand der To-dos im Ablauf: nur für vorhandene To-do-Punkte. */
+function cleanPlanDone(pd, plan) {
+  const ids = new Set(plan.filter((x) => x.todo).map((x) => x.id)), out = {};
+  if (pd && typeof pd === 'object' && !Array.isArray(pd)) {
+    for (const [id, v] of Object.entries(pd)) {
+      if (!ids.has(id) || !v || typeof v !== 'object') continue;
+      const at = str(v.at, 40);
+      out[id] = { at: /^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(at) ? at : new Date().toISOString(), by: str(v.by, 80) };
+    }
+  }
+  return out;
 }
 function cleanCustom(c) {
   const out = {};
@@ -343,7 +389,7 @@ function invitePayload(ev, parts) {
     out.team = cleanTeam(ev.team).map((m) => ({ id: m.id, pos: m.pos, name: m.name, task: m.task, room: m.room, from: m.from, to: m.to, ...(has('contacts') && m.email ? { email: m.email } : {}) }));
   }
   if (has('plan')) {
-    out.plan = cleanPlan(ev.plan).map((x) => ({ id: x.id, d: x.d, t: x.t, text: x.text }));
+    out.plan = cleanPlan(ev.plan, cleanDayStart(ev.dayStart)).filter((x) => !x.todo).map((x) => ({ id: x.id, d: x.d, t: x.t, text: x.text })); // eigene To-dos gehen nie mit
     const d = cleanDocs(ev.docs); // Dokumente nur, wenn „Für Eingeladene“ angehakt
     out.docs = [
       ...(d.folderGuest && d.folder ? [{ name: d.folderName || 'Ordner', url: d.folder }] : []),
@@ -376,7 +422,8 @@ function applyInvite(ev, data, parts, sync) {
       out.hotel = { ...h, name: data.hotel.name, address: data.hotel.address, status: data.hotel.organizer ? 'organizer' : !h.status || h.status === 'none' ? 'open' : h.status };
     } else if (p === 'team' && Array.isArray(data.team)) out.team = data.team;
     else if (p === 'plan') {
-      out.plan = Array.isArray(data.plan) ? data.plan : [];
+      // übernommener Zeitplan ersetzt nur die Programmpunkte; eigene To-dos bleiben
+      out.plan = [...(Array.isArray(data.plan) ? data.plan.map((x) => ({ ...x, todo: false, who: '', off: null })) : []), ...(ev.plan || []).filter((x) => x.todo)];
       const old = new Set(sync.links || []), docs = ev.docs || {};
       const add = (Array.isArray(data.docs) ? data.docs : []).map((x) => ({ id: Math.random().toString(36).slice(2, 10), name: x.name, url: x.url, guest: false }));
       out.docs = { ...docs, links: [...(Array.isArray(docs.links) ? docs.links : []).filter((x) => !old.has(x.id)), ...add].slice(0, 20) };
@@ -422,14 +469,16 @@ function cleanEvent(inp, existing) {
   const hotel = inp.hotel && typeof inp.hotel === 'object' ? inp.hotel : {};
   const contact = inp.contact && typeof inp.contact === 'object' ? inp.contact : {};
   const same = existing === inp;
+  const team = cleanTeam(inp.team), dayStart = cleanDayStart(inp.dayStart);
+  const plan = cleanPlan(inp.plan, dayStart, new Set(team.map((m) => m.id)));
   return {
     id: existing?.id && ID_RE.test(existing.id) ? existing.id : newId(),
     name,
     location: str(inp.location, 200),
     venue: cleanVenue(inp.venue),
-    team: cleanTeam(inp.team),
+    team,
     mail: cleanMail(inp.mail),
-    plan: cleanPlan(inp.plan),
+    plan, dayStart, planDone: cleanPlanDone(inp.planDone, plan),
     travel: cleanTravel(inp.travel),
     docs: cleanDocs(inp.docs),
     feedback: cleanFeedback(inp.feedback),
@@ -757,7 +806,7 @@ function printHtml(template, db, year, prices) {
   const payload = {
     year, prices, generated: new Date().toISOString(),
     settings: prices ? { ...db.settings, people: [], msgTpls: [] } : { ...db.settings, people: [], msgTpls: [], roles: db.settings.roles.map((r) => ({ ...r, rate: 0, aufbauRate: 0 })), anreiseFee: 0, reportLink: '', loans: [], materials: [], extraIncome: [] },
-    events: prices ? db.events.map((e) => ({ ...e, guests: [], team: [], plan: [], mail: null, docs: null, feedback: null, sync: null })) : db.events.map((e) => ({ ...e, guests: [], team: [], plan: [], mail: null, docs: null, feedback: null, sync: null, travel: null, checklist: null, notes: '', invoice: 'offen', dayRate: null, aufbauRate: null, anreiseFee: null, extras: [], contact: { name: '', phone: '', email: '' } })),
+    events: prices ? db.events.map((e) => ({ ...e, guests: [], team: [], plan: [], dayStart: {}, planDone: {}, mail: null, docs: null, feedback: null, sync: null })) : db.events.map((e) => ({ ...e, guests: [], team: [], plan: [], dayStart: {}, planDone: {}, mail: null, docs: null, feedback: null, sync: null, travel: null, checklist: null, notes: '', invoice: 'offen', dayRate: null, aufbauRate: null, anreiseFee: null, extras: [], contact: { name: '', phone: '', email: '' } })),
     blockers: prices ? db.blockers : db.blockers.map((b) => ({ ...b, reason: b.soft ? 'Evtl. belegt' : 'Nicht verfügbar' })),
   };
   const json = JSON.stringify(payload).replace(/</g, '\\u003c');
@@ -1495,7 +1544,8 @@ async function route(request, ctx) {
       const body = await readJson(request);
       // Schutz vor Überschreiben: Formular von einem älteren Stand (z. B. am Handy parallel geändert)
       if (body.baseRev != null && Number(body.baseRev) !== (Number(cur.rev) || 0) && body.force !== true) return fail(409, 'Dieses Event wurde inzwischen an anderer Stelle geändert.');
-      const merged = { ...cur, ...body, hotel: { ...cur.hotel, ...(body.hotel || {}) }, contact: { ...cur.contact, ...(body.contact || {}) } };
+      // Häkchen im Ablauf ändern sich nur über /plan-done – ein älteres Formular kann sie nie zurücksetzen
+      const merged = { ...cur, ...body, hotel: { ...cur.hotel, ...(body.hotel || {}) }, contact: { ...cur.contact, ...(body.contact || {}) }, planDone: cur.planDone };
       const ev = cleanEvent(merged, cur);
       if (!ev) return fail(400, 'Name und gültiges Datum sind nötig');
       await store.putEvent(ev);
@@ -1516,6 +1566,22 @@ async function route(request, ctx) {
       if (store.putKv) await store.putKv(guestTodoKey(cur.id), null);
       return changed();
     }
+  }
+  // Ablauf-To-do abhaken: nur dieser eine Punkt, Stand (rev) bleibt – ein offenes Formular woanders gerät nicht in Konflikt
+  if ((m = p.match(/^\/api\/events\/([a-v0-9]+)\/plan-done$/)) && method === 'POST') {
+    const db = await store.load();
+    const cur = db.events.find((e) => e.id === m[1]);
+    if (!cur) return fail(404, 'Event nicht gefunden');
+    const b = await readJson(request);
+    const item = (cur.plan || []).find((x) => x.id === b.item && x.todo);
+    if (!item) return fail(404, 'Punkt nicht gefunden – bitte neu laden');
+    const pd = { ...(cur.planDone || {}) };
+    if (b.done === true) pd[item.id] = pd[item.id] || { at: new Date().toISOString(), by: '' };
+    else delete pd[item.id];
+    const ev = cleanEvent({ ...cur, planDone: pd }, cur);
+    ev.rev = Number(cur.rev) || 0; ev.updated = cur.updated;
+    await store.putEvent(ev);
+    return json({ event: viewEvent(ev), ...(await fullData()) });
   }
   if (p === '/api/restore-event' && method === 'POST' && store.getKv) {
     const d = await store.getKv('deleted');

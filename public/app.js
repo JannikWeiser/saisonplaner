@@ -124,20 +124,21 @@ function render() {
   $('#year-label').textContent = S.year;
   document.body.classList.toggle('no-travel', !L.featureOn(S.data.settings, 'travel'));
   document.body.classList.toggle('no-material', !L.featureOn(S.data.settings, 'material'));
-  $('.year-switch').classList.toggle('idle', ['woche', 'tag', 'todos', 'team', 'einstellungen', 'mehr'].includes(S.view));
+  $('.year-switch').classList.toggle('idle', ['woche', 'tag', 'leitstand', 'todos', 'team', 'einstellungen', 'mehr'].includes(S.view));
   const inMehr = ['team', 'finanzen', 'einstellungen', 'mehr'].includes(S.view);
-  $$('.tabs a').forEach((a) => a.classList.toggle('on', a.dataset.view === S.view || (a.dataset.view === 'mehr' && inMehr) || (a.dataset.view === 'woche' && S.view === 'tag')));
+  $$('.tabs a').forEach((a) => a.classList.toggle('on', a.dataset.view === S.view || (a.dataset.view === 'mehr' && inMehr) || (a.dataset.view === 'woche' && (S.view === 'tag' || S.view === 'leitstand'))));
   $$('.view').forEach((v) => (v.hidden = v.id !== 'view-' + S.view));
   renderGooglePill();
   renderTodoBadge();
   renderInboxBtn();
-  const showTop = !['todos', 'woche', 'tag', 'team', 'einstellungen', 'mehr'].includes(S.view);
+  const showTop = !['todos', 'woche', 'tag', 'leitstand', 'team', 'einstellungen', 'mehr'].includes(S.view);
   $('#stats').hidden = !showTop; $('#warnings').hidden = !showTop;
   renderStats();
   renderWarnings();
   renderWeekBadge();
   if (S.view === 'woche') renderWeek();
   if (S.view === 'tag') renderDay();
+  if (S.view === 'leitstand') renderLeitstand();
   if (S.view === 'jahr') (isMobile() ? renderYearAgenda : renderYear)();
   if (S.view === 'liste') renderList();
   if (S.view === 'todos') { renderTodos(); paintBars($('#todo-body')); }
@@ -207,7 +208,7 @@ function renderWeek() {
   const fbHtml = fbDue.map((e) => `<section class="card pad week-remind fb-remind"><h3>Wie war ${esc(e.name)}?</h3>
       <p class="small muted">Zwei Sätze reichen – fürs nächste Jahr.</p>
       <div class="btn-row"><button type="button" class="btn primary sm" data-fb="${e.id}">Rückblick eintragen</button><button type="button" class="btn ghost sm" data-fb-skip="${e.id}">Überspringen</button></div></section>`).join('');
-  const nowHtml = running.map((e) => `<a class="card pad day-now" href="#tag?e=${e.id}"><span><small>Heute</small><b>${esc(e.name)}</b></span><span class="btn primary sm">Tagesansicht →</span></a>`).join('');
+  const nowHtml = running.map((e) => `<div class="card pad day-now"><a class="day-now-main" href="#tag?e=${e.id}"><small>Heute</small><b>${esc(e.name)}</b></a><span class="btn-row">${(e.plan || []).some((x) => x.d === today) ? `<a class="btn ghost sm" href="#leitstand?e=${e.id}">Leitstand</a>` : ''}<a class="btn primary sm" href="#tag?e=${e.id}">Tagesansicht →</a></span></div>`).join('');
   $('#week-body').innerHTML = nowHtml + bkHint + fbHtml + `<h2 class="week-title">${esc(L.fmtWd(today))}${new Date().getFullYear()} <span class="muted">· KW ${L.isoWeek(today)}</span></h2>
     ${tasks.length || extra ? `<section class="card pad week-todos"><h3>Diese Woche erledigen <span class="muted">${tasks.length + extra}</span></h3>
       ${tasks.length ? `<ul class="cl-list">${tkHtml}</ul>${tasks.length > 8 ? `<p class="muted small">… und ${tasks.length - 8} weitere</p>` : ''}` : ''}
@@ -237,7 +238,7 @@ function renderDay() {
     ? a(hotelMaps, 'Zum Hotel', 'primary') + a(venueMaps, 'Zur Halle')
     : a(venueMaps, 'Zur Halle', 'primary') + a(hotelMaps, 'Zum Hotel');
   // Ablauf des Tages
-  const plan = (ev.plan || []).filter((x) => x.d === date).sort((x, y) => ((x.t || '99') < (y.t || '99') ? -1 : 1));
+  const plan = L.planDayItems(ev, date);
   // Team an diesem Tag, Telefon aus der Personenliste
   const phones = new Map((st.people || []).map((p) => [p.name.toLowerCase(), p.phone]));
   const team = (ev.team || []).filter((m) => (!m.from || m.from <= date) && (!m.to || m.to >= date));
@@ -265,12 +266,84 @@ function renderDay() {
       ${hotelOn ? `<p class="week-line"><b>Hotel</b> ${esc([hotel.name, hotel.address].filter(Boolean).join(', '))}</p>` : hotel.status === 'open' ? '<p class="week-line warn-txt"><b>Hotel</b> noch offen</p>' : ''}
       <div class="btn-row day-ways">${ways}${a(safeUrl(ev.vlLink), 'Vertical Life')}${docButtons(ev, 'btn ghost')}</div>
     </section>
-    ${sec('Ablauf', plan.length ? `<ul class="day-plan">${plan.map((x) => `<li><b>${esc(x.t || '')}</b><span>${esc(x.text)}</span></li>`).join('')}</ul>` : '')}
+    ${sec(`Ablauf${plan.some((x) => x.todo) ? ` <a class="btn ghost sm sec-link" href="#leitstand?e=${ev.id}&d=${date}">Leitstand →</a>` : ''}`, plan.length ? `<ul class="day-plan">${plan.map((x) => `<li class="${x.todo ? 'todo' : ''} ${x.todo && L.planDone(ev, x.id) ? 'done' : ''}"><b>${esc(x.t || '')}</b><span>${x.todo ? (L.planDone(ev, x.id) ? '✓ ' : '☐ ') : ''}${esc(x.text)}${x.who ? ` <small class="muted">· ${esc(L.planWho(ev, x.who))}</small>` : ''}</span></li>`).join('')}</ul>` : '')}
     ${sec(`Team ${team.length ? `<span class="muted">${team.length}</span>` : ''}`, people ? `<ul class="day-people">${people}</ul>` : '')}
     ${sec(`Offen <span class="muted">${todos.length}</span>`, todos.length ? `<ul class="cl-list">${todos.slice(0, 12).map((r) => todoRow(ev, r, false)).join('')}</ul>` : '')}
     ${mat.length ? sec('Material', `<p class="small">${packed} von ${mat.length} eingepackt</p><button type="button" class="btn ghost sm" data-open-sec="fs-material">Packliste</button>`) : ''}
     ${sec('Notizen', ev.notes ? `<p class="day-notes">${esc(ev.notes)}</p>` : '')}
     <div class="btn-row"><button type="button" class="btn ghost" data-open-sec="">Event öffnen</button></div>`;
+}
+
+// ---------- Leitstand: der Wettkampftag am Handy – jetzt/als Nächstes, To-dos abhaken, Stand pro Person
+function nowHm() {
+  try { return new Intl.DateTimeFormat('de-DE', { timeZone: S.data.settings.timeZone || undefined, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date()); }
+  catch { const d = new Date(); return L.pad(d.getHours()) + ':' + L.pad(d.getMinutes()); }
+}
+const hmText = (iso) => { try { return new Intl.DateTimeFormat('de-DE', { timeZone: S.data.settings.timeZone || undefined, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(iso)); } catch { return ''; } };
+function untilText(from, to) {
+  const m = (Number(to.slice(0, 2)) * 60 + Number(to.slice(3))) - (Number(from.slice(0, 2)) * 60 + Number(from.slice(3)));
+  return m <= 0 ? 'jetzt' : m < 60 ? `in ${m} min` : `in ${Math.floor(m / 60)} h${m % 60 ? ' ' + (m % 60) + ' min' : ''}`;
+}
+/** Wer gehört zu einem Filter: Person (direkt oder über ihre Position) bzw. Position (direkt oder Personen mit dieser Position). */
+function lsMatch(ev, x, f) {
+  if (!f) return true;
+  if (f === '-') return !x.who;
+  const team = ev.team || [];
+  if (f.startsWith('p:')) return L.planFor(x, team.find((m) => 'p:' + m.id === f));
+  const pos = f.slice(4).toLowerCase();
+  if ((x.who || '').toLowerCase() === f.toLowerCase()) return true;
+  const m = (x.who || '').startsWith('p:') && team.find((t) => 'p:' + t.id === x.who);
+  return !!(m && (m.pos || '').toLowerCase() === pos);
+}
+function renderLeitstand() {
+  const st = S.data.settings, ev = findEvent(S.dayEv), body = $('#ls-body'), today = L.todayIso();
+  if (!ev) { body.innerHTML = '<div class="card empty">Event nicht gefunden. <a href="#woche">Zur Woche</a></div>'; return; }
+  const evDays = L.calendarDays(ev, st).map((d) => d.date);
+  const days = [...new Set([...evDays, ...(ev.plan || []).map((x) => x.d)])].sort();
+  const date = days.includes(S.dayDate) ? S.dayDate : days.includes(today) ? today : (days.find((d) => (ev.plan || []).some((x) => x.d === d && x.todo)) || days[0]);
+  S.dayDate = date;
+  const items = L.planDayItems(ev, date), todos = items.filter((x) => x.todo);
+  const isToday = date === today, now = nowHm();
+  const done = (x) => L.planDone(ev, x.id);
+  const late = (x) => x.todo && !done(x) && (date < today || (isToday && x.t && x.t < now));
+  const f = S.lsFilter || '', onlyOpen = !!S.lsOpen;
+  // Zuständige mit offenen Punkten (Personen aus dem Team und Positionen aus dem Ablauf)
+  const who = [];
+  for (const m of ev.team || []) if (todos.some((x) => L.planFor(x, m))) who.push({ f: 'p:' + m.id, label: m.name || m.pos, sub: m.name ? m.pos : '' });
+  for (const p of [...new Set(todos.map((x) => x.who || '').filter((w) => w.startsWith('pos:')).map((w) => w.slice(4)))]) who.push({ f: 'pos:' + p, label: p, sub: 'Position' });
+  if (todos.some((x) => !x.who)) who.push({ f: '-', label: 'ohne Zuständige' });
+  const openOf = (flt) => todos.filter((x) => !done(x) && lsMatch(ev, x, flt)).length;
+  const shown = items.filter((x) => lsMatch(ev, x, f) && (!onlyOpen || (x.todo && !done(x))));
+  const nDone = todos.filter(done).length, nLate = todos.filter(late).length;
+  // jetzt / als Nächstes (nur am heutigen Tag)
+  const timed = items.filter((x) => x.t);
+  const cur = isToday ? timed.filter((x) => x.t <= now).pop() : null, nxt = isToday ? timed.find((x) => x.t > now && !(x.todo && done(x))) : null;
+  const row = (x) => {
+    const d = done(x), pd = (ev.planDone || {})[x.id];
+    return `<li class="ls-item ${x.todo ? 'todo' : 'prog'} ${d ? 'done' : ''} ${late(x) ? 'late' : ''}">
+      ${x.todo ? `<label class="ls-check"><input type="checkbox" data-ls-done="${x.id}" ${d ? 'checked' : ''} aria-label="${esc(x.text)} erledigt"></label>` : '<span class="ls-dot" aria-hidden="true">◷</span>'}
+      <span class="ls-time">${esc(x.t || '–')}</span>
+      <span class="ls-text"><span class="ls-t">${esc(x.text)}</span>${x.who ? `<small class="ls-who">${esc(L.planWho(ev, x.who))}</small>` : ''}${d && pd ? `<small class="ls-meta">✓ ${esc(hmText(pd.at))}${pd.by ? ' · ' + esc(pd.by) : ''}</small>` : late(x) ? '<small class="ls-meta late">überfällig</small>' : ''}</span></li>`;
+  };
+  const chip = (flt, label, n, sub) => `<button type="button" class="ls-chip ${f === flt ? 'on' : ''}" data-ls-f="${esc(flt)}">${esc(label)}${sub ? `<small>${esc(sub)}</small>` : ''}<b class="${n ? '' : 'zero'}">${n ? n : '✓'}</b></button>`;
+  body.innerHTML = `<div class="day-head">
+      <span class="btn-row ls-top"><a class="link-btn" href="#tag?e=${ev.id}&d=${date}">← Tagesansicht</a><button type="button" class="btn ghost sm" data-ls-edit>Ablauf bearbeiten</button></span>
+      <h2>${esc(ev.name)}</h2>
+      <p class="muted small">Leitstand · ${esc(L.fmtWd(date))}${(ev.dayStart || {})[date] ? ` · Beginn ${esc(ev.dayStart[date])}` : ''}</p>
+    </div>
+    ${days.length > 1 ? `<div class="day-chips">${days.map((d) => { const n = (ev.plan || []).filter((x) => x.d === d && x.todo && !done(x)).length; return `<button type="button" class="day-chip ${d === date ? 'on' : ''} ${d === today ? 'today' : ''}" data-ls-day="${d}">${esc(L.fmtWd(d))}<small>${n ? n + ' offen' : (ev.plan || []).some((x) => x.d === d && x.todo) ? 'alles erledigt' : (ev.plan || []).some((x) => x.d === d) ? 'kein To-do' : '–'}</small></button>`; }).join('')}</div>` : ''}
+    ${!items.length ? `<div class="card pad empty">Für diesen Tag gibt es noch keinen Ablauf.<div class="btn-row"><button type="button" class="btn primary sm" data-ls-edit>Ablauf anlegen</button></div></div>` : `
+    ${cur || nxt ? `<section class="card pad ls-now">${cur ? `<p><small>Jetzt</small><b>${esc(cur.t)}</b><span>${esc(cur.text)}</span></p>` : ''}${nxt ? `<p><small>Als Nächstes · ${esc(untilText(now, nxt.t))}</small><b>${esc(nxt.t)}</b><span>${esc(nxt.text)}${nxt.who ? `<small class="ls-who">${esc(L.planWho(ev, nxt.who))}</small>` : ''}</span></p>` : ''}</section>` : ''}
+    ${todos.length ? `<section class="card pad ls-progress"><p><b>${nDone} von ${todos.length}</b> To-dos erledigt${nLate ? ` · <span class="danger-txt">${nLate} überfällig</span>` : ''}</p>
+      <progress class="ls-bar" value="${nDone}" max="${todos.length}" aria-label="Erledigt"></progress>
+      <div class="ls-chips">${chip('', 'Alle', openOf(''))}${who.map((w) => chip(w.f, w.label, openOf(w.f), w.sub)).join('')}</div>
+      <label class="check small"><input type="checkbox" data-ls-open ${onlyOpen ? 'checked' : ''}> Nur offene To-dos</label></section>` : ''}
+    <ul class="ls-list card">${shown.map(row).join('') || '<li class="ls-empty muted">Nichts offen für diese Auswahl ✓</li>'}</ul>`}`;
+}
+async function lsToggle(evId, item, on, box) {
+  box.disabled = true;
+  try { setData(await api('POST', `/api/events/${evId}/plan-done`, { item, done: on })); }
+  catch (err) { box.checked = !on; box.disabled = false; toast(err.message, true); }
 }
 
 // ---------- Jahr auf dem Handy: Monat für Monat
@@ -1370,6 +1443,7 @@ function randomPassword() {
 const ANCHORS = { 'wk-': 'vor dem Wettkampf', 'wk+': 'nach WK-Beginn', 'ms-': 'vor Meldeschluss', 'ms+': 'nach Meldeschluss' };
 function renderTemplates() {
   if (!S.tpl || !S.tplDirty) S.tpl = JSON.parse(JSON.stringify(S.data.settings.checklists));
+  if (!S.dtpl || !S.tplDirty) S.dtpl = JSON.parse(JSON.stringify(S.data.settings.dayTpls || {}));
   const roles = readRoles();
   if (!roles.some((r) => r.id === S.tplKey)) S.tplKey = roles[0].id;
   $('#tpl-seg').innerHTML = roles.map((r) => `<button type="button" data-t="${r.id}" class="${r.id === S.tplKey ? 'on' : ''}">${esc(r.name || 'Neue Rolle')}</button>`).join('');
@@ -1386,6 +1460,28 @@ function renderTemplates() {
         <td><span class="tpl-termin"><input type="checkbox" data-k="termin" ${it.termin ? 'checked' : ''} aria-label="Als Termin in den Kalender"><input type="time" data-k="time" value="${esc(it.time || '19:00')}" ${it.termin ? '' : 'disabled'} aria-label="Uhrzeit"></span></td>
         <td class="tpl-move"><button type="button" class="icon-btn" data-mv="-1" title="Nach oben" aria-label="Nach oben">↑</button><button type="button" class="icon-btn" data-mv="1" title="Nach unten" aria-label="Nach unten">↓</button><button type="button" class="icon-btn" data-del title="Entfernen" aria-label="Entfernen">✕</button></td></tr>`;
     }).join('') + '</tbody>';
+}
+/** Wettkampftag-Vorlage der gewählten Rolle (Ablauf-Punkte). */
+function renderDayTpl() {
+  const list = S.dtpl[S.tplKey] = S.dtpl[S.tplKey] || [];
+  $('#dtpl-empty').hidden = list.length > 0;
+  $('#dl-pos-tpl').innerHTML = [...new Set([...L.TEAM_POSITIONS, ...S.data.events.flatMap((e) => (e.team || []).map((m) => m.pos)).filter(Boolean)])].map((p) => `<option value="${esc(p)}">`).join('');
+  $('#dtpl-list').innerHTML = list.map((it, i) => {
+    const rel = it.mode === 'rel';
+    return `<div class="pl-row dtpl-row ${it.todo ? 'todo' : ''}" data-i="${i}">
+      <button type="button" class="pl-kind" data-kind aria-pressed="${it.todo ? 'true' : 'false'}" title="${it.todo ? 'To-do – antippen für Programmpunkt' : 'Programmpunkt – antippen für To-do'}" aria-label="${it.todo ? 'To-do' : 'Programmpunkt'}">${it.todo ? '☐' : '◷'}</button>
+      <span class="pl-time"><select data-k="mode" aria-label="Zeitangabe"><option value="fix">Uhrzeit</option><option value="rel" ${rel ? 'selected' : ''}>± Beginn</option></select>
+        ${rel ? `<input type="number" data-k="off" value="${Number(it.off) || 0}" step="5" min="-720" max="720" aria-label="Minuten zum Beginn"><small class="pl-calc">${esc(L.offText(it.off))}</small>` : `<input type="time" data-k="t" value="${esc(it.t || '')}" aria-label="Uhrzeit (leer = ohne)">`}</span>
+      <input data-k="text" value="${esc(it.text)}" maxlength="300" placeholder="${it.todo ? 'Was ist zu tun?' : 'Was passiert?'}" aria-label="Text">
+      <input data-k="pos" class="pl-who" list="dl-pos-tpl" value="${esc(it.pos || '')}" maxlength="80" placeholder="Position (optional)" aria-label="Zuständige Position">
+      <span class="tpl-move"><button type="button" class="icon-btn" data-mv="-1" aria-label="Nach oben">↑</button><button type="button" class="icon-btn" data-mv="1" aria-label="Nach unten">↓</button><button type="button" class="icon-btn" data-del aria-label="Entfernen">✕</button></span></div>`;
+  }).join('');
+}
+function setTplKind(k) {
+  S.tplKind = k;
+  $$('#tpl-kind button').forEach((b) => b.classList.toggle('on', b.dataset.k === k));
+  $('#dtpl-pane').hidden = k !== 'day'; $('#ptpl-pane').hidden = k === 'day';
+  if (k === 'day') renderDayTpl();
 }
 function readTplRow(tr) {
   const it = S.tpl[S.tplKey][Number(tr.dataset.i)];
@@ -1504,9 +1600,9 @@ function msgTypes() {
 }
 function openTeam(id) {
   const fromForm = S.form && S.form.id === id && $('#dlg-event').open;
-  const src = fromForm ? { ...readEventForm(), id, rev: S.form.rev, team: S.form.team, mail: S.form.mail, plan: S.form.plan } : findEvent(id);
+  const src = fromForm ? { ...readEventForm(), id, rev: S.form.rev, team: S.form.team, mail: S.form.mail, plan: S.form.plan, dayStart: S.form.dayStart } : findEvent(id);
   if (!src) return toast('Bitte das Event zuerst speichern', true);
-  S.mail = { id, base: src, team: JSON.parse(JSON.stringify(src.team || [])), plan: JSON.parse(JSON.stringify(src.plan || [])), mail: JSON.parse(JSON.stringify(src.mail || {})), tab: 'team' };
+  S.mail = { id, base: src, team: JSON.parse(JSON.stringify(src.team || [])), plan: JSON.parse(JSON.stringify(src.plan || [])), dayStart: { ...(src.dayStart || {}) }, mail: JSON.parse(JSON.stringify(src.mail || {})), tab: 'team' };
   S.mail.mail.sections = L.mailSections(src);
   S.mail.mail.custom = S.mail.mail.custom || {};
   const ppl = knownPeople();
@@ -1556,7 +1652,7 @@ function setMailType(id) {
 }
 function mailEvent() {
   const mail = { ...S.mail.mail, subject: $('#mail-subject').value.trim(), meet: $('#plan-meet').value.trim() };
-  return { ...S.mail.base, id: S.mail.id, team: S.mail.team, plan: S.mail.plan, mail };
+  return { ...S.mail.base, id: S.mail.id, team: S.mail.team, plan: S.mail.plan, dayStart: S.mail.dayStart, mail };
 }
 function renderMailTeam() {
   const ev = mailEvent();
@@ -1580,16 +1676,85 @@ function planDays() {
   for (const x of S.mail.plan) if (x.d && !out.includes(x.d)) out.push(x.d);
   return out.sort();
 }
-function renderPlan() {
-  const days = planDays();
-  $('#plan-list').innerHTML = S.mail.plan.map((x, i) => `<div class="pl-row" data-i="${i}">
-    <select data-p="d" aria-label="Tag">${days.map((d) => `<option value="${d}" ${d === x.d ? 'selected' : ''}>${esc(L.fmtWd(d))}</option>`).join('')}</select>
-    <input type="time" data-p="t" value="${esc(x.t)}" aria-label="Uhrzeit">
-    <input data-p="text" list="dl-plan" value="${esc(x.text)}" placeholder="Was passiert?" aria-label="Programmpunkt" maxlength="300">
-    <button type="button" class="icon-btn" data-pdel="${i}" aria-label="Entfernen">✕</button></div>`).join('')
-    || '<p class="muted small">Noch kein Ablauf. Beispiel: 08:15 Teambriefing, 09:00 Halle offen, 11:00 Qualifikation.</p>';
+/** Tagesbezeichnung im Ablauf: Vortag, Aufbau, Wettkampftag n. */
+function planDayLabel(ev, d) {
+  const last = L.lastDay(ev);
+  if (d < L.firstDay(ev)) return 'Vortag';
+  if (d < ev.start) return 'Aufbau';
+  if (d <= last) return last === ev.start ? 'Wettkampftag' : 'Wettkampftag ' + (L.diffDays(ev.start, d) + 1);
+  return 'nach dem Event';
 }
-function sortPlan() { S.mail.plan.sort((a, b) => (a.d + (a.t || '00:00')).localeCompare(b.d + (b.t || '00:00'))); }
+const isRel = (x) => x.off !== null && x.off !== undefined && x.off !== '';
+const minDiff = (a, b) => (Number(b.slice(0, 2)) * 60 + Number(b.slice(3))) - (Number(a.slice(0, 2)) * 60 + Number(a.slice(3)));
+/** Relative Zeiten aus dem Beginn des Tages neu berechnen (wie der Server). */
+function planCalc() { for (const x of S.mail.plan) if (isRel(x)) x.t = S.mail.dayStart[x.d] ? L.addMinutes(S.mail.dayStart[x.d], x.off) : ''; }
+/** Wettkampftag-Vorlage der Rolle des Events. */
+function dayTemplate(ev) {
+  const st = S.data.settings;
+  return { name: L.checklistName(st, ev.role) || L.roleName(ev, st), items: ((st.dayTpls || {})[ev.role]) || [] };
+}
+function whoOptions(cur) {
+  const team = S.mail.team.filter((m) => m.name || m.pos);
+  const pos = [...new Set([...S.mail.team.map((m) => m.pos), ...S.mail.plan.map((x) => (x.who || '').startsWith('pos:') ? x.who.slice(4) : '')].filter(Boolean))];
+  const o = (v, label) => `<option value="${esc(v)}" ${cur === v ? 'selected' : ''}>${esc(label)}</option>`;
+  return '<option value="">Zuständig: –</option>'
+    + (team.length ? `<optgroup label="Personen">${team.map((m) => o('p:' + m.id, (m.name || m.pos) + (m.name && m.pos ? ` (${m.pos})` : ''))).join('')}</optgroup>` : '')
+    + (pos.length ? `<optgroup label="Positionen (alle mit dieser Position)">${pos.map((p) => o('pos:' + p, p)).join('')}</optgroup>` : '');
+}
+function sortPlan() { S.mail.plan.sort(L.planSort); }
+function planRow(x, i) {
+  const rel = isRel(x);
+  return `<div class="pl-row ${x.todo ? 'todo' : ''}" data-i="${i}">
+    <button type="button" class="pl-kind" data-kind aria-pressed="${x.todo ? 'true' : 'false'}" title="${x.todo ? 'To-do (abhakbar) – antippen für Programmpunkt' : 'Programmpunkt – antippen für To-do (abhakbar)'}" aria-label="${x.todo ? 'To-do' : 'Programmpunkt'}">${x.todo ? '☐' : '◷'}</button>
+    <span class="pl-time">
+      <select data-p="mode" aria-label="Zeitangabe"><option value="fix">Uhrzeit</option><option value="rel" ${rel ? 'selected' : ''}>± Beginn</option></select>
+      ${rel ? `<input type="number" data-p="off" value="${esc(String(x.off))}" step="5" min="-720" max="720" aria-label="Minuten relativ zum Beginn" title="Minuten zum Wettkampfbeginn: −60 = eine Stunde vorher"><small class="pl-calc ${x.t ? '' : 'warn-txt'}">${x.t ? esc(x.t) : 'Beginn?'}</small>`
+        : `<input type="time" data-p="t" value="${esc(x.t)}" aria-label="Uhrzeit (leer = ohne)">`}
+    </span>
+    <input data-p="text" list="dl-plan" value="${esc(x.text)}" placeholder="${x.todo ? 'Was ist zu tun?' : 'Was passiert?'}" aria-label="${x.todo ? 'To-do' : 'Programmpunkt'}" maxlength="300">
+    <select data-p="who" class="pl-who ${x.who ? 'set' : ''}" aria-label="Zuständig">${whoOptions(x.who || '')}</select>
+    <button type="button" class="icon-btn" data-pdel="${i}" aria-label="Entfernen">✕</button></div>`;
+}
+function renderPlan() {
+  planCalc(); sortPlan();
+  const ev = mailEvent(), days = planDays(), ds = S.mail.dayStart, tpl = dayTemplate(ev);
+  const todos = S.mail.plan.filter((x) => x.todo).length;
+  $('#plan-summary').textContent = S.mail.plan.length ? `${S.mail.plan.length - todos} Programmpunkte, ${todos} To-dos` : '';
+  $('#plan-list').innerHTML = days.map((d) => {
+    const items = S.mail.plan.map((x, i) => [x, i]).filter(([x]) => x.d === d);
+    const needStart = items.some(([x]) => isRel(x)) && !ds[d];
+    const others = days.filter((x) => x !== d);
+    return `<section class="pd-day ${items.length ? '' : 'empty'}" data-d="${d}">
+      <header class="pd-head">
+        <span class="pd-title"><b>${esc(L.fmtWd(d))}</b> <small class="muted">${esc(planDayLabel(ev, d))}</small></span>
+        <label class="pd-start ${needStart ? 'need' : ''}" title="Wettkampfbeginn – Bezug für Zeiten „± Beginn“">Beginn <input type="time" data-ds="${d}" value="${esc(ds[d] || '')}"></label>
+        <span class="pd-tools">
+          ${d === ev.start && tpl.items.length ? `<button type="button" class="btn ghost sm" data-tpl-ins="${d}" title="Punkte aus Einstellungen → Checklisten-Vorlagen → Wettkampftag">Vorlage ${esc(tpl.name)} einfügen (${tpl.items.length})</button>` : ''}
+          ${items.length && others.length ? `<select class="pd-copy" data-copy="${d}" aria-label="Tag kopieren"><option value="">Tag kopieren nach …</option>${others.map((x) => `<option value="${x}">${esc(L.fmtWd(x))}</option>`).join('')}</select>` : ''}
+          <button type="button" class="btn ghost sm" data-add="${d}">+ Punkt</button>
+        </span>
+      </header>
+      ${needStart ? '<p class="small warn-txt pd-note">Beginn eintragen – dann stehen die Zeiten „± Beginn“ fest.</p>' : ''}
+      ${items.map(([x, i]) => planRow(x, i)).join('')}
+    </section>`;
+  }).join('');
+}
+function copyPlanDay(from, to) {
+  const src = S.mail.plan.filter((x) => x.d === from);
+  if (!to || !src.length) return;
+  S.mail.plan.push(...src.map((x) => ({ ...x, id: rid(), d: to })));
+  if (!S.mail.dayStart[to] && S.mail.dayStart[from]) S.mail.dayStart[to] = S.mail.dayStart[from];
+  renderPlan(); renderMailPreview(); saveMailSoon();
+  toast(`${src.length} ${src.length === 1 ? 'Punkt' : 'Punkte'} nach ${L.fmtWd(to)} kopiert (ohne Häkchen) – bitte anpassen`);
+}
+function insertDayTemplate(d) {
+  const tpl = dayTemplate(mailEvent());
+  if (S.mail.plan.some((x) => x.d === d) && !confirm(`Die Vorlage ${tpl.name} zusätzlich zu den vorhandenen Punkten am ${L.fmtWd(d)} einfügen?`)) return;
+  S.mail.plan.push(...tpl.items.map((it) => ({ id: rid(), d, text: it.text, todo: !!it.todo, who: it.pos ? 'pos:' + it.pos : '',
+    off: it.mode === 'rel' ? Number(it.off) || 0 : null, t: it.mode === 'fix' ? it.t || '' : '' })));
+  renderPlan(); renderMailPreview(); saveMailSoon();
+  toast(`${tpl.items.length} Punkte eingefügt${S.mail.dayStart[d] ? '' : ' – jetzt den Beginn eintragen'}`);
+}
 function renderMailSections() {
   const secs = S.mail.mail.sections, mm = S.mail.mail;
   $('#mail-sections').innerHTML = secs.map((s, i) => {
@@ -1645,9 +1810,9 @@ async function saveMailNow() {
   if (!S.mail) return;
   const ev = mailEvent(), id = S.mail.id;
   try {
-    const res = await api('PUT', '/api/events/' + id, { team: ev.team, mail: ev.mail, plan: ev.plan });
+    const res = await api('PUT', '/api/events/' + id, { team: ev.team, mail: ev.mail, plan: ev.plan, dayStart: ev.dayStart });
     const saved = res.event;
-    if (S.form && S.form.id === id) { S.form.team = saved.team; S.form.mail = saved.mail; S.form.plan = saved.plan; }
+    if (S.form && S.form.id === id) { S.form.team = saved.team; S.form.mail = saved.mail; S.form.plan = saved.plan; S.form.dayStart = saved.dayStart; S.form.planDone = saved.planDone; }
     S.data = res; S.conf = L.conflicts(res.events, res.blockers, null, res.settings);
     const ppl = peopleFromTeam(saved.team.filter((m) => m.name.length >= 3));
     if (ppl) { const r2 = await api('PUT', '/api/settings', { people: ppl }); S.data = r2; S.conf = L.conflicts(r2.events, r2.blockers, null, r2.settings); }
@@ -1695,16 +1860,46 @@ function wireMailDialog() {
     saveMailSoon();
   });
   box.addEventListener('click', (e) => { const d = e.target.closest('[data-del]'); if (d) { S.mail.team.splice(Number(d.dataset.del), 1); renderMailTeam(); saveMailSoon(); } });
-  // Ablauf
-  $('#plan-add').onclick = () => {
-    const last = S.mail.plan[S.mail.plan.length - 1];
-    S.mail.plan.push({ id: rid(), d: last ? last.d : S.mail.base.start, t: '', text: '' });
-    renderPlan(); $$('#plan-list [data-p="t"]').pop()?.focus();
-  };
+  // Ablauf (pro Tag: Beginn, Punkte, To-dos mit Zuständigen)
   const pl = $('#plan-list');
-  pl.addEventListener('input', (e) => { const row = e.target.closest('.pl-row'), k = e.target.dataset.p; if (!row || !k) return; S.mail.plan[Number(row.dataset.i)][k] = e.target.value; renderMailPreview(); saveMailSoon(); });
-  pl.addEventListener('change', (e) => { const k = e.target.dataset.p; if (k === 'd' || k === 't') { const row = e.target.closest('.pl-row'); S.mail.plan[Number(row.dataset.i)][k] = e.target.value; sortPlan(); renderPlan(); renderMailPreview(); saveMailSoon(); } });
-  pl.addEventListener('click', (e) => { const d = e.target.closest('[data-pdel]'); if (d) { S.mail.plan.splice(Number(d.dataset.pdel), 1); renderPlan(); renderMailPreview(); saveMailSoon(); } });
+  pl.addEventListener('input', (e) => {
+    const row = e.target.closest('.pl-row');
+    if (!row || e.target.dataset.p !== 'text') return;
+    S.mail.plan[Number(row.dataset.i)].text = e.target.value; renderMailPreview(); saveMailSoon();
+  });
+  pl.addEventListener('change', (e) => {
+    const t = e.target;
+    if (t.dataset.ds) { if (L.TIME_RE.test(t.value)) S.mail.dayStart[t.dataset.ds] = t.value; else delete S.mail.dayStart[t.dataset.ds]; renderPlan(); renderMailPreview(); saveMailSoon(); return; }
+    if (t.dataset.copy) { const to = t.value; t.value = ''; copyPlanDay(t.dataset.copy, to); return; }
+    const row = t.closest('.pl-row'), k = t.dataset.p;
+    if (!row || !k || k === 'text') return;
+    const x = S.mail.plan[Number(row.dataset.i)];
+    if (k === 'mode') {
+      if (t.value === 'rel') { const ds = S.mail.dayStart[x.d]; x.off = ds && x.t ? Math.max(-720, Math.min(720, minDiff(ds, x.t))) : 0; } else x.off = null;
+    } else if (k === 'off') x.off = Math.max(-720, Math.min(720, Math.round(Number(t.value) || 0)));
+    else if (k === 't') x.t = L.TIME_RE.test(t.value) ? t.value : '';
+    else if (k === 'who') x.who = t.value;
+    renderPlan(); renderMailPreview(); saveMailSoon();
+  });
+  pl.addEventListener('click', (e) => {
+    const del = e.target.closest('[data-pdel]');
+    if (del) { S.mail.plan.splice(Number(del.dataset.pdel), 1); renderPlan(); renderMailPreview(); saveMailSoon(); return; }
+    const kind = e.target.closest('[data-kind]');
+    if (kind) { const x = S.mail.plan[Number(kind.closest('.pl-row').dataset.i)]; x.todo = !x.todo; renderPlan(); renderMailPreview(); saveMailSoon(); return; }
+    const add = e.target.closest('[data-add]');
+    if (add) {
+      const d = add.dataset.add;
+      // neue Zeile am Ende des Tages: Uhrzeit des letzten Punkts vorbelegen
+      const last = S.mail.plan.filter((x) => x.d === d && x.t).sort(L.planSort).pop();
+      const nid = rid();
+      S.mail.plan.push({ id: nid, d, t: last ? last.t : '', text: '', todo: false, who: '' });
+      renderPlan();
+      $(`#plan-list .pl-row[data-i="${S.mail.plan.findIndex((x) => x.id === nid)}"] [data-p="text"]`)?.focus(); return;
+    }
+    const ins = e.target.closest('[data-tpl-ins]');
+    if (ins) insertDayTemplate(ins.dataset.tplIns);
+  });
+  $('#plan-leitstand').onclick = async () => { const id = S.mail.id; await close(); if ($('#dlg-event').open) closeEventDialog?.(); location.hash = 'leitstand?e=' + id; };
   $('#plan-meet').addEventListener('input', () => { renderMailPreview(); saveMailSoon(); });
   // Officialmail-Abschnitte
   const secs = $('#mail-sections');
@@ -2283,8 +2478,8 @@ function findBlocker(id) { return S.data.blockers.find((b) => b.id === id); }
 
 function route() {
   const [view, query] = (location.hash.slice(1) || (isMobile() ? 'woche' : 'jahr')).split('?');
-  S.view = ['woche', 'tag', 'jahr', 'liste', 'todos', 'team', 'finanzen', 'einstellungen', 'mehr'].includes(view) ? view : 'jahr';
-  if (S.view === 'tag') {
+  S.view = ['woche', 'tag', 'leitstand', 'jahr', 'liste', 'todos', 'team', 'finanzen', 'einstellungen', 'mehr'].includes(view) ? view : 'jahr';
+  if (S.view === 'tag' || S.view === 'leitstand') {
     const q = new URLSearchParams(query || '');
     S.dayEv = /^[a-v0-9]{1,64}$/.test(q.get('e') || '') ? q.get('e') : '';
     S.dayDate = L.isValidIso(q.get('d') || '') ? q.get('d') : '';
@@ -2445,6 +2640,20 @@ function bind() {
     if (o) { const ev = findEvent(S.dayEv); if (ev) openEvent(ev, null, o.dataset.openSec || undefined); }
   });
   $('#day-body').addEventListener('change', (e) => { const t = e.target.closest('[data-tick]'); if (t) tickItem(t.dataset.tick, t.dataset.item, t.checked); });
+  $('#ls-body').addEventListener('click', (e) => {
+    const d = e.target.closest('[data-ls-day]');
+    if (d) { S.dayDate = d.dataset.lsDay; history.replaceState(null, '', `#leitstand?e=${S.dayEv}&d=${S.dayDate}`); renderLeitstand(); return; }
+    const f = e.target.closest('[data-ls-f]');
+    if (f) { S.lsFilter = S.lsFilter === f.dataset.lsF ? '' : f.dataset.lsF; renderLeitstand(); return; }
+    if (e.target.closest('[data-ls-edit]')) { openTeam(S.dayEv); setMailTab('plan'); }
+  });
+  $('#ls-body').addEventListener('change', (e) => {
+    const t = e.target;
+    if (t.dataset.lsDone) lsToggle(S.dayEv, t.dataset.lsDone, t.checked, t);
+    else if (t.matches('[data-ls-open]')) { S.lsOpen = t.checked; renderLeitstand(); }
+  });
+  // „Jetzt/als Nächstes“ und „überfällig“ jede Minute neu – nicht, während ein Dialog offen ist
+  setInterval(() => { if (S.view === 'leitstand' && S.data && !document.querySelector('dialog[open]')) renderLeitstand(); }, 60000);
   $('#week-body').addEventListener('change', (e) => { const t = e.target.closest('[data-tick]'); if (t) tickItem(t.dataset.tick, t.dataset.item, t.checked); });
   let wasMobile = isMobile();
   window.addEventListener('resize', () => { if (isMobile() !== wasMobile) { wasMobile = isMobile(); render(); } });
@@ -2660,7 +2869,8 @@ function bind() {
       notes: o.feedback && o.feedback.better ? `Vom letzten Mal (${y0}): ${o.feedback.better}` + (o.notes ? '\n\n' + o.notes : '') : o.notes,
       hotel: { ...o.hotel, from: sh(o.hotel.from), to: sh(o.hotel.to) },
       team: (o.team || []).map((m) => ({ ...m, from: sh(m.from), to: sh(m.to) })),
-      plan: (o.plan || []).map((x) => ({ ...x, d: sh(x.d) })),
+      plan: (o.plan || []).map((x) => ({ ...x, d: sh(x.d) })), planDone: {},
+      dayStart: Object.fromEntries(Object.entries(o.dayStart || {}).map(([d, t]) => [sh(d), t])),
       mail: o.mail ? { ...o.mail, resultsLink: '', subject: yr(o.mail.subject), greeting: yr(o.mail.greeting), intro: yr(o.mail.intro),
         custom: Object.fromEntries(Object.entries(o.mail.custom || {}).map(([k, v]) => [k, yr(v)])) } : null,
     };
@@ -2767,6 +2977,7 @@ function bind() {
     const r = { id: newRoleId(), name: '', rate: 0, aufbauRate: 0, custom: true };
     renderRoleTable([...roles, r]);
     S.tpl = S.tpl || JSON.parse(JSON.stringify(S.data.settings.checklists)); S.tpl[r.id] = []; S.tplDirty = true; S.tplKey = r.id;
+    S.dtpl = S.dtpl || JSON.parse(JSON.stringify(S.data.settings.dayTpls || {}));
     markSettingsDirty(true); renderTemplates();
     $(`#price-table tr[data-role-row="${r.id}"] [data-k="name"]`).focus();
   };
@@ -2778,12 +2989,41 @@ function bind() {
     if ((r.name || (S.tpl && S.tpl[id] && S.tpl[id].length)) && !confirm(`Rolle „${r.name || 'ohne Namen'}“ mit ihrer Checklisten-Vorlage löschen? Wirksam nach „Einstellungen speichern“.`)) return;
     renderRoleTable(roles.filter((x) => x.id !== id));
     if (S.tpl) { S.tpl = Object.fromEntries(Object.entries(S.tpl).filter(([k]) => k !== id)); S.tplDirty = true; }
+    if (S.dtpl) S.dtpl = Object.fromEntries(Object.entries(S.dtpl).filter(([k]) => k !== id));
     markSettingsDirty(true); renderTemplates();
   });
   $('#price-table').addEventListener('input', (e) => { if (e.target.matches('[data-k="name"]')) renderTemplates(); });
 
   // Vorlagen
-  $('#tpl-seg').onclick = (e) => { const b = e.target.closest('[data-t]'); if (b) { S.tplKey = b.dataset.t; renderTemplates(); } };
+  $('#tpl-seg').onclick = (e) => { const b = e.target.closest('[data-t]'); if (b) { S.tplKey = b.dataset.t; renderTemplates(); if (S.tplKind === 'day') renderDayTpl(); } };
+  $('#tpl-kind').onclick = (e) => { const b = e.target.closest('[data-k]'); if (b) setTplKind(b.dataset.k); };
+  const dtDirty = () => { S.tplDirty = true; markSettingsDirty(!!S.setDirty); };
+  $('#dtpl-list').addEventListener('input', (e) => {
+    const row = e.target.closest('.dtpl-row'), k = e.target.dataset.k;
+    if (!row || (k !== 'text' && k !== 'pos')) return;
+    S.dtpl[S.tplKey][Number(row.dataset.i)][k] = e.target.value; dtDirty();
+  });
+  $('#dtpl-list').addEventListener('change', (e) => {
+    const row = e.target.closest('.dtpl-row'), k = e.target.dataset.k;
+    if (!row || !['mode', 't', 'off'].includes(k)) return;
+    const it = S.dtpl[S.tplKey][Number(row.dataset.i)];
+    if (k === 'mode') { it.mode = e.target.value; if (it.mode === 'rel') it.off = Number(it.off) || 0; }
+    else if (k === 't') it.t = L.TIME_RE.test(e.target.value) ? e.target.value : '';
+    else it.off = Math.max(-720, Math.min(720, Math.round(Number(e.target.value) || 0)));
+    dtDirty(); renderDayTpl();
+  });
+  $('#dtpl-list').addEventListener('click', (e) => {
+    const row = e.target.closest('.dtpl-row'); if (!row) return;
+    const list = S.dtpl[S.tplKey], i = Number(row.dataset.i);
+    if (e.target.closest('[data-kind]')) { list[i].todo = !list[i].todo; dtDirty(); renderDayTpl(); return; }
+    if (e.target.closest('[data-del]')) { list.splice(i, 1); dtDirty(); renderDayTpl(); return; }
+    const mv = e.target.closest('[data-mv]');
+    if (mv) { const j = i + Number(mv.dataset.mv); if (j >= 0 && j < list.length) { [list[i], list[j]] = [list[j], list[i]]; dtDirty(); renderDayTpl(); } }
+  });
+  $('#dtpl-add').onclick = () => {
+    (S.dtpl[S.tplKey] = S.dtpl[S.tplKey] || []).push({ id: rid(), text: '', todo: true, mode: 'rel', t: '', off: -30, pos: '' });
+    dtDirty(); renderDayTpl(); $$('#dtpl-list [data-k="text"]').pop()?.focus();
+  };
   const tplRead = (e) => { const tr = e.target.closest('tr[data-i]'); if (tr) readTplRow(tr); };
   $('#tpl-table').addEventListener('input', tplRead);
   $('#tpl-table').addEventListener('change', tplRead);
@@ -2858,7 +3098,7 @@ function bind() {
     renderForeign(list);
     markSettingsDirty(true);
   });
-  $('#settings-discard').onclick = () => { S.tplDirty = false; S.tpl = null; markSettingsDirty(false); fillSettingsForm(S.data.settings); renderTemplates(); };
+  $('#settings-discard').onclick = () => { S.tplDirty = false; S.tpl = null; S.dtpl = null; markSettingsDirty(false); fillSettingsForm(S.data.settings); renderTemplates(); if (S.tplKind === 'day') renderDayTpl(); };
   $('#session-relogin').onclick = relogin;
   $('#session-later').onclick = () => $('#dlg-session').close();
   window.addEventListener('beforeunload', (e) => { if (S.setDirty || S.tplDirty) { e.preventDefault(); e.returnValue = ''; } });
@@ -2918,6 +3158,7 @@ async function saveSettings() {
         dayFrom: $('#set-cal-dayFrom').value, dayTo: $('#set-cal-dayTo').value, arrFrom: $('#set-cal-arrFrom').value, arrTo: $('#set-cal-arrTo').value },
       exportDir: $('#set-exportdir').value,
       checklists: S.tpl || st.checklists,
+      dayTpls: S.dtpl ? Object.fromEntries(Object.entries(S.dtpl).map(([k, v]) => [k, v.filter((x) => x.text.trim())])) : st.dayTpls || {},
       reportLink: $('#set-reportlink').value.trim(),
       mailTpl: Object.fromEntries(MAILTPL_KEYS.map((k) => [k, $('#set-mail-' + k).value])),
       myName: $('#set-myname').value.trim(),
@@ -2929,7 +3170,7 @@ async function saveSettings() {
     S.tplDirty = false;
     markSettingsDirty(false);
     fillSettingsForm(S.data.settings);
-    renderTemplates();
+    renderTemplates(); if (S.tplKind === 'day') renderDayTpl();
     toast('Einstellungen gespeichert');
   } catch (err) { toast(err.message, true); }
 }
