@@ -1,6 +1,6 @@
 # Planung: persönliche Ansicht und Team-/Gesamtplanung
 
-Warum der Planer so aufgebaut ist, wie er ist, und wohin er sich entwickeln könnte. Stand: Dezember 2026.
+Warum der Planer so aufgebaut ist, wie er ist, und wohin er sich entwickeln könnte. Stand: 19.12.2026.
 
 ## Ausgangslage
 - Der Saisonplaner ist ein **persönliches Werkzeug für eine Person**: Termine, Honorare, Hotel, Material, Rechnung. Das ist die Hauptansicht.
@@ -49,6 +49,11 @@ Warum der Planer so aufgebaut ist, wie er ist, und wohin er sich entwickeln kön
    - **Vorteil:** Stufe 1 hat die Datenfelder (team, plan, Vorlagen) schon so angelegt, dass sie sich später 1:1 übertragen lassen.
    - **Wann:** erst, wenn wirklich mehrere Personen an denselben Events mitarbeiten sollen. Bis dahin ist das Kopieren in WhatsApp schneller und sicherer.
 
+3. **Stand Dezember 2026: Stufe 2 ist nicht nötig geworden.** Was davon gebraucht wurde, steckt in kleinen, getrennten Bausteinen, ohne Preise und ohne Rechteverwaltung:
+   - **Team-Link** für den Wettkampftag: ein Link + Passwort fürs Team, zeigt nur Ablauf, Namen und Positionen; das Team hakt eigene To-dos ab und kommentiert eigene Punkte. Schaltet sich 2 Tage nach dem Event ab.
+   - **Clon** (eigene Installation, eigene Datenbank) für andere Personen mit je eigenen, getrennten Daten.
+   - **Termin-Einladungen** vom Planer in den Clon: nur angehakte Teile, nur in eine Richtung, Annehmen auf Knopfdruck.
+
 ## Cloudflare-Grenzen (kostenloser Plan) und was das heißt
 - **Workers:** 100.000 Anfragen pro Tag. Eine Person braucht wenige Hundert.
 - **D1:** 5 GB Speicher, 5 Mio. Lesezugriffe pro Tag, 2 MB pro Datensatz.
@@ -58,9 +63,10 @@ Warum der Planer so aufgebaut ist, wie er ist, und wohin er sich entwickeln kön
 - **Mail-Versand (Sicherung):** nur an die eigene, bestätigte Adresse. Ein Versand an Teams aus dem Planer ist bewusst nicht vorgesehen.
 
 ## Datenschutz-Regeln (gelten für alles Neue)
-- Team, Ablauf, Personen und Vorlagen erscheinen nicht in folgenden Ausgaben:
-  - Teilen-Link
-  - Ausdruck (mit oder ohne Preise)
+- Team und Ablauf verlassen den Planer nur bewusst: Team-Link und Tag als Text/Ausdruck (Name und Position, nie Telefon, E-Mail, Zimmer), Termin-Einladungen (nur angehakte Teile).
+- Personenverzeichnis und Vorlagen sowie Team und Ablauf darüber hinaus erscheinen nicht in folgenden Ausgaben:
+  - Personen-Link (Mit Personen teilen)
+  - Jahres-Ausdruck (mit oder ohne Preise)
   - Google-Kalender und Google-Aufgaben
   - Kalenderdatei
   - Excel/CSV
@@ -70,6 +76,6 @@ Warum der Planer so aufgebaut ist, wie er ist, und wohin er sich entwickeln kön
 ## Bewusst weggelassen (gegen Überladung)
 - automatischer Versand aus dem Planer
 - WhatsApp-Anbindung
-- Zusagen oder Rückmeldungen von Teammitgliedern
+- Zusagen oder Rückmeldungen von Teammitgliedern (Ausnahme seit 19.12.2026: im Team-Link eigene To-dos abhaken und Kommentare zu eigenen Punkten)
 - Schichtpläne pro Minute
 - Rechteverwaltung

@@ -1,6 +1,6 @@
 # Saisonplaner
 
-Ein kleines lokales Programm für die Saisonplanung: Events, Rollen, Vergütung, Hotel, Ansprechpartner, Blocker und Kollisionswarnungen. Dazu gibt es Exporte als PDF, CSV und Kalenderdatei und optional einen Abgleich mit Google Kalender.
+Ein kleines Programm für die Saisonplanung, lokal auf dem Mac oder als geschützte Cloud-Version fürs Handy: Events, Rollen, Vergütung, Hotel, Ansprechpartner, Blocker und Kollisionswarnungen. Dazu gibt es Exporte als PDF, CSV und Kalenderdatei und optional einen Abgleich mit Google Kalender.
 
 **Kurzanleitung zur Bedienung** (eine A4-Seite mit Screenshots): `docs/Saisonplaner-Kurzanleitung.pdf` (Quelle `docs/anleitung.html`, Bilder in `docs/bilder/`, aufgenommen mit erfundenen Beispieldaten).
 
@@ -15,6 +15,8 @@ Doppelklick auf **Saisonplaner.app** (oder `Saisonplaner.command`). Der Planer �
 ## Sicherheit
 
 - Der Server hört nur auf `127.0.0.1`. Andere Geräte im WLAN oder im Internet können ihn nicht erreichen.
+- Datenschutz-Hinweise: `public/datenschutz.html` (Planer) und auf jeder Team- und Teilen-Seite; sie beschreiben, was dort wirklich gespeichert wird (auch Abhaken und Kommentare).
+- Anfragen über 2 MB werden abgelehnt, bevor der Server sie einliest.
 - Anfragen mit fremdem Host-Namen werden abgelehnt (Schutz gegen DNS-Rebinding). Schreibende Anfragen funktionieren nur aus der App selbst (eigener Header und Origin-Prüfung). Eine strenge Content-Security-Policy ist gesetzt.
 - Die Daten liegen in `data/planer.json` (nur für deinen Benutzer lesbar). Bei jedem Start wird eine Sicherung in `data/backups/` angelegt (die letzten 40 bleiben).
 - Kalender (ICS und Google) bekommen **nie** Preise, Notizen oder den Rechnungsstatus.
@@ -64,8 +66,11 @@ Warnungen gibt es nur für Zusagen und Anfragen, Kalenderinfos lösen keine aus:
 
 | Pfad | Inhalt |
 |---|---|
-| `server.js` | lokaler Server, Exporte, Google-Abgleich |
-| `public/` | Oberfläche (`app.js`, `app.css`), gemeinsame Logik (`lib.js`), Druckansicht |
+| `server.js` | lokaler Server (startet `core.js`) |
+| `core.js` | Server-Logik für lokal und Cloud: Daten, Exporte, Google-Abgleich, Teilen |
+| `public/` | Oberfläche (`app.js`, `app.css`), gemeinsame Logik (`lib.js`), Hilfe-Texte (`help.js`), Druckansicht, Datenschutz (`datenschutz.html`), Team- und Teilen-Seiten (`teilen/`) |
+| `worker/` | Cloud: Cloudflare Worker, Datenbank-Anbindung, Teilen-Worker, Setup- und Clon-Befehle |
+| `tests/` | automatische Tests (siehe unten) |
 | `data/` | deine Daten, Backups, Google-Zugang (`google.json`) |
 | `tools/import-excel-2027.js` | einmaliger Import aus der Excel (nur lokal, nicht im Repo; überschreibt nur mit `--force`) |
 
@@ -129,7 +134,7 @@ Ohne `CF_ACCESS_TOKEN` (API-Token mit „Access: Apps and Policies – Edit“) 
 ### Mit Personen teilen
 Im Event unter **Mit Personen teilen** einen Namen eingeben und **Einladen**: Die Person bekommt einen eigenen Link und ein zufälliges Passwort (wird nur einmal angezeigt – Link und Passwort getrennt schicken). Sie sieht Event, Datum, Ort, die Checkliste mit Namen der Vorlage (z. B. „Checkliste Jurypräsident“; je Person einstellbar: **nicht zeigen**, **nur lesen** oder **abhaken erlaubt**), eine **gemeinsame Liste** (ihr könnt beide eintragen; abhaken, eigene Einträge löschen), Halle und Vertical-Life-Link oben beim Event, von „Dokumente & Ordner“ nur die Ordner (mit dem Namen, den du ihnen gibst) und Links mit Haken **„Für Eingeladene“** (Standard: aus – Verträge, Buchungen oder Ordner mit Rechnungen nicht freigeben) und – nur wenn „Hotel zeigen“ angehakt ist – Hotelname und Adresse (nie den Buchungslink). Nie: Preise, Notizen, Kontakte, Rechnung, Reisekosten, Links anderer Personen.
 
-Je Person einzeln: Hotel an/aus, **Neues Passwort** (beendet offene Anmeldungen sofort, hebt eine Sperre auf), **Entfernen** (Link sofort tot). Nach dem Passwort bleibt im Browser der Person nur eine 12-Stunden-Anmeldung für diesen Tab, kein Cookie und nicht das Passwort. 5 Fehlversuche sperren den Link 15 Minuten. Die gemeinsame Liste verwaltest du im Event mit (alles löschen möglich); sie wird mit dem Event gelöscht. Auf der Seite der Person steht ein Datenschutzhinweis mit deinem Namen aus Einstellungen → **Deine Angaben** als Verantwortlichem – bitte dort ausfüllen.
+Je Person einzeln: Hotel an/aus, **Neues Passwort** (beendet offene Anmeldungen sofort, hebt eine Sperre auf), **Entfernen** (Link sofort tot). Nach dem Passwort bleibt im Browser der Person nur eine 12-Stunden-Anmeldung für diesen Tab, kein Cookie und nicht das Passwort. 5 Fehlversuche sperren den Link 15 Minuten. Die gemeinsame Liste verwaltest du im Event mit (alles löschen möglich); sie wird mit dem Event gelöscht. Auf der Seite der Person steht ein Datenschutzhinweis mit deinem Namen aus Einstellungen → **Deine Angaben** als Verantwortlichem – bitte dort ausfüllen. Hat die Person ihr Passwort vergessen, steht auf ihrer Seite, dass sie sich an dich wenden soll; „Neues Passwort“ erzeugt ein neues, gut lesbares (z. B. `h7kq-2mxp-wd9r`), der Link bleibt gleich.
 
 Technik: Geteilte Links laufen über einen **eigenen Worker** `saisonplaner-teilen` (`https://saisonplaner-teilen.<subdomain>.workers.dev`, Code in `worker/src/share.js`, Konfiguration `worker/wrangler.teilen.jsonc`). Er beantwortet nur `/teilen/…` und das Kalender-Abo und liest dieselbe Datenbank. Mit eigener Domain: in `worker/wrangler.teilen.jsonc` unter `routes` z. B. `{ "pattern": "orga.deine-domain.de", "custom_domain": true }` eintragen und `SHARE_ORIGIN` im Planer auf diese Adresse setzen. Wichtig: Die Access-Anwendung darf nur die Planer-Adresse schützen, nicht `*.deine-domain.de`. Der Planer selbst bleibt komplett hinter Cloudflare Access, ohne Ausnahme. `npm run deploy` im Ordner `worker` veröffentlicht beide Worker. (Die frühere Freigabe „Teilen (nur lesen)“ für die Checkliste allein ist seit 15.12.2026 aus dem Planer genommen.)
 
@@ -151,9 +156,6 @@ Einen Termin an eine andere Person schicken, die ihn in ihren **eigenen** Saison
 - **Zeile kopieren** → Excel öffnen (Link steht in den Einstellungen unter „Daten“) → im eigenen Blatt in Spalte A der ersten freien Zeile einfügen → im Planer abhaken.
 - Der Planer schreibt bewusst nicht selbst in die Datei: Sie liegt im privaten OneDrive einer anderen Person, und Microsofts Schnittstelle zum gezielten Bearbeiten einzelner Zellen unterstützt das nicht. Ganze Datei überschreiben könnte Einträge anderer Schiedsrichter zerstören.
 
-### Passwort vergessen
-Im Event unter „Teilen“ auf **Passwort zurücksetzen**: Der Planer erzeugt ein neues, gut lesbares Passwort (z. B. `h7kq-2mxp-wd9r`) und zeigt es einmal an. Der Link bleibt gleich, das alte Passwort gilt nicht mehr, und eine Sperre nach Fehlversuchen ist sofort aufgehoben. Auf der Teilen-Seite steht ein Hinweis, sich bei Vergessen an dich zu wenden.
-
 ## Dokumente & Ordner pro Event
 Im Event unter „Dokumente & Ordner“: bis zu zwei Ordner-Links (OneDrive, Google Drive; der Knopf zeigt den Anbieter) und beliebig viele benannte Links (Ausschreibung, Zeitplan, Startliste …). Nur https-Links. Die Dateien bleiben in OneDrive/Drive, der Planer speichert nur den Link – es gibt keinen Zugriff auf das Konto. In der Wochenansicht erscheinen die Links als Buttons, in der Liste der Ordner. Nicht in Freigaben, Kalender oder Druck; „Duplizieren“ und „Fürs nächste Jahr“ übernehmen sie nicht. Rechnungen und Belege gehören ins Buchhaltungsprogramm.
 
@@ -161,7 +163,7 @@ Im Event unter „Dokumente & Ordner“: bis zu zwei Ordner-Links (OneDrive, Goo
 Im Event (nur Zusagen) unter „Rückblick“: Sterne 1–5, „Lief gut“, „Besser machen“. Bis 3 Wochen nach einem Event erinnert die Wochenansicht daran („Wie war …?“, mit „Überspringen“). „Fürs nächste Jahr“ übernimmt „Besser machen“ als „Vom letzten Mal (Jahr): …“ in die Notizen. Der Rückblick erscheint nicht in Freigaben, Kalender oder Druck.
 
 ## Darstellung
-Einstellungen → Darstellung: Automatisch (wie das System), Hell oder Dunkel – pro Gerät gespeichert. Farben, Schrift und Abstände folgen dem gemeinsamen Design-System (`../Design-System/DESIGN.md`, Teal).
+Einstellungen → Darstellung: Automatisch (wie das System), Hell oder Dunkel – pro Gerät gespeichert. Farben, Schrift und Abstände folgen dem gemeinsamen Design-System (`../Design-System/DESIGN.md`, Teal). Geprüft auf Handy, Tablet, Rechner und Ultra-Wide (Inhalt höchstens 1800 px breit, Kopfzeile bündig). Bedienbar per Tastatur (sichtbarer Fokus) und mit Bildschirmleser (alle Felder benannt). „Kopieren“-Knöpfe haben einen Ausweichweg, falls der Browser (z. B. Safari) die Zwischenablage verweigert.
 
 
 **Privat-Modus** (Auge oben rechts, am Rechner auch Taste **P**): für den Blick über die Schulter. Die Kennzahlen-Karten (Zusagen, Anfragen, Einnahmen, Rechnungen, Warnungen) und die Warnungsliste verschwinden, Beträge werden unscharf: Spalte „Betrag“ in der Liste, Beträge bei „Rechnung schreiben“ in den To-dos, die ganze Ansicht Finanzen, die Preistabelle in den Einstellungen und im Event „Rolle & Vergütung“. Im Event zeigt ein Antippen der unscharfen Beträge sie bis zum Schließen. Unscharfe Felder lassen sich nicht bearbeiten, auch nicht per Tab-Taste. Der Modus bleibt pro Gerät gespeichert, bis du das Auge wieder antippst. Er ist ein Sichtschutz am Bildschirm, kein Zugriffsschutz, und ändert nichts an Exporten oder Teilen-Links.
@@ -235,7 +237,7 @@ Unter „Team & Nachrichten …“ → „Nachricht“ → Officialmail (das Eve
 - **Dein eigenes Zimmer:** im Event unter **Hotel** → „Mein Zimmer“ (EZ/DZ) mit Check-in und Check-out, unabhängig von den Wettkampftagen (z. B. Event 22.–23.01., Zimmer 19.–24.01.). Es steht dann in Zimmerübersicht und Zimmerliste, mit deinem Namen aus **Einstellungen → Deine Angaben** und deiner Rolle als Position. Stehst du mit diesem Namen schon im Team, wird dein Zimmer dort eingetragen statt doppelt. Check-in/-out stehen auch im Kalendereintrag.
 - **Textbausteine** (Betreff-Muster, Regelwerk-Links je Disziplin, Meldelisten, Verpflegung, Gruß) stehen in den Einstellungen.
 - „Fürs nächste Jahr“ übernimmt Team, Ablauf und Texte, verschiebt Zimmer- und Ablaufdaten und leert den Athletenlink.
-- Team, Ablauf, Personen und Vorlagen erscheinen weder im Teilen-Link noch in Ausdruck, Kalender, Google-Aufgaben oder Excel, nur in deiner eigenen Sicherung.
+- Personenverzeichnis und Vorlagen bleiben im Planer (und in deiner Sicherung). Team und Ablauf gehen nur dorthin, wo du sie bewusst weitergibst: Team-Link und Tag als Text/Ausdruck (nur Name und Position), Termin-Einladungen (nur mit Häkchen). Nie im Personen-Link, im Jahres-Ausdruck, Kalender, Google-Aufgaben oder Excel.
 
 ## Wöchentliche Sicherung per Mail
 Einstellungen → Daten → Backup-Passwort setzen. Danach schickt der Cloud-Planer einmal pro Woche eine **verschlüsselte** Sicherung (AES-256-GCM, Schlüssel per PBKDF2 aus dem Passwort im Browser abgeleitet) von einer Adresse auf der eigenen Domain (Cloudflare Email Routing, optional bei `npm run setup`) an die bestätigte Adresse. Der Server speichert nur den abgeleiteten Schlüssel, nie das Passwort. Wiederherstellen: „Sicherung einspielen …“ → Datei aus der Mail wählen → Passwort eingeben. Ohne Passwort lässt sich die Sicherung nicht öffnen.

@@ -84,7 +84,7 @@ Das Setup zeigt dir die genaue Adresse an und wartet, bis du fertig bist.
 5. Speichern. Dann in der Anwendung (Übersicht bzw. „Overview“) den Wert **Application Audience (AUD) Tag** kopieren (64 Zeichen) und im Setup einfügen.
 6. Die **Team-Domain** (`meinname.cloudflareaccess.com`) steht unter **Zero Trust → Settings** (je nach Version unter „Custom Pages“ oder „Team name and domain“). Ebenfalls im Setup einfügen.
 
-**Wichtig:** Die Teilen-Seite `saisonplaner-teilen…` bekommt **keine** Access-Anwendung. Sie ist öffentlich, zeigt aber nur die Seiten für eingeladene Personen und das Kalender-Abo, jeweils mit eigenem Link und Passwort und ohne Preise.
+**Wichtig:** Die Teilen-Seite `saisonplaner-teilen…` bekommt **keine** Access-Anwendung. Sie ist öffentlich, zeigt aber nur die Seiten für eingeladene Personen, den Team-Link für den Wettkampftag und das Kalender-Abo, jeweils mit eigenem Link und Passwort und ohne Preise.
 
 ## Weg A: Deploy-Button
 
@@ -191,7 +191,8 @@ Wer den Planer zusätzlich anderen anbieten will (jede Person mit eigenen, getre
 
 - Ohne Access-Werte (`ACCESS_AUD`, Team-Domain) und ohne freigegebene E-Mail ist **alles gesperrt**. Das Setup schreibt keine Konfiguration ohne diese Werte.
 - Der Worker prüft bei jeder Anfrage zusätzlich selbst das Access-Token (Signatur, Anwendung, Aussteller, Ablauf, E-Mail). Selbst eine falsch eingestellte Access-Regel lässt also niemand anderen hinein.
-- Preise, Notizen, Kontakte und Hotel erscheinen nie auf der Teilen-Seite, im Kalender-Abo oder im „PDF zum Teilen“.
+- Preise, Notizen und Kontakte erscheinen nie auf der Teilen-Seite, im Team-Link, im Kalender-Abo oder im „PDF zum Teilen“. Das Hotel sehen Eingeladene nur, wenn du es je Person freigibst.
+- Nach 5 falschen Passwörtern (Kalender-Abo: 10) ist der Link 15 Minuten gesperrt. Passwörter liegen nur als Hash (PBKDF2) in der Datenbank.
 
 ## Deinstallieren
 

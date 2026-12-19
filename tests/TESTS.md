@@ -45,6 +45,12 @@ Sie laufen **automatisch vor jedem Deploy** (`cd worker && npm run deploy`). Sch
 | `dayplan.test.js` | Ablauf als Tages-Checkliste: relative Zeiten vom Server berechnet, Zuständige nur aus dem Team oder als Position, Häkchen nur über `/plan-done` (Formular setzt sie nie zurück, rev bleibt, Schreibschutz-Header nötig), Programmpunkte nicht abhakbar, eigene To-dos nie in Einladungen, Officialmail-Ablauf, Druck oder Kalender, Wettkampftag-Vorlage je Rolle |
 | `next.test.js` | „Fürs nächste Jahr“, Frei halten, Zusage-Check |
 | `setup.test.js` | Einrichtung für andere (`npm run setup`): Vorlagen ohne persönliche Werte, echte Konfiguration und `data/` stehen in `.gitignore`, erzeugte Konfiguration erfüllt dieselben Regeln wie die Live-Konfiguration (AUD, genau eine E-Mail, kein Testmodus online, Teilen-Worker ohne Mail), ungültige Eingaben werden abgelehnt |
+| `limits.test.js` | Zu große Anfragen (über 2 MB) werden abgelehnt, ohne den Inhalt einzulesen |
+| `prepdisc.test.js` | Vorbereitung je Disziplin (Vorabend-Punkte Bouldern/Lead/Speed), nur bei Rollen mit eigener Checkliste, Disziplin aus Feld vor Name, geleerte Vorlagen bleiben leer |
+| `roles.test.js` | Eigene Rollen: Säubern, eigene Vorlage, Vergütung, gelöschte Rolle, keine Rollen-ID in Kalender/CSV, im Clon je Person getrennt |
+| `eventextras.test.js` | Weitere Einnahmen je Event: Grenzen, Summe, Saison; nie in Teilen, Kalender oder Druck ohne Preise |
+| `multiuser.test.js` | Clon: jede Person sieht und ändert nur ihren eigenen Bereich, eigener Planer unberührt, keine Logs, kein Google, kein Teilen |
+| `invites.test.js` | Termin-Einladungen: nur freigegebene Teile, nie Preise/Notizen/Checkliste, Annehmen nur durch Empfänger, Planer läuft ohne Clon-Datenbank weiter |
 | Syntax | `node --check` aller Browser- und Server-Dateien |
 
 ## Änderungsprotokoll
