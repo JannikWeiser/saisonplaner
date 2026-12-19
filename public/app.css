@@ -1108,3 +1108,4 @@ body.privat #fs-role:not(.reveal) > legend::after { content: " · Beträge verbo
 .sc-list .check { display: flex; align-items: baseline; gap: 8px; }
 .sc-t { font-variant-numeric: tabular-nums; font-weight: 700; min-width: 44px; }
 .plan-top .btn-row { flex-wrap: wrap; justify-content: flex-end; }
+.ls-who.me { background: var(--zusage-soft, var(--ok-soft)); color: var(--ok); }

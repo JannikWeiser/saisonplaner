@@ -306,6 +306,7 @@ function cleanWho(w, teamIds) {
   if (typeof w !== 'string' || !teamIds) return '';
   if (w.startsWith('p:')) return teamIds.has(w.slice(2)) ? w : '';
   if (w.startsWith('pos:')) { const p = str(w.slice(4), 80); return p ? 'pos:' + p : ''; }
+  if (w === 'me') return 'me'; // ich selbst (in meiner Rolle im Event)
   return '';
 }
 function cleanPlan(list, dayStart = {}, teamIds = null) {
@@ -1318,7 +1319,7 @@ function teamView(ev, settings, member) {
     members: Lib.teamSorted(ev.team).map((m) => ({ id: m.id, name: m.name, pos: m.pos })),
     me: member ? { id: member.id, name: member.name, pos: member.pos } : null,
     days: [...new Set(plan.map((x) => x.d))].map((d) => ({ d, start: ds[d] || '' })),
-    plan: plan.map((x) => ({ id: x.id, d: x.d, t: x.t || '', text: x.text, todo: !!x.todo, who: Lib.planWho(ev, x.who),
+    plan: plan.map((x) => ({ id: x.id, d: x.d, t: x.t || '', text: x.text, todo: !!x.todo, who: Lib.planWho(ev, x.who, Lib.meLabel(ev, settings)),
       mine: !!member && Lib.planFor(x, member), done: !!x.todo && Lib.planDone(ev, x.id) })),
   };
 }

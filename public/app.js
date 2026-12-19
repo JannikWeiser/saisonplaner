@@ -288,6 +288,7 @@ function untilText(from, to) {
 function lsMatch(ev, x, f) {
   if (!f) return true;
   if (f === '-') return !x.who;
+  if (f === 'me') return x.who === 'me';
   const team = ev.team || [];
   if (f.startsWith('p:')) return L.planFor(x, team.find((m) => 'p:' + m.id === f));
   const pos = f.slice(4).toLowerCase();
@@ -309,6 +310,7 @@ function renderLeitstand() {
   const f = S.lsFilter || '', onlyOpen = !!S.lsOpen;
   // Zuständige mit offenen Punkten (Personen aus dem Team und Positionen aus dem Ablauf)
   const who = [];
+  if (todos.some((x) => x.who === 'me')) who.push({ f: 'me', label: 'Ich', sub: L.roleName(ev, st) });
   for (const m of ev.team || []) if (todos.some((x) => L.planFor(x, m))) who.push({ f: 'p:' + m.id, label: m.name || m.pos, sub: m.name ? m.pos : '' });
   for (const p of [...new Set(todos.map((x) => x.who || '').filter((w) => w.startsWith('pos:')).map((w) => w.slice(4)))]) who.push({ f: 'pos:' + p, label: p, sub: 'Position' });
   if (todos.some((x) => !x.who)) who.push({ f: '-', label: 'ohne Zuständige' });
@@ -323,7 +325,7 @@ function renderLeitstand() {
     return `<li class="ls-item ${x.todo ? 'todo' : 'prog'} ${d ? 'done' : ''} ${late(x) ? 'late' : ''}">
       ${x.todo ? `<label class="ls-check"><input type="checkbox" data-ls-done="${x.id}" ${d ? 'checked' : ''} aria-label="${esc(x.text)} erledigt"></label>` : '<span class="ls-dot" aria-hidden="true">◷</span>'}
       <span class="ls-time">${esc(x.t || '–')}</span>
-      <span class="ls-text"><span class="ls-t">${esc(x.text)}</span>${x.who ? `<small class="ls-who">${esc(L.planWho(ev, x.who))}</small>` : ''}${d && pd ? `<small class="ls-meta">✓ ${esc(hmText(pd.at))}${pd.by ? ' · ' + esc(pd.by) : ''}</small>` : late(x) ? '<small class="ls-meta late">überfällig</small>' : ''}</span></li>`;
+      <span class="ls-text"><span class="ls-t">${esc(x.text)}</span>${x.who ? `<small class="ls-who ${x.who === 'me' ? 'me' : ''}">${esc(L.planWho(ev, x.who))}</small>` : ''}${d && pd ? `<small class="ls-meta">✓ ${esc(hmText(pd.at))}${pd.by ? ' · ' + esc(pd.by) : ''}</small>` : late(x) ? '<small class="ls-meta late">überfällig</small>' : ''}</span></li>`;
   };
   const chip = (flt, label, n, sub) => `<button type="button" class="ls-chip ${f === flt ? 'on' : ''}" data-ls-f="${esc(flt)}">${esc(label)}${sub ? `<small>${esc(sub)}</small>` : ''}<b class="${n ? '' : 'zero'}">${n ? n : '✓'}</b></button>`;
   body.innerHTML = `<div class="day-head">
@@ -345,7 +347,7 @@ function renderLeitstand() {
 async function copyDayText() {
   const ev = findEvent(S.dayEv); if (!ev) return;
   const link = L.teamLinkActive(ev) && (S.data.shareOrigin || S.data.mode !== 'cloud') ? (S.data.shareOrigin || location.origin) + '/teilen/team/' + ev.teamLink.token : '';
-  const text = L.planDayText(ev, S.dayDate, link);
+  const text = L.planDayText(ev, S.dayDate, link, L.meLabel(ev, S.data.settings));
   try { await navigator.clipboard.writeText(text); }
   catch { const t = document.createElement('textarea'); t.value = text; document.body.append(t); t.select(); document.execCommand('copy'); t.remove(); }
   toast(link ? 'Text mit Team-Link kopiert – das Passwort schickst du separat' : 'Text kopiert – z. B. in WhatsApp einfügen');
@@ -355,7 +357,7 @@ function printDay() {
   const ev = findEvent(S.dayEv); if (!ev) return;
   let box = $('#day-print');
   if (!box) { box = document.createElement('div'); box.id = 'day-print'; document.body.append(box); }
-  box.innerHTML = L.planDayPrint(ev, S.dayDate);
+  box.innerHTML = L.planDayPrint(ev, S.dayDate, L.meLabel(ev, S.data.settings));
   document.body.classList.add('print-day');
   const done = () => { document.body.classList.remove('print-day'); box.innerHTML = ''; window.removeEventListener('afterprint', done); };
   window.addEventListener('afterprint', done);
@@ -1486,7 +1488,7 @@ function renderTemplates() {
 function renderDayTpl() {
   const list = S.dtpl[S.tplKey] = S.dtpl[S.tplKey] || [];
   $('#dtpl-empty').hidden = list.length > 0;
-  $('#dl-pos-tpl').innerHTML = [...new Set([...L.TEAM_POSITIONS, ...S.data.events.flatMap((e) => (e.team || []).map((m) => m.pos)).filter(Boolean)])].map((p) => `<option value="${esc(p)}">`).join('');
+  $('#dl-pos-tpl').innerHTML = [...new Set(['Ich', ...L.TEAM_POSITIONS, ...S.data.events.flatMap((e) => (e.team || []).map((m) => m.pos)).filter(Boolean)])].map((p) => `<option value="${esc(p)}">`).join('');
   $('#dtpl-list').innerHTML = list.map((it, i) => {
     const rel = it.mode === 'rel';
     return `<div class="pl-row dtpl-row ${it.todo ? 'todo' : ''}" data-i="${i}">
@@ -1494,7 +1496,7 @@ function renderDayTpl() {
       <span class="pl-time"><select data-k="mode" aria-label="Zeitangabe"><option value="fix">Uhrzeit</option><option value="rel" ${rel ? 'selected' : ''}>± Beginn</option></select>
         ${rel ? `<input type="number" data-k="off" value="${Number(it.off) || 0}" step="5" min="-720" max="720" aria-label="Minuten zum Beginn"><small class="pl-calc">${esc(L.offText(it.off))}</small>` : `<input type="time" data-k="t" value="${esc(it.t || '')}" aria-label="Uhrzeit (leer = ohne)">`}</span>
       <input data-k="text" value="${esc(it.text)}" maxlength="300" placeholder="${it.todo ? 'Was ist zu tun?' : 'Was passiert?'}" aria-label="Text">
-      <input data-k="pos" class="pl-who" list="dl-pos-tpl" value="${esc(it.pos || '')}" maxlength="80" placeholder="Position (optional)" aria-label="Zuständige Position">
+      <input data-k="pos" class="pl-who" list="dl-pos-tpl" value="${esc(it.pos || '')}" maxlength="80" placeholder="Position oder „Ich“ (optional)" aria-label="Zuständige Position oder Ich">
       <span class="tpl-move"><button type="button" class="icon-btn" data-mv="-1" aria-label="Nach oben">↑</button><button type="button" class="icon-btn" data-mv="1" aria-label="Nach unten">↓</button><button type="button" class="icon-btn" data-del aria-label="Entfernen">✕</button></span></div>`;
   }).join('');
 }
@@ -1719,7 +1721,8 @@ function whoOptions(cur) {
   const team = S.mail.team.filter((m) => m.name || m.pos);
   const pos = [...new Set([...S.mail.team.map((m) => m.pos), ...S.mail.plan.map((x) => (x.who || '').startsWith('pos:') ? x.who.slice(4) : '')].filter(Boolean))];
   const o = (v, label) => `<option value="${esc(v)}" ${cur === v ? 'selected' : ''}>${esc(label)}</option>`;
-  return '<option value="">Zuständig: –</option>'
+  const me = mailEvent();
+  return '<option value="">Zuständig: –</option>' + o('me', 'Ich (' + (L.roleName(me, S.data.settings) || 'meine Rolle') + ')')
     + (team.length ? `<optgroup label="Personen">${team.map((m) => o('p:' + m.id, (m.name || m.pos) + (m.name && m.pos ? ` (${m.pos})` : ''))).join('')}</optgroup>` : '')
     + (pos.length ? `<optgroup label="Positionen (alle mit dieser Position)">${pos.map((p) => o('pos:' + p, p)).join('')}</optgroup>` : '');
 }
@@ -1892,7 +1895,7 @@ function copyPlanDay(from, to) {
 function insertDayTemplate(d) {
   const tpl = dayTemplate(mailEvent());
   if (S.mail.plan.some((x) => x.d === d) && !confirm(`Die Vorlage ${tpl.name} zusätzlich zu den vorhandenen Punkten am ${L.fmtWd(d)} einfügen?`)) return;
-  S.mail.plan.push(...tpl.items.map((it) => ({ id: rid(), d, text: it.text, todo: !!it.todo, who: it.pos ? 'pos:' + it.pos : '',
+  S.mail.plan.push(...tpl.items.map((it) => ({ id: rid(), d, text: it.text, todo: !!it.todo, who: /^ich$/i.test(it.pos || '') ? 'me' : it.pos ? 'pos:' + it.pos : '',
     off: it.mode === 'rel' ? Number(it.off) || 0 : null, t: it.mode === 'fix' ? it.t || '' : '' })));
   renderPlan(); renderMailPreview(); saveMailSoon();
   toast(`${tpl.items.length} Punkte eingefügt${S.mail.dayStart[d] ? '' : ' – jetzt den Beginn eintragen'}`);

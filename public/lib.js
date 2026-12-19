@@ -829,8 +829,14 @@
   }
   function planSort(a, b) { return (a.d + (a.t || '00:00')).localeCompare(b.d + (b.t || '00:00')); }
   function planDayItems(ev, d) { return (ev.plan || []).filter((x) => x.d === d && x.text).slice().sort(planSort); }
-  function planWho(ev, who) {
+  /** „Ich“ im Ablauf, wie andere es sehen: Name und Rolle im Event (z. B. „Jannik Weiser (Jurypräsident)“). */
+  function meLabel(ev, settings) {
+    const name = ((settings && settings.myName) || '').trim(), role = settings ? roleName(ev, settings) : '';
+    return name ? name + (role ? ` (${role})` : '') : role || 'Ich';
+  }
+  function planWho(ev, who, me) {
     if (typeof who !== 'string' || !who) return '';
+    if (who === 'me') return me || 'Ich';
     if (who.startsWith('p:')) { const m = (ev.team || []).find((x) => x.id === who.slice(2)); return m ? m.name || m.pos || '' : ''; }
     return who.startsWith('pos:') ? who.slice(4) : '';
   }
@@ -842,21 +848,21 @@
   }
   function planDone(ev, id) { return !!(ev.planDone && ev.planDone[id]); }
   /** Ein Tag des Ablaufs als Text für WhatsApp/Mail: alle Punkte mit Uhrzeit und Zuständigen, To-dos mit ☐. Optional Link zum Abhaken (ohne Passwort). */
-  function planDayText(ev, d, link) {
+  function planDayText(ev, d, link, me) {
     const items = planDayItems(ev, d), v = ev.venue || {}, start = (ev.dayStart || {})[d];
     const head = [`*${ev.name} – ${fmtWd(d)}*`];
     const sub = [start ? 'Beginn ' + start : '', v.name || v.address ? [v.name, v.address].filter(Boolean).join(', ') : ''].filter(Boolean).join(' · ');
     if (sub) head.push(sub);
-    const lines = items.map((x) => [x.t || '–', x.todo ? '☐' : '', x.text, x.who ? '→ ' + planWho(ev, x.who) : ''].filter(Boolean).join(' ').replace(/ → $/, ''));
+    const lines = items.map((x) => [x.t || '–', x.todo ? '☐' : '', x.text, x.who ? '→ ' + planWho(ev, x.who, me) : ''].filter(Boolean).join(' ').replace(/ → $/, ''));
     return [head.join('\n'), lines.join('\n') || 'Noch kein Ablauf.', link ? 'Eigene To-dos abhaken: ' + link + '\n(Passwort kommt separat)' : ''].filter(Boolean).join('\n\n');
   }
   /** Ein Tag des Ablaufs zum Ausdrucken (A4): Ablauf mit Zuständigen und Team nur mit Name und Position – keine Kontaktdaten, Zimmer, Preise. */
-  function planDayPrint(ev, d) {
+  function planDayPrint(ev, d, me) {
     const h = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const items = planDayItems(ev, d), v = ev.venue || {}, start = (ev.dayStart || {})[d];
     const team = teamSorted(ev.team).filter((m) => m.name || m.pos);
     return `<header><h1>${h(ev.name)}</h1><p>${h(fmtWd(d) + ' ' + d.slice(0, 4))}${start ? ' · Beginn ' + h(start) : ''}${v.name || v.address ? ' · ' + h([v.name, v.address].filter(Boolean).join(', ')) : ''}</p></header>
-<table class="dp-plan"><thead><tr><th>Zeit</th><th></th><th>Punkt</th><th>Zuständig</th></tr></thead><tbody>${items.map((x) => `<tr class="${x.todo ? 'todo' : 'prog'}"><td>${h(x.t || '–')}</td><td>${x.todo ? (planDone(ev, x.id) ? '☑' : '☐') : '◷'}</td><td>${h(x.text)}</td><td>${h(planWho(ev, x.who))}</td></tr>`).join('') || '<tr><td colspan="4">Noch kein Ablauf.</td></tr>'}</tbody></table>
+<table class="dp-plan"><thead><tr><th>Zeit</th><th></th><th>Punkt</th><th>Zuständig</th></tr></thead><tbody>${items.map((x) => `<tr class="${x.todo ? 'todo' : 'prog'}"><td>${h(x.t || '–')}</td><td>${x.todo ? (planDone(ev, x.id) ? '☑' : '☐') : '◷'}</td><td>${h(x.text)}</td><td>${h(planWho(ev, x.who, me))}</td></tr>`).join('') || '<tr><td colspan="4">Noch kein Ablauf.</td></tr>'}</tbody></table>
 ${team.length ? `<h2>Team</h2><table class="dp-team"><tbody>${team.map((m) => `<tr><td>${h(m.name)}</td><td>${h(m.pos)}</td></tr>`).join('')}</tbody></table>` : ''}`;
   }
   // ---------- Zeitplan aus der Ausschreibung (PDF): Text wird im Browser mit pdf.js gelesen, hier nur ausgewertet
@@ -1172,7 +1178,7 @@ ${team.length ? `<h2>Team</h2><table class="dp-team"><tbody>${team.map((m) => `<
     isActive, firstDay, lastDay, eventDays, roleName, findRole, money, euro, conflicts, worstLevel,
     eventsInYear, sortEvents, weekendKey,
     DEFAULT_CHECKLISTS, CHECKLIST_NAMES, CUSTOM_ROLE_RX, ROLE_MAX, hasTemplate, checklistName, terminOpen, weekendStreak, myRoom, featureOn,
-    seasonStats, EXTRA_STATUS, cleanExtraIncome, extraIn, MAIL_SECTIONS, TEAM_POSITIONS, MAIL_DEFAULTS, mailSections, mailDefaults, mailRules, officialMail, teamSorted, nights, MSG_DEFAULTS, MSG_VARS, templateMsg, planLines, addMinutes, offText, planSort, planDayItems, planWho, planFor, planDone, planDayText, planDayPrint, pdfLines, parseSchedule, scheduleDays, teamLinkUntil, teamLinkActive,
+    seasonStats, EXTRA_STATUS, cleanExtraIncome, extraIn, MAIL_SECTIONS, TEAM_POSITIONS, MAIL_DEFAULTS, mailSections, mailDefaults, mailRules, officialMail, teamSorted, nights, MSG_DEFAULTS, MSG_VARS, templateMsg, planLines, addMinutes, offText, planSort, planDayItems, planWho, planFor, planDone, meLabel, planDayText, planDayPrint, pdfLines, parseSchedule, scheduleDays, teamLinkUntil, teamLinkActive,
     materialWindow, materialConflicts, eventMaterial, packDue, backDue, invoiceDue, loansDue,
     TIME_RE, CAL_DEFAULTS, calendarDays, venueText, venueMaps, mapsLink,
     REPORT_LEVELS, REPORT_DISCIPLINES, guessLevel, guessDiscipline, reportDate, reportRow, reportTsv, reportDue, checklistOf, dueDate, offsetLabel, checklistRows, checklistSummary,

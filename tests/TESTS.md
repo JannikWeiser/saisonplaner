@@ -38,6 +38,7 @@ Sie laufen **automatisch vor jedem Deploy** (`cd worker && npm run deploy`). Sch
 | `teamlink.test.js` | Team-Link: nur über eigene Schnittstelle freischaltbar, Passwort nur als Hash (nie im Browser), unbekannter Link = falsches Passwort, Sperre nach 5 Fehlversuchen, Team-Ansicht ohne Preise/Notizen/Kontakte/Zimmer/Hotel/„wer hat abgehakt“, Name nur aus dem Team, abhaken nur eigene To-dos, neues Passwort beendet Sitzungen, Ausschalten sofort, aus 2 Tage nach dem Event, D1-SQL: gleichzeitiges Speichern verliert kein Häkchen |
 | `schedule.test.js` | Zeitplan aus der Ausschreibung: Erkennung (Bezeichnung vorne/hinten, Spannen, zwei Tage, zweizeilig, englische Doppelung und Uhrzeiten außerhalb des Zeitplans ignoriert, höchstens 100 Punkte), Zeilen aus PDF-Textstücken, Tage zuordnen; Abruf nur für Infosheet-Adressen von dav.results.info (kein SSRF), keine Weiterleitung, nur PDF, höchstens 10 MB, nie über den Teilen-Worker; pdf.js lokal, CSP unverändert streng |
 | `dayexport.test.js` | Wettkampftag als Text (ganzer Tag mit Zuständigen, Team-Link ohne Passwort, nur dieser Tag) und als Ausdruck (Team nur Name + Position, nie Telefon, E-Mail, Zimmer, Preise, Notizen, wer abgehakt hat; Text maskiert; beim Drucken nur der Tag) |
+| `dayplan-me.test.js` | Ablauf mit „Ich“ als Zuständige: nur genau „me“, im Planer „Ich“, im Team-Link/Text/Ausdruck Name + Rolle, Team kann diese Punkte nicht abhaken |
 | `dayplan.test.js` | Ablauf als Tages-Checkliste: relative Zeiten vom Server berechnet, Zuständige nur aus dem Team oder als Position, Häkchen nur über `/plan-done` (Formular setzt sie nie zurück, rev bleibt, Schreibschutz-Header nötig), Programmpunkte nicht abhakbar, eigene To-dos nie in Einladungen, Officialmail-Ablauf, Druck oder Kalender, Wettkampftag-Vorlage je Rolle |
 | `next.test.js` | „Fürs nächste Jahr“, Frei halten, Zusage-Check |
 | `setup.test.js` | Einrichtung für andere (`npm run setup`): Vorlagen ohne persönliche Werte, echte Konfiguration und `data/` stehen in `.gitignore`, erzeugte Konfiguration erfüllt dieselben Regeln wie die Live-Konfiguration (AUD, genau eine E-Mail, kein Testmodus online, Teilen-Worker ohne Mail), ungültige Eingaben werden abgelehnt |
@@ -47,6 +48,7 @@ Sie laufen **automatisch vor jedem Deploy** (`cd worker && npm run deploy`). Sch
 
 | Datum | Test | Änderung | Grund |
 |---|---|---|---|
+| 19.12.2026 | `dayplan-me.test.js` (neu) | neuer Test, keine bestehende Erwartung geändert | „Ich“ als Zuständige im Ablauf |
 | 19.12.2026 | `schedule.test.js` (neu) | neuer Test, keine bestehende Erwartung geändert | Zeitplan aus der Ausschreibung (Stufe 4) |
 | 19.12.2026 | `dayexport.test.js` (neu) | neuer Test, keine bestehende Erwartung geändert | Wettkampftag als Text und Ausdruck (Stufe 3) |
 | 19.12.2026 | `teamlink.test.js` (neu), `run.js` | neuer Test; Syntaxprüfung zusätzlich für `public/teilen/team.js` – keine bestehende Erwartung geändert | Team-Link für den Wettkampftag (Stufe 2) |
