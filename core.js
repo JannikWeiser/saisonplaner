@@ -1158,6 +1158,8 @@ async function runGoogleSync(store, reason, maxOps = Infinity, log = () => {}) {
 // =====================================================================
 // HTTP-Handler (Web-API: Request -> Response)
 // =====================================================================
+const SCHED_PDF_RE = /^https:\/\/d1n1qj9geboqnb\.cloudfront\.net\/dav\/public\/[a-z0-9]{16,64}$/;
+const PDF_MAX = 10 * 1024 * 1024;
 const CSP = "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; form-action 'self' https://accounts.google.com; base-uri 'none'";
 function withHeaders(res) {
   const h = new Headers(res.headers);
@@ -1585,6 +1587,31 @@ async function route(request, ctx) {
   if (ctx.noGoogle && (p.startsWith('/api/google/') || p === '/oauth/callback')) return fail(404, 'Nicht gefunden');
   if (p === '/api/health') return json({ ok: true, app: 'saisonplaner' });
   if (p === '/api/data' && method === 'GET') return json(await fullData());
+  // Zeitplan aus der Ausschreibung: PDF eines Infosheets von dav.results.info holen (der Browser darf es dort nicht direkt laden).
+  // Nur genau diese Adresse, keine Weiterleitungen, höchstens 10 MB, nur echte PDFs – gelesen wird das PDF im Browser.
+  if (p === '/api/pdf-fetch' && method === 'POST') {
+    const b = await readJson(request);
+    const u = typeof b.url === 'string' ? b.url.trim() : '';
+    if (!SCHED_PDF_RE.test(u)) return fail(400, 'Hier geht nur der Link eines Infosheets von dav.results.info (beginnt mit https://d1n1qj9geboqnb.cloudfront.net/dav/public/). Andere PDFs bitte herunterladen und als Datei wählen.');
+    try {
+      const r = await (ctx.fetch || fetch)(u, { redirect: 'manual', signal: AbortSignal.timeout(15000), headers: { Accept: 'application/pdf' } });
+      if (r.status !== 200 || !r.body) return fail(502, `Das PDF ließ sich nicht laden (Antwort ${r.status}).`);
+      if (Number(r.headers.get('content-length') || 0) > PDF_MAX) return fail(413, 'Das PDF ist größer als 10 MB.');
+      const reader = r.body.getReader(), parts = [];
+      let n = 0;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        n += value.length;
+        if (n > PDF_MAX) { await reader.cancel().catch(() => {}); return fail(413, 'Das PDF ist größer als 10 MB.'); }
+        parts.push(value);
+      }
+      const buf = new Uint8Array(n);
+      let o = 0; for (const x of parts) { buf.set(x, o); o += x.length; }
+      if (!(buf[0] === 0x25 && buf[1] === 0x50 && buf[2] === 0x44 && buf[3] === 0x46)) return fail(415, 'Unter dem Link liegt kein PDF.');
+      return new Response(buf, { headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': 'attachment', 'Cache-Control': 'no-store' } });
+    } catch (e) { console.error('pdf-fetch', e.message); return fail(502, 'Das PDF ließ sich gerade nicht laden – später erneut versuchen oder als Datei wählen.'); }
+  }
   if (p === '/api/places' && method === 'GET') {
     try { return json({ results: await searchPlaces(url.searchParams.get('q') || '') }); }
     catch (e) { console.error('places', e.message); return fail(502, 'Ortssuche gerade nicht erreichbar'); }

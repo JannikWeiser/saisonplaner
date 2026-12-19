@@ -1096,3 +1096,15 @@ body.privat #fs-role:not(.reveal) > legend::after { content: " · Beträge verbo
   #day-print tr { break-inside: avoid; }
   @page { size: A4; margin: 15mm; }
 }
+
+/* Zeitplan aus der Ausschreibung */
+.sched-file { position: relative; overflow: hidden; cursor: pointer; }
+.sched-file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.sc-day { margin: 12px 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); }
+.sc-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-bottom: 6px; }
+.sc-head select { margin-left: 4px; }
+.sc-list { list-style: none; margin: 0; padding: 0; }
+.sc-list li { padding: 3px 0; }
+.sc-list .check { display: flex; align-items: baseline; gap: 8px; }
+.sc-t { font-variant-numeric: tabular-nums; font-weight: 700; min-width: 44px; }
+.plan-top .btn-row { flex-wrap: wrap; justify-content: flex-end; }

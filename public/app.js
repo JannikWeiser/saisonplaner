@@ -1737,6 +1737,73 @@ function planRow(x, i) {
     <select data-p="who" class="pl-who ${x.who ? 'set' : ''}" aria-label="Zuständig">${whoOptions(x.who || '')}</select>
     <button type="button" class="icon-btn" data-pdel="${i}" aria-label="Entfernen">✕</button></div>`;
 }
+// ---------- Zeitplan aus der Ausschreibung: PDF (Link über den Planer-Server oder Datei) wird hier im Browser mit pdf.js gelesen
+let pdfjsLib = null;
+async function loadPdfjs() {
+  if (!pdfjsLib) pdfjsLib = import('/vendor/pdfjs/pdf.min.mjs').then((m) => { m.GlobalWorkerOptions.workerSrc = '/vendor/pdfjs/pdf.worker.min.mjs'; return m; });
+  try { return await pdfjsLib; } catch (e) { pdfjsLib = null; throw e; }
+}
+async function pdfTextLines(buf) {
+  const lib = await loadPdfjs();
+  const task = lib.getDocument({ data: buf, isEvalSupported: false, disableFontFace: true, useSystemFonts: false, enableXfa: false });
+  const doc = await task.promise;
+  try {
+    const items = [];
+    for (let p = 1; p <= Math.min(doc.numPages, 20); p++) {
+      const tc = await (await doc.getPage(p)).getTextContent();
+      for (const it of tc.items) if (it.str) items.push({ s: it.str, x: it.transform[4], y: it.transform[5], w: it.width, h: it.height, p });
+    }
+    return L.pdfLines(items);
+  } finally { task.destroy(); }
+}
+function openSched() {
+  const ev = mailEvent();
+  S.sched = null;
+  $('#sched-url').value = ''; $('#sched-file').value = '';
+  $('#sched-out').innerHTML = ''; $('#sched-take').disabled = true; $('#sched-take').textContent = 'Übernehmen';
+  const vl = /^https:\/\/\S+$/i.test(ev.vlLink || '') ? ev.vlLink : '';
+  $('#sched-vl').hidden = !vl;
+  if (vl) $('#sched-vl').innerHTML = `<a href="${esc(vl)}" target="_blank" rel="noopener noreferrer">Event in dav.results.info öffnen ↗</a> – dort unter Infos den Link des Infosheets kopieren.`;
+  $('#dlg-sched').showModal();
+  $('#sched-url').focus();
+}
+async function readSched(getBuf) {
+  const out = $('#sched-out');
+  out.innerHTML = '<p class="muted small">PDF wird gelesen …</p>'; $('#sched-take').disabled = true;
+  try {
+    const buf = await getBuf();
+    if (buf.byteLength > 10 * 1024 * 1024) throw new Error('Das PDF ist größer als 10 MB.');
+    const u = new Uint8Array(buf);
+    if (!(u[0] === 0x25 && u[1] === 0x50 && u[2] === 0x44 && u[3] === 0x46)) throw new Error('Das ist kein PDF.');
+    const ev = mailEvent(), entries = L.parseSchedule(await pdfTextLines(u), Number(ev.start.slice(0, 4)));
+    if (!entries.length) { out.innerHTML = '<p class="small warn-txt">Kein Zeitplan erkannt. Gesucht wird eine Zeile „Zeitplan“ mit Uhrzeiten darunter. Du kannst die Punkte im Ablauf auch von Hand eintragen.</p>'; return; }
+    const have = new Set(S.mail.plan.map((x) => x.d + '|' + x.t + '|' + x.text.toLowerCase()));
+    S.sched = L.scheduleDays(entries, ev).map((g) => ({ ...g, items: g.items.map((x) => ({ ...x, on: true })) }));
+    for (const g of S.sched) for (const x of g.items) if (have.has(g.target + '|' + x.t + '|' + x.text.toLowerCase())) { x.on = false; x.dup = true; }
+    renderSched();
+  } catch (e) { out.innerHTML = `<p class="small warn-txt">${esc(e.message || 'Das PDF ließ sich nicht lesen.')}</p>`; }
+}
+function renderSched() {
+  const ev = mailEvent(), days = planDays(), n = S.sched.reduce((a, g) => a + (g.target ? g.items.filter((x) => x.on).length : 0), 0);
+  const all = S.sched.reduce((a, g) => a + g.items.length, 0);
+  $('#sched-out').innerHTML = `<p class="small">${all} Punkte erkannt. Haken weg bei allem, was nicht in den Ablauf soll – Uhrzeiten und Texte kannst du danach im Ablauf ändern.</p>`
+    + S.sched.map((g, gi) => `<section class="sc-day">
+      <div class="sc-head"><b>${g.d ? esc(L.fmtWd(g.d)) : 'Ohne Tagesangabe'}</b><label class="small">→ in den Ablauf am <select data-sc-target="${gi}" aria-label="Tag im Ablauf">
+        <option value="">nicht übernehmen</option>${days.map((d) => `<option value="${d}" ${d === g.target ? 'selected' : ''}>${esc(planDayLabel(ev, d))}</option>`).join('')}</select></label>
+        ${g.d && !g.target ? '<span class="small warn-txt">Tag liegt nicht im Event – bitte wählen</span>' : ''}</div>
+      <ul class="sc-list">${g.items.map((x, i) => `<li><label class="check"><input type="checkbox" data-sc="${gi}:${i}" ${x.on ? 'checked' : ''}><span class="sc-t">${esc(x.t)}</span><span>${esc(x.text)}${x.dup ? ' <small class="muted">(schon im Ablauf)</small>' : ''}</span></label></li>`).join('')}</ul></section>`).join('');
+  $('#sched-take').disabled = !n;
+  $('#sched-take').textContent = n ? `${n} Punkte übernehmen` : 'Übernehmen';
+}
+function takeSched() {
+  let n = 0;
+  for (const g of S.sched || []) if (g.target) for (const x of g.items) if (x.on) { S.mail.plan.push({ id: rid(), d: g.target, t: x.t, text: x.text, todo: false, who: '' }); n++; }
+  if (!n) return;
+  $('#dlg-sched').close();
+  renderPlan(); renderMailPreview(); saveMailSoon();
+  toast(`${n} Punkte in den Ablauf übernommen`);
+}
+
 // ---------- Team-Link: ein Link + Passwort fürs ganze Team, Ablauf ansehen und eigene To-dos abhaken
 function renderTeamLink() {
   const box = $('#team-link'), ev = S.mail && findEvent(S.mail.id);
@@ -1975,6 +2042,24 @@ function wireMailDialog() {
     if (ins) insertDayTemplate(ins.dataset.tplIns);
   });
   $('#team-link').addEventListener('click', teamLinkAction);
+  $('#plan-sched').onclick = openSched;
+  $('#sched-load').onclick = () => {
+    const url = $('#sched-url').value.trim();
+    if (!url) { toast('Bitte den Link zum PDF einfügen', true); $('#sched-url').focus(); return; }
+    readSched(async () => {
+      const res = await fetch('/api/pdf-fetch', { method: 'POST', credentials: 'same-origin', redirect: 'manual', headers: { 'X-Planer': '1', 'Content-Type': 'application/json' }, body: JSON.stringify({ url }) });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Das PDF ließ sich nicht laden.');
+      return res.arrayBuffer();
+    });
+  };
+  $('#sched-url').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('#sched-load').click(); } });
+  $('#sched-file').addEventListener('change', (e) => { const f = e.target.files[0]; if (f) readSched(() => f.arrayBuffer()); });
+  $('#sched-out').addEventListener('change', (e) => {
+    const t = e.target;
+    if (t.dataset.scTarget != null) { S.sched[Number(t.dataset.scTarget)].target = t.value; renderSched(); return; }
+    if (t.dataset.sc) { const [g, i] = t.dataset.sc.split(':').map(Number); S.sched[g].items[i].on = t.checked; renderSched(); }
+  });
+  $('#sched-take').onclick = takeSched;
   $('#plan-leitstand').onclick = async () => { const id = S.mail.id; await close(); if ($('#dlg-event').open) closeEventDialog?.(); location.hash = 'leitstand?e=' + id; };
   $('#plan-meet').addEventListener('input', () => { renderMailPreview(); saveMailSoon(); });
   // Officialmail-Abschnitte

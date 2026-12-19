@@ -859,6 +859,80 @@
 <table class="dp-plan"><thead><tr><th>Zeit</th><th></th><th>Punkt</th><th>Zuständig</th></tr></thead><tbody>${items.map((x) => `<tr class="${x.todo ? 'todo' : 'prog'}"><td>${h(x.t || '–')}</td><td>${x.todo ? (planDone(ev, x.id) ? '☑' : '☐') : '◷'}</td><td>${h(x.text)}</td><td>${h(planWho(ev, x.who))}</td></tr>`).join('') || '<tr><td colspan="4">Noch kein Ablauf.</td></tr>'}</tbody></table>
 ${team.length ? `<h2>Team</h2><table class="dp-team"><tbody>${team.map((m) => `<tr><td>${h(m.name)}</td><td>${h(m.pos)}</td></tr>`).join('')}</tbody></table>` : ''}`;
   }
+  // ---------- Zeitplan aus der Ausschreibung (PDF): Text wird im Browser mit pdf.js gelesen, hier nur ausgewertet
+  /** Textstücke einer PDF ({s, x, y, w, h, p}) zu Zeilen zusammensetzen; große Lücken werden zu zwei Leerzeichen (Spalten). */
+  function pdfLines(items) {
+    const rows = [];
+    const list = (Array.isArray(items) ? items : []).filter((i) => i && typeof i.s === 'string' && i.s.trim() && Number.isFinite(i.x) && Number.isFinite(i.y))
+      .slice(0, 20000).sort((a, b) => (a.p || 0) - (b.p || 0) || b.y - a.y || a.x - b.x);
+    for (const it of list) {
+      const tol = Math.max(2, (it.h || 10) * 0.4);
+      const row = rows.find((r) => r.p === (it.p || 0) && Math.abs(r.y - it.y) <= tol);
+      if (row) row.items.push(it); else rows.push({ p: it.p || 0, y: it.y, items: [it] });
+    }
+    rows.sort((a, b) => a.p - b.p || b.y - a.y);
+    return rows.map((r) => {
+      let out = '', end = null;
+      for (const it of r.items.sort((a, b) => a.x - b.x)) {
+        const gap = end === null ? 0 : it.x - end;
+        out += end === null ? '' : gap > Math.max(6, (it.h || 10) * 0.8) ? '   ' : gap > 0.5 ? ' ' : '';
+        out += it.s; end = it.x + (it.w || 0);
+      }
+      return out.replace(/\s+$/, '');
+    });
+  }
+  const SCHED_WD = '(?:Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag|Mo|Di|Mi|Do|Fr|Sa|So)\\.?';
+  const SCHED_MONTHS = ['januar', 'februar', 'märz', 'april', 'mai', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'dezember'];
+  const SCHED_DAY_RE = new RegExp('^(?:Zeitplan\\s*:?\\s*)?' + SCHED_WD + ',?\\s+(\\d{1,2})\\.\\s*(?:(\\d{1,2})\\.(?:\\d{2,4})?|(' + SCHED_MONTHS.join('|') + '))', 'i');
+  const SCHED_T = '([01]?\\d|2[0-3])[:.]([0-5]\\d)(?![.\\d])';
+  const SCHED_TIME_RE = new RegExp('(?<![\\d.:])' + SCHED_T + '(?:\\s*Uhr)?\\*?(?:\\s*(?:-|–|—|bis)\\s*' + SCHED_T + '(?:\\s*Uhr)?\\*?)?', 'i');
+  /**
+   * Zeitplan aus den Zeilen einer Ausschreibung: ab der Zeile „Zeitplan“, bis drei Zeilen hintereinander nichts Passendes enthalten.
+   * Ergebnis: [{ d: 'YYYY-MM-DD' | '', t: 'HH:MM', text }]; d aus Tages-Überschriften wie „Samstag, 07.02.26“ (Jahr aus year).
+   */
+  function parseSchedule(lines, year) {
+    const out = [];
+    lines = (Array.isArray(lines) ? lines : []).map((l) => String(l || '').replace(/\s+/g, ' ').trim()).slice(0, 5000);
+    const start = lines.findIndex((l) => /^Zeitplan\b/i.test(l) || /^(Event )?Schedule\b/i.test(l));
+    if (start < 0) return out;
+    let d = '', miss = 0, carry = '';
+    for (let i = start; i < lines.length && out.length < 100; i++) {
+      let l = lines[i];
+      if (!l) continue;
+      if (/\b(am|pm)\b/i.test(l)) { miss++; if (out.length && miss >= 3) break; continue; } // englische Doppelung
+      const dm = l.match(SCHED_DAY_RE);
+      if (dm) {
+        const mon = dm[2] ? Number(dm[2]) : SCHED_MONTHS.indexOf(dm[3].toLowerCase()) + 1, day = Number(dm[1]);
+        const iso = year + '-' + pad(mon) + '-' + pad(day);
+        d = isValidIso(iso) ? iso : '';
+        miss = 0; carry = '';
+        continue;
+      }
+      l = l.replace(/^Zeitplan(\s*\([^)]*\))?\s*:?\s*/i, '');
+      const tm = l.match(SCHED_TIME_RE);
+      if (!tm) {
+        // Bezeichnung über zwei Zeilen („Präsentation/“ + „Besichtigung U17: 17.30 Uhr“)
+        if (/[/-]$/.test(l) && l.length < 60) { carry = l; continue; }
+        if (++miss >= 3 && out.length) break;
+        continue;
+      }
+      const t = pad(Number(tm[1])) + ':' + tm[2], t2 = tm[3] ? pad(Number(tm[3])) + ':' + tm[4] : '';
+      let text = (carry ? carry + (carry.endsWith('/') ? '' : ' ') : '') + (l.slice(0, tm.index) + ' ' + l.slice(tm.index + tm[0].length));
+      carry = '';
+      text = text.replace(/\(\s*(ca\.?|etwa)?\s*\)/gi, '').replace(/\b(ca\.|etwa)\s*$/i, '').replace(/^[\s*:•·–-]+|[\s*:•·–-]+$/g, '')
+        .replace(/\s*:\s+/g, ' ').replace(/\s+/g, ' ').trim();
+      if (!/[A-Za-zÄÖÜäöüß]/.test(text)) { miss++; continue; }
+      if (t2) text += ' (bis ' + t2 + ')';
+      out.push({ d, t, text: text.slice(0, 300) });
+      miss = 0;
+    }
+    return out;
+  }
+  /** Teil einer Ausschreibung (Uhr-/Tagesangabe) einem Event-Tag zuordnen: erkannter Tag, sonst der erste Wettkampftag. */
+  function scheduleDays(entries, ev) {
+    const days = [...new Set(entries.map((e) => e.d))];
+    return days.map((d) => ({ d, items: entries.filter((e) => e.d === d), target: d && d >= ev.start && d <= lastDay(ev) ? d : !d ? ev.start : '' }));
+  }
   /** Team-Link gilt bis 2 Tage nach dem letzten Event-Tag (danach automatisch aus). */
   function teamLinkUntil(ev) { return addDays(lastDay(ev), 2); }
   function teamLinkActive(ev, today) { return !!(ev && ev.teamLink) && (today || todayIso()) <= teamLinkUntil(ev); }
@@ -1098,7 +1172,7 @@ ${team.length ? `<h2>Team</h2><table class="dp-team"><tbody>${team.map((m) => `<
     isActive, firstDay, lastDay, eventDays, roleName, findRole, money, euro, conflicts, worstLevel,
     eventsInYear, sortEvents, weekendKey,
     DEFAULT_CHECKLISTS, CHECKLIST_NAMES, CUSTOM_ROLE_RX, ROLE_MAX, hasTemplate, checklistName, terminOpen, weekendStreak, myRoom, featureOn,
-    seasonStats, EXTRA_STATUS, cleanExtraIncome, extraIn, MAIL_SECTIONS, TEAM_POSITIONS, MAIL_DEFAULTS, mailSections, mailDefaults, mailRules, officialMail, teamSorted, nights, MSG_DEFAULTS, MSG_VARS, templateMsg, planLines, addMinutes, offText, planSort, planDayItems, planWho, planFor, planDone, planDayText, planDayPrint, teamLinkUntil, teamLinkActive,
+    seasonStats, EXTRA_STATUS, cleanExtraIncome, extraIn, MAIL_SECTIONS, TEAM_POSITIONS, MAIL_DEFAULTS, mailSections, mailDefaults, mailRules, officialMail, teamSorted, nights, MSG_DEFAULTS, MSG_VARS, templateMsg, planLines, addMinutes, offText, planSort, planDayItems, planWho, planFor, planDone, planDayText, planDayPrint, pdfLines, parseSchedule, scheduleDays, teamLinkUntil, teamLinkActive,
     materialWindow, materialConflicts, eventMaterial, packDue, backDue, invoiceDue, loansDue,
     TIME_RE, CAL_DEFAULTS, calendarDays, venueText, venueMaps, mapsLink,
     REPORT_LEVELS, REPORT_DISCIPLINES, guessLevel, guessDiscipline, reportDate, reportRow, reportTsv, reportDue, checklistOf, dueDate, offsetLabel, checklistRows, checklistSummary,

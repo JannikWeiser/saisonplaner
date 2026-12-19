@@ -571,7 +571,7 @@
           <div id="mail-plan-pane" hidden>
             <label class="field"><span>Treffpunkt</span><input id="plan-meet" maxlength="300" placeholder="z. B. 08:15 Haupteingang, Teambriefing im Jury-Raum"></label>
             <div class="plan-top"><p class="muted small">Pro Tag: <b>◷ Programmpunkte</b> (landen über {ablauf} in WhatsApp und Mails) und <b>☐ To-dos</b> zum Abhaken, optional mit Zuständigen. Zeiten fest oder „± Beginn“. <span id="plan-summary"></span></p>
-              <button type="button" class="btn ghost sm" id="plan-leitstand">Leitstand →</button></div>
+              <span class="btn-row"><button type="button" class="btn ghost sm" id="plan-sched">Zeitplan aus Ausschreibung …</button><button type="button" class="btn ghost sm" id="plan-leitstand">Leitstand →</button></span></div>
             <div id="team-link" class="tl-box" hidden></div>
             <div id="plan-list"></div>
           </div>
@@ -603,6 +603,20 @@
         <a class="btn ghost" id="mail-open" href="#">Im Mailprogramm öffnen</a>
       </footer>
     </div>
+  </dialog>
+
+  <dialog id="dlg-sched" class="dlg">
+    <form method="dialog" autocomplete="off">
+      <header class="dlg-head"><h2>Zeitplan aus der Ausschreibung</h2><button type="button" class="icon-btn" data-close aria-label="Schließen">✕</button></header>
+      <div class="dlg-body">
+        <p class="muted small">Link zum Infosheet einfügen (in dav.results.info beim Event unter Infos: Link des PDFs kopieren) oder die PDF-Datei wählen. Das PDF wird nur in deinem Browser gelesen. Danach wählst du aus, welche Punkte in den Ablauf kommen.</p>
+        <p class="small" id="sched-vl" hidden></p>
+        <div class="cl-add"><input id="sched-url" type="url" inputmode="url" maxlength="300" placeholder="https://d1n1qj9geboqnb.cloudfront.net/dav/public/…" aria-label="Link zum PDF"><button type="button" class="btn ghost" id="sched-load">Laden</button></div>
+        <p class="small"><label class="btn ghost sm sched-file">PDF-Datei wählen<input type="file" id="sched-file" accept="application/pdf,.pdf"></label></p>
+        <div id="sched-out"></div>
+      </div>
+      <footer class="dlg-foot"><span class="spacer"></span><button type="button" class="btn ghost" data-close>Abbrechen</button><button type="button" class="btn primary" id="sched-take" disabled>Übernehmen</button></footer>
+    </form>
   </dialog>
 
   <dialog id="dlg-person" class="dlg small">
