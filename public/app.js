@@ -1732,13 +1732,13 @@ function planRow(x, i) {
   return `<div class="pl-row ${x.todo ? 'todo' : ''}" data-i="${i}">
     <button type="button" class="pl-kind" data-kind aria-pressed="${x.todo ? 'true' : 'false'}" title="${x.todo ? 'To-do (abhakbar) – antippen für Programmpunkt' : 'Programmpunkt – antippen für To-do (abhakbar)'}" aria-label="${x.todo ? 'To-do' : 'Programmpunkt'}">${x.todo ? '☐' : '◷'}</button>
     <span class="pl-time">
-      <select data-p="mode" aria-label="Zeitangabe"><option value="fix">Uhrzeit</option><option value="rel" ${rel ? 'selected' : ''}>± Beginn</option></select>
+      <select data-p="mode" class="pl-mode" aria-label="Zeitangabe" title="Feste Uhrzeit oder Minuten relativ zum Beginn"><option value="fix">Uhrzeit</option><option value="rel" ${rel ? 'selected' : ''}>± Beginn</option></select>
       ${rel ? `<input type="number" data-p="off" value="${esc(String(x.off))}" step="5" min="-720" max="720" aria-label="Minuten relativ zum Beginn" title="Minuten zum Wettkampfbeginn: −60 = eine Stunde vorher"><small class="pl-calc ${x.t ? '' : 'warn-txt'}">${x.t ? esc(x.t) : 'Beginn?'}</small>`
         : `<input type="time" data-p="t" value="${esc(x.t)}" aria-label="Uhrzeit (leer = ohne)">`}
     </span>
     <input data-p="text" list="dl-plan" value="${esc(x.text)}" placeholder="${x.todo ? 'Was ist zu tun?' : 'Was passiert?'}" aria-label="${x.todo ? 'To-do' : 'Programmpunkt'}" maxlength="300">
-    <select data-p="who" class="pl-who ${x.who ? 'set' : ''}" aria-label="Zuständig">${whoOptions(x.who || '')}</select>
-    <button type="button" class="icon-btn" data-pdel="${i}" aria-label="Entfernen">✕</button></div>`;
+    <select data-p="who" class="pl-who ${x.who ? 'set' : ''} ${x.who === 'me' ? 'me' : ''}" aria-label="Zuständig">${whoOptions(x.who || '')}</select>
+    <button type="button" class="icon-btn pl-del" data-pdel="${i}" aria-label="Entfernen" title="Punkt entfernen">✕</button></div>`;
 }
 // ---------- Zeitplan aus der Ausschreibung: PDF (Link über den Planer-Server oder Datei) wird hier im Browser mit pdf.js gelesen
 let pdfjsLib = null;
@@ -1819,20 +1819,21 @@ function renderTeamLink() {
   const local = S.data.mode === 'cloud' ? '' : '<p class="small warn-txt">Lokale Version: Der Link funktioniert nur auf diesem Mac.</p>';
   const what = 'Ein Link mit Passwort fürs ganze Team: Alle sehen den Ablauf, wählen ihren Namen und haken ihre To-dos ab (direkt zugewiesen oder über die Position). Sichtbar sind nur Namen, Positionen und die Halle – keine Preise, Notizen, Kontaktdaten, Zimmer oder Hotel. Wer was abgehakt hat, siehst nur du im Leitstand.';
   if (!tl) {
-    box.innerHTML = `<p><b>Team-Link</b> <span class="muted small">· aus</span></p><p class="muted small">${what} ${over ? 'Das Event ist vorbei.' : `Schaltet sich am ${esc(L.fmtWd(until))} automatisch ab.`}</p>${local}
-      ${over ? '' : '<div class="btn-row"><button type="button" class="btn ghost sm" data-tl="on">Team-Link freischalten</button></div>'}`;
+    box.innerHTML = `<div class="tl-line"><span><b>Team-Link</b> <span class="muted small">· aus</span></span>${over ? '<span class="muted small">Event ist vorbei</span>' : '<button type="button" class="btn ghost sm" data-tl="on">Freischalten</button>'}</div>
+      <details class="tl-more"><summary>Was sieht das Team?</summary><p class="muted small">${what} ${over ? '' : `Schaltet sich am ${esc(L.fmtWd(until))} automatisch ab.`}</p></details>${local}`;
     return;
   }
   if (over) {
-    box.innerHTML = `<p><b>Team-Link</b> <span class="muted small">· am ${esc(L.fmtWd(until))} abgelaufen</span></p><div class="btn-row"><button type="button" class="link-btn danger-txt" data-tl="off">Link löschen</button></div>`;
+    box.innerHTML = `<div class="tl-line"><span><b>Team-Link</b> <span class="muted small">· am ${esc(L.fmtWd(until))} abgelaufen</span></span><button type="button" class="link-btn danger-txt" data-tl="off">Link löschen</button></div>`;
     return;
   }
-  box.innerHTML = `<p><b>Team-Link</b> <span class="muted small">· an bis ${esc(L.fmtWd(until))}, danach automatisch aus</span></p>${local}
+  box.innerHTML = `<div class="tl-line"><span><b>Team-Link</b> <span class="tl-on">an</span> <span class="muted small">bis ${esc(L.fmtWd(until))}</span></span></div>${local}
     <div class="btn-row"><button type="button" class="btn ghost sm" data-tl="copy" data-link="${esc(origin + '/teilen/team/' + tl.token)}">Link kopieren</button>
       <button type="button" class="btn ghost sm" data-tl="pw">Neues Passwort</button>
       <button type="button" class="link-btn danger-txt" data-tl="off">Ausschalten</button></div>
     ${np ? `<div class="cl-add share-newpw"><input readonly value="${esc(np)}" aria-label="Passwort für den Team-Link"><button type="button" class="btn ghost sm" data-tl="copypw">Passwort kopieren</button></div>
-    <p class="small">Passwort – wird nur jetzt angezeigt. Link und Passwort am besten getrennt schicken.</p>` : ''}`;
+    <p class="small">Passwort – wird nur jetzt angezeigt. Link und Passwort am besten getrennt schicken.</p>` : ''}
+    <details class="tl-more"><summary>Was sieht das Team?</summary><p class="muted small">${what}</p></details>`;
 }
 async function teamLinkAction(e) {
   const b = e.target.closest('[data-tl]'), id = S.mail && S.mail.id;
@@ -1869,18 +1870,22 @@ function renderPlan() {
     const items = S.mail.plan.map((x, i) => [x, i]).filter(([x]) => x.d === d);
     const needStart = items.some(([x]) => isRel(x)) && !ds[d];
     const others = days.filter((x) => x !== d);
-    return `<section class="pd-day ${items.length ? '' : 'empty'}" data-d="${d}">
-      <header class="pd-head">
+    const tplBtn = d === ev.start && tpl.items.length ? `<button type="button" class="link-btn" data-tpl-ins="${d}" title="Punkte aus Einstellungen → Checklisten-Vorlagen → Wettkampftag">Vorlage ${esc(tpl.name)} einfügen (${tpl.items.length})</button>` : '';
+    if (!items.length) {
+      return `<section class="pd-day empty" data-d="${d}"><header class="pd-head">
         <span class="pd-title"><b>${esc(L.fmtWd(d))}</b> <small class="muted">${esc(planDayLabel(ev, d))}</small></span>
+        ${tplBtn}<button type="button" class="link-btn" data-add="${d}">+ Punkt</button></header></section>`;
+    }
+    return `<section class="pd-day" data-d="${d}">
+      <header class="pd-head">
+        <span class="pd-title"><b>${esc(L.fmtWd(d))}</b> <small class="muted">${esc(planDayLabel(ev, d))} · ${items.length} ${items.length === 1 ? 'Punkt' : 'Punkte'}</small></span>
         <label class="pd-start ${needStart ? 'need' : ''}" title="Wettkampfbeginn – Bezug für Zeiten „± Beginn“">Beginn <input type="time" data-ds="${d}" value="${esc(ds[d] || '')}"></label>
-        <span class="pd-tools">
-          ${d === ev.start && tpl.items.length ? `<button type="button" class="btn ghost sm" data-tpl-ins="${d}" title="Punkte aus Einstellungen → Checklisten-Vorlagen → Wettkampftag">Vorlage ${esc(tpl.name)} einfügen (${tpl.items.length})</button>` : ''}
-          ${items.length && others.length ? `<select class="pd-copy" data-copy="${d}" aria-label="Tag kopieren"><option value="">Tag kopieren nach …</option>${others.map((x) => `<option value="${x}">${esc(L.fmtWd(x))}</option>`).join('')}</select>` : ''}
-          <button type="button" class="btn ghost sm" data-add="${d}">+ Punkt</button>
-        </span>
       </header>
       ${needStart ? '<p class="small warn-txt pd-note">Beginn eintragen – dann stehen die Zeiten „± Beginn“ fest.</p>' : ''}
-      ${items.map(([x, i]) => planRow(x, i)).join('')}
+      <div class="pd-list">${items.map(([x, i]) => planRow(x, i)).join('')}</div>
+      <footer class="pd-foot"><button type="button" class="pd-add" data-add="${d}">+ Punkt</button>
+        ${tplBtn}
+        ${others.length ? `<select class="pd-copy" data-copy="${d}" aria-label="Tag kopieren"><option value="">Tag kopieren nach …</option>${others.map((x) => `<option value="${x}">${esc(L.fmtWd(x))}</option>`).join('')}</select>` : ''}</footer>
     </section>`;
   }).join('');
 }
