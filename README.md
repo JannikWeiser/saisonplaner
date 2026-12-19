@@ -171,6 +171,10 @@ Einstellungen → Darstellung: Automatisch (wie das System), Hell oder Dunkel �
 ## Tagesansicht (Event-Tag)
 In der Woche hat jedes Event den Knopf „Tagesansicht“; läuft ein Event heute, steht oben ein Hinweis „Heute: …“. Die Ansicht zeigt für einen Tag: Zeit, Halle und Hotel mit Navigation, Ordner und Dokumente, den Ablauf aus „Team & Nachrichten“, das Team an diesem Tag mit Anrufen/Mail (Telefon aus der Personenliste), offene To-dos zum Abhaken, Material und Notizen. Oben lassen sich die Tage (Anreise, Aufbau, Wettkampf) wechseln; am Event-Tag ist automatisch „heute“ gewählt.
 
+## Hilfe-Modus
+
+Das **„?“** oben rechts (und in jedem Fenster, Taste **?**) schaltet den Hilfe-Modus ein. Knöpfe, die nicht selbsterklärend sind, werden markiert; ein Tipp darauf zeigt eine kurze Erklärung, statt die Aktion auszulösen. Alle anderen Knöpfe funktionieren normal. Beenden mit „Beenden“, „?“ oder Esc. Die Texte stehen in `public/help.js`; der Test prüft, dass jede Erklärung zu einem vorhandenen Knopf gehört.
+
 ## Wettkampftag: Ablauf, To-dos und Tagesübersicht
 - **Ablauf pro Tag** (Event → Team & Nachrichten → Ablauf): Jeder Tag hat einen **Beginn** (Wettkampfbeginn) und Punkte. **◷ Programmpunkte** (z. B. 09:00 Halle offen) landen wie bisher über {ablauf} in WhatsApp und Mails. **☐ To-dos** (z. B. Funkgeräte verteilen) sind zum Abhaken und gehen nie in Mails, Einladungen, Druck oder Kalender.
 - **Zeiten** fest (08:00), „± Beginn“ in Minuten (−60 = eine Stunde vor dem Beginn; verschiebt sich der Beginn, wandern sie mit) oder ohne Uhrzeit.
