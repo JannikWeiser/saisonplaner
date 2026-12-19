@@ -86,7 +86,7 @@ const team = [
   assert.strictEqual(r.j.me, null);
   assert.deepStrictEqual(r.j.members.map((m) => Object.keys(m).sort().join()), ['id,name,pos', 'id,name,pos', 'id,name,pos'], 'Team nur mit Name und Position');
   for (const bad of ['4321', 'GEHEIMNOTIZ', 'GEHEIMHOTEL', '0170-GEHEIM', 'example.org', 'GEHEIMAUFGABE', '"EZ"', '"by"', 'salt', 'hash', 'richtig-geheim-1'])
-    assert.ok(!r.t.includes(bad), 'Team-Ansicht enthält nicht: ' + bad);
+    assert.ok(!r.t.replace(JSON.stringify(session), '""').includes(bad), 'Team-Ansicht enthält nicht: ' + bad); // Sitzungs-Token (Zeitstempel + Signatur) ausgenommen: Zufallstreffer bei Ziffern
   assert.strictEqual(r.j.venue.name, 'Kletterhalle');
   assert.deepStrictEqual(r.j.plan.map((x) => x.text), ['Halle offen', 'Funk', 'Kamera', 'Ohne Zuständige'], 'ganzer Ablauf, sortiert');
   assert.deepStrictEqual(r.j.days, [{ d: today, start: '09:00' }]);

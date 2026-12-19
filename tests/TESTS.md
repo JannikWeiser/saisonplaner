@@ -50,6 +50,7 @@ Sie laufen **automatisch vor jedem Deploy** (`cd worker && npm run deploy`). Sch
 
 | Datum | Test | Änderung | Grund |
 |---|---|---|---|
+| 19.12.2026 | `teamlink.test.js` (präzisiert) | Suche nach verbotenen Werten (z. B. Tagessatz „4321“) nimmt nur das Sitzungs-Token aus, dessen Zeitstempel in Millisekunden die Ziffern zufällig enthalten kann (Fehlalarm vor dem Deploy, ca. 1 von 1000 Läufen); alle anderen Inhalte werden weiter geprüft, keine Erwartung gelockert | Fehlalarm beim Deploy der Disziplin-Punkte |
 | 19.12.2026 | `rounds.test.js` (neu) | neuer Test, keine bestehende Erwartung geändert (Vorbelegung bewusst nicht in gespeicherte Einstellungen, damit `dayplan.test.js` unverändert gilt) | Ergebnislisten nach jeder Runde, Standardpunkte je Disziplin |
 | 19.12.2026 | `plannotes.test.js` (neu) | neuer Test, keine bestehende Erwartung geändert | Kommentare zu Ablauf-Punkten (Team kann zu eigenen Punkten schreiben) |
 | 19.12.2026 | `dayplan-me.test.js` (neu) | neuer Test, keine bestehende Erwartung geändert | „Ich“ als Zuständige im Ablauf |
