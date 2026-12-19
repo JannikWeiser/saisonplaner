@@ -1586,6 +1586,8 @@ async function routeKm(home, to, store) {
 }
 
 async function readJson(request) {
+  // Zu große Anfragen gar nicht erst einlesen (Team-Seite ist öffentlich erreichbar)
+  if (Number(request.headers.get('content-length') || 0) > 2e6) throw new Error('Anfrage zu groß');
   const t = await request.text();
   if (t.length > 2e6) throw new Error('Anfrage zu groß');
   const v = t ? JSON.parse(t) : {};

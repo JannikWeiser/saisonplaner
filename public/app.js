@@ -349,8 +349,7 @@ async function copyDayText() {
   const ev = findEvent(S.dayEv); if (!ev) return;
   const link = L.teamLinkActive(ev) && (S.data.shareOrigin || S.data.mode !== 'cloud') ? (S.data.shareOrigin || location.origin) + '/teilen/team/' + ev.teamLink.token : '';
   const text = L.planDayText(ev, S.dayDate, link, L.meLabel(ev, S.data.settings));
-  try { await navigator.clipboard.writeText(text); }
-  catch { const t = document.createElement('textarea'); t.value = text; document.body.append(t); t.select(); document.execCommand('copy'); t.remove(); }
+  try { await copyText(text); } catch { toast('Kopieren nicht möglich', true); return; }
   toast(link ? 'Text mit Team-Link kopiert – das Passwort schickst du separat' : 'Text kopiert – z. B. in WhatsApp einfügen');
 }
 /** Tag als A4-Ausdruck: eigener Druckbereich, der Rest der Seite wird beim Drucken ausgeblendet. */
@@ -558,9 +557,9 @@ function renderList() {
       <td class="date">${dateTxt}</td>
       <td><div class="ev-name">${esc(ev.name)}${safeUrl(ev.vlLink) ? ` <a class="vl-link" href="${esc(ev.vlLink)}" target="_blank" rel="noopener noreferrer" title="In Vertical Life öffnen">VL ↗</a>` : ''}${isHttps(ev.docs && ev.docs.folder) ? ` <a class="vl-link" href="${esc(ev.docs.folder.trim())}" target="_blank" rel="noopener noreferrer" title="Ordner öffnen">${folderName(ev.docs.folder)} ↗</a>` : ''}</div><div class="sub">${esc(ev.location)}${ev.contact.name ? ' · ' + esc(ev.contact.name) : ''}</div></td>
       <td>${active ? esc(L.roleName(ev, st)) || '<span class="muted">–</span>' : ''}</td>
-      <td><select class="inline s-${ev.status}" data-field="status">${options({ zusage: 'Zusage', angefragt: 'Angefragt', info: 'Kalenderinfo' }, ev.status)}</select></td>
+      <td><select class="inline s-${ev.status}" data-field="status" aria-label="Status ${esc(ev.name)}">${options({ zusage: 'Zusage', angefragt: 'Angefragt', info: 'Kalenderinfo' }, ev.status)}</select></td>
       <td>${active ? `<select class="inline h-${ev.hotel.status}" data-field="hotel" aria-label="Hotel">${options(HOTEL_SHORT, ev.hotel.status)}</select>` : ''}</td>
-      <td>${ev.status === 'zusage' ? `<select class="inline i-${ev.invoice}${ev.invoice === 'offen' && L.lastDay(ev) >= today ? '-later' : ''}" data-field="invoice">${options({ offen: 'Offen', gestellt: 'Gestellt', bezahlt: 'Bezahlt' }, ev.invoice)}</select>` : ''}</td>
+      <td>${ev.status === 'zusage' ? `<select class="inline i-${ev.invoice}${ev.invoice === 'offen' && L.lastDay(ev) >= today ? '-later' : ''}" data-field="invoice" aria-label="Rechnung ${esc(ev.name)}">${options({ offen: 'Offen', gestellt: 'Gestellt', bezahlt: 'Bezahlt' }, ev.invoice)}</select>` : ''}</td>
       <td class="num priv">${active ? (m.roleMissing && !m.rateOverridden ? '<span class="muted">–</span>' : L.euro(m.total)) : ''}</td>
       <td>${todoTags(ev)}</td></tr>`;
   }
@@ -821,7 +820,7 @@ async function feedAction(e) {
   const b = e.target.closest('[data-feed-on],[data-feed-new],[data-feed-off],[data-copy],#feed-done');
   if (!b) return;
   if (b.id === 'feed-done') { S.feedSecret = null; renderFeeds(); return; }
-  if (b.dataset.copy) { try { await navigator.clipboard.writeText(b.dataset.copy); toast('Kopiert'); } catch { toast('Kopieren nicht möglich – bitte markieren', true); } return; }
+  if (b.dataset.copy) { try { await copyText(b.dataset.copy); toast('Kopiert'); } catch { toast('Kopieren nicht möglich – bitte markieren', true); } return; }
   const v = b.dataset.feedOn || b.dataset.feedNew || b.dataset.feedOff;
   try {
     if (b.dataset.feedOff) {
@@ -844,8 +843,8 @@ function roleRow(r) {
     ? `<input data-k="name" value="${esc(r.name)}" maxlength="60" placeholder="Name der Rolle" aria-label="Name der Rolle">`
     : esc(r.name);
   return `<tr data-role-row="${r.id}" ${r.custom ? 'data-custom' : ''}><td>${name}</td>
-      <td><span class="euro-input"><input type="number" min="0" step="1" data-role="${r.id}" data-k="rate" value="${r.rate}"><i>€</i></span></td>
-      <td><span class="euro-input"><input type="number" min="0" step="1" data-role="${r.id}" data-k="aufbauRate" value="${r.aufbauRate}"><i>€</i></span></td>
+      <td><span class="euro-input"><input type="number" min="0" step="1" data-role="${r.id}" data-k="rate" value="${r.rate}" aria-label="Tagessatz ${esc(r.name || 'neue Rolle')}"><i>€</i></span></td>
+      <td><span class="euro-input"><input type="number" min="0" step="1" data-role="${r.id}" data-k="aufbauRate" value="${r.aufbauRate}" aria-label="Aufbautag ${esc(r.name || 'neue Rolle')}"><i>€</i></span></td>
       <td>${r.custom ? `<button type="button" class="icon-btn" data-role-del="${r.id}" title="Rolle löschen" aria-label="Rolle löschen">✕</button>` : ''}</td></tr>`;
 }
 function renderRoleTable(roles) {
@@ -1027,10 +1026,7 @@ function overdueCount() {
 /** Kopiert die Zeile für die Einsatzübersicht in die Zwischenablage. */
 async function copyReportRow(ev) {
   const text = L.reportTsv(L.reportRow(ev, S.data.settings));
-  try { await navigator.clipboard.writeText(text); }
-  catch {
-    const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
-  }
+  try { await copyText(text); } catch { toast('Kopieren nicht möglich', true); return; }
   toast('Zeile kopiert – in deinem Blatt in Spalte A der ersten freien Zeile einfügen');
 }
 async function setReportDone(evId, done) {
@@ -1446,7 +1442,7 @@ async function guestAction(e) {
       await guestTodoAction({ op: b.dataset.t, id: tid }); return;
     } else if (b.dataset.g === 'copy' || b.dataset.g === 'copypw') {
       const v = b.dataset.g === 'copy' ? b.dataset.link : b.previousElementSibling.value;
-      try { await navigator.clipboard.writeText(v); } catch { const t = document.createElement('textarea'); t.value = v; document.body.append(t); t.select(); document.execCommand('copy'); t.remove(); }
+      try { await copyText(v); } catch { toast('Kopieren nicht möglich', true); return; }
       toast(b.dataset.g === 'copy' ? 'Link kopiert – das Passwort schickst du am besten getrennt' : 'Passwort kopiert');
       return;
     } else if (b.dataset.g === 'hotel') {
@@ -1886,7 +1882,7 @@ async function teamLinkAction(e) {
   try {
     if (k === 'copy' || k === 'copypw') {
       const v = k === 'copy' ? b.dataset.link : b.previousElementSibling.value;
-      try { await navigator.clipboard.writeText(v); } catch { const t = document.createElement('textarea'); t.value = v; document.body.append(t); t.select(); document.execCommand('copy'); t.remove(); }
+      try { await copyText(v); } catch { toast('Kopieren nicht möglich', true); return; }
       toast(k === 'copy' ? 'Link kopiert – das Passwort schickst du am besten getrennt' : 'Passwort kopiert');
       return;
     }
@@ -2017,10 +2013,20 @@ async function saveMailNow() {
     renderMailSummary();
   } catch (err) { $('#mail-saved').textContent = 'Nicht gespeichert'; toast(err.message, true); }
 }
+/** Text in die Zwischenablage; wenn der Browser die Zwischenablage verweigert (z. B. Safari), über eine Textauswahl. Wirft, wenn beides scheitert. */
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return; } catch { /* Ausweichweg unten */ }
+  const t = document.createElement('textarea');
+  t.value = text; t.className = 'copy-buffer';
+  document.body.append(t); t.select(); t.setSelectionRange(0, text.length); // iOS braucht die Auswahl ausdrücklich
+  const ok = document.execCommand('copy'); t.remove();
+  if (!ok) throw new Error('Kopieren nicht möglich');
+}
+/** Mail mit Tabellen (HTML) kopieren; sonst als reiner Text. */
 async function copyRich(html, text) {
   try {
     await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([html], { type: 'text/html' }), 'text/plain': new Blob([text], { type: 'text/plain' }) })]);
-  } catch { await navigator.clipboard.writeText(text); }
+  } catch { await copyText(text); }
 }
 function wireMailDialog() {
   $('#ev-mail-open').onclick = () => openTeam(S.form.id);
@@ -2151,12 +2157,12 @@ function wireMailDialog() {
     const r = S.mail.out, bad = r.warnings.filter((w) => w.level === 'danger');
     if (bad.length && !confirm(`Noch ${bad.length} wichtige(r) Hinweis(e):\n${bad.map((w) => '• ' + w.text).join('\n')}\n\nTrotzdem kopieren?`)) return;
     try {
-      if (r.channel === 'whatsapp') { await navigator.clipboard.writeText(r.text); toast('Text kopiert – in WhatsApp einfügen'); }
+      if (r.channel === 'whatsapp') { await copyText(r.text); toast('Text kopiert – in WhatsApp einfügen'); }
       else { await copyRich(r.html, r.text); toast('Mail kopiert – in Outlook/Gmail einfügen (Tabellen bleiben erhalten)'); }
     } catch { toast('Kopieren nicht möglich', true); }
   };
-  $('#mail-copy-subj').onclick = async () => { try { await navigator.clipboard.writeText(S.mail.out.subject); toast('Betreff kopiert'); } catch { toast('Kopieren nicht möglich', true); } };
-  $('#mail-copy-to').onclick = async () => { try { await navigator.clipboard.writeText(S.mail.out.recipients.join('; ')); toast(`${S.mail.out.recipients.length} Adressen kopiert (für BCC)`); } catch { toast('Kopieren nicht möglich', true); } };
+  $('#mail-copy-subj').onclick = async () => { try { await copyText(S.mail.out.subject); toast('Betreff kopiert'); } catch { toast('Kopieren nicht möglich', true); } };
+  $('#mail-copy-to').onclick = async () => { try { await copyText(S.mail.out.recipients.join('; ')); toast(`${S.mail.out.recipients.length} Adressen kopiert (für BCC)`); } catch { toast('Kopieren nicht möglich', true); } };
 }
 
 // ---------- Reiter „Team“: anstehende Einsätze, Personen, Vorlagen
@@ -2287,15 +2293,15 @@ function renderMaterialSettings() {
   const st = S.data.settings, mats = st.materials || [];
   $('#mat-buffer').value = st.materialBuffer ?? 1;
   $('#mat-table').innerHTML = mats.length ? '<thead><tr><th>Material</th><th>Anzahl</th><th></th></tr></thead><tbody>' + mats.map((m) => `<tr data-mid="${m.id}">
-    <td><input data-k="name" value="${esc(m.name)}" maxlength="100"></td><td><input type="number" min="1" max="999" data-k="qty" value="${m.qty}"></td>
+    <td><input data-k="name" value="${esc(m.name)}" maxlength="100" aria-label="Material"></td><td><input type="number" min="1" max="999" data-k="qty" value="${m.qty}" aria-label="Anzahl ${esc(m.name)}"></td>
     <td><button type="button" class="link-btn danger-txt" data-del="${m.id}">Löschen</button></td></tr>`).join('') + '</tbody>'
     : '<tbody><tr><td class="muted small">Noch kein Material angelegt.</td></tr></tbody>';
   const loans = st.loans || [];
   $('#loan-add').hidden = !mats.length;
   $('#loan-table').innerHTML = loans.length ? '<thead><tr><th>Material</th><th>Anzahl</th><th>An wen</th><th>Von</th><th>Bis</th><th>Zurück</th><th></th></tr></thead><tbody>' + loans.map((l) => `<tr data-lid="${l.id}">
     <td><select data-k="mid">${mats.map((m) => `<option value="${m.id}" ${m.id === l.mid ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></td>
-    <td><input type="number" min="1" max="999" data-k="qty" value="${l.qty}"></td><td><input data-k="to" value="${esc(l.to)}" maxlength="200" placeholder="z. B. LV Bayern"></td>
-    <td><input type="date" data-k="start" value="${l.start}"></td><td><input type="date" data-k="end" value="${l.end}"></td>
+    <td><input type="number" min="1" max="999" data-k="qty" value="${l.qty}" aria-label="Anzahl"></td><td><input data-k="to" value="${esc(l.to)}" maxlength="200" placeholder="z. B. LV Bayern" aria-label="An wen"></td>
+    <td><input type="date" data-k="start" value="${l.start}" aria-label="Von"></td><td><input type="date" data-k="end" value="${l.end}" aria-label="Bis"></td>
     <td><input type="checkbox" data-k="back" ${l.back ? 'checked' : ''}></td>
     <td><button type="button" class="link-btn danger-txt" data-ldel="${l.id}">Löschen</button></td></tr>`).join('') + '</tbody>'
     : `<tbody><tr><td class="muted small">${mats.length ? 'Nichts verliehen.' : 'Erst Material anlegen.'}</td></tr></tbody>`;
@@ -2340,7 +2346,7 @@ function renderEventMaterial() {
     const u = use.get(m.id);
     return `<tr class="${u ? 'on' : ''}" data-mid="${m.id}"><td><input type="checkbox" data-k="use" ${u ? 'checked' : ''} aria-label="${esc(m.name)} mitnehmen"></td>
       <td>${esc(m.name)} <span class="muted small">(${m.qty} vorhanden)</span></td>
-      <td>${u ? `<input type="number" min="1" max="999" data-k="qty" value="${u.qty}">` : ''}</td>
+      <td>${u ? `<input type="number" min="1" max="999" data-k="qty" value="${u.qty}" aria-label="Anzahl ${esc(m.name)}">` : ''}</td>
       <td>${u ? `<input type="checkbox" data-k="packed" ${u.packed ? 'checked' : ''} aria-label="eingepackt">` : ''}</td>
       <td>${u ? `<input type="checkbox" data-k="back" ${u.back ? 'checked' : ''} aria-label="zurück">` : ''}</td></tr>`;
   }).join('')}</tbody></table>

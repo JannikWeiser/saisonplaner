@@ -4,7 +4,7 @@ html, body { margin: 0; }
 body { font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; color: #121521; font-size: 8pt; }
 .page { break-after: page; }
 .page:last-child { break-after: auto; }
-.ph { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 2px solid #4f46e5; padding-bottom: 2mm; margin-bottom: 2mm; }
+.ph { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 2px solid #0f766e; padding-bottom: 2mm; margin-bottom: 2mm; }
 .ph h1 { margin: 0; font-size: 15pt; letter-spacing: -.01em; }
 .ph .meta { color: #5f6676; font-size: 8.5pt; }
 h2 { font-size: 10pt; margin: 5mm 0 2mm; }

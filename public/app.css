@@ -64,7 +64,8 @@ a { color: var(--accent); }
 .topbar {
   position: sticky; top: 0; z-index: 20;
   display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
-  padding: 10px 22px; background: color-mix(in srgb, var(--surface) 88%, transparent);
+  /* Auf sehr breiten Bildschirmen bündig mit dem Inhalt (main, max. 1800px) */
+  padding: 10px max(22px, calc((100% - 1800px) / 2 + 22px)); background: color-mix(in srgb, var(--surface) 88%, transparent);
   backdrop-filter: saturate(1.4) blur(12px); border-bottom: 1px solid var(--border);
 }
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; letter-spacing: -.01em; }
@@ -395,9 +396,6 @@ fieldset.block legend { font-weight: 700; font-size: 13px; padding: 0 6px; }
 .cl-add input { flex: 1; min-width: 160px; height: 36px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); padding: 0 10px; }
 .cl-add input[type=date] { flex: 0 0 auto; min-width: 0; }
 .cl-add input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
-.share-box { margin: 12px 0 6px; padding: 12px 14px; border-radius: var(--radius); background: var(--surface-2); }
-.share-box p { margin: 4px 0; }
-.share-box .cl-add input { background: var(--surface); }
 
 .todo-select { height: 36px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); padding: 0 10px; max-width: 100%; min-width: 280px; }
 .todo-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 12px; }
@@ -430,7 +428,6 @@ fieldset.block legend { font-weight: 700; font-size: 13px; padding: 0 6px; }
 .share-main h2 { font-size: 18px; margin: 0 0 4px; }
 .cl-box { flex: none; width: 18px; height: 18px; border: 1.5px solid var(--border-strong); border-radius: 5px; display: grid; place-items: center; font-size: 12px; font-weight: 700; color: var(--on-status); }
 .cl-item.done .cl-box { background: var(--zusage); border-color: var(--zusage); }
-.share-foot { text-align: center; }
 
 @media (max-width: 700px) {
   .cl-list.edit .cl-item { flex-wrap: wrap; }
@@ -655,7 +652,6 @@ table.season { max-width: 820px; }
 .ms-head { display: flex; align-items: center; justify-content: space-between; }
 .ms-move .icon-btn { width: 28px; height: 28px; }
 .ms-item .field { margin-top: 6px; }
-.mail-type { margin-bottom: 8px; }
 .mail-warn { list-style: none; padding: 0; margin: 0 0 8px; font-size: 13px; }
 .mail-warn li { padding: 4px 8px; border-radius: 8px; margin-bottom: 3px; }
 .mail-warn li.danger { background: var(--danger-soft); color: var(--danger); }
@@ -1182,3 +1178,5 @@ body.help-on main { padding-bottom: 96px; }
 #help-bar .btn { background: #fff; color: var(--accent); border-color: #fff; }
 @media (max-width: 700px) { #help-bar { inset: auto 0 76px; } }
 @media (max-width: 700px) { .plan-top .btn-row { flex-wrap: wrap; justify-content: flex-start; } }
+/* Unsichtbarer Zwischenspeicher fürs Kopieren (Ausweichweg) */
+.copy-buffer { position: fixed; top: 0; left: -9999px; opacity: 0; font-size: 16px; } /* 16px: kein Zoom auf dem iPhone */

@@ -691,7 +691,6 @@
       if (!myName) W('Dein Name für die Zimmerübersicht fehlt (Einstellungen → Deine Angaben)');
     }
     const rooms = withMe.filter((m) => ROOM_TYPES[m.room]);
-    const hotelLine = [h.name, h.address].filter(Boolean);
     const mapsDir = (a, b) => 'https://www.google.com/maps/dir/?api=1&origin=' + encodeURIComponent(a) + '&destination=' + encodeURIComponent(b) + '&travelmode=walking';
 
     for (const m of rooms) {

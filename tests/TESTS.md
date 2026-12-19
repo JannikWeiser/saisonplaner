@@ -51,6 +51,7 @@ Sie laufen **automatisch vor jedem Deploy** (`cd worker && npm run deploy`). Sch
 
 | Datum | Test | Änderung | Grund |
 |---|---|---|---|
+| 19.12.2026 | `limits.test.js` (neu) | Zu große Anfragen (Content-Length über 2 MB) werden mit 400 abgelehnt, ohne den Inhalt einzulesen; normale Anfragen laufen weiter | Gesamt-Review: Härtung der öffentlich erreichbaren Team-Seite |
 | 19.12.2026 | `prepdisc.test.js` (neu) | Vorbereitung je Disziplin: Vorbelegung Bouldern/Lead/Speed am Vorabend, nur bei Rollen mit eigener Checkliste, Disziplin aus Feld vor Name, eigene Disziplin-Vorlage ersetzt Vorbelegung, doppelte IDs einmal, Server speichert nur selbst gespeicherte Disziplin-Vorlagen (geleert bleibt leer, unbekannte fallen weg), Zeitangabe „nach jedem Finale“ bleibt erhalten | Entscheidung Inhaber: Vorabend-Punkte je Disziplin |
 | 19.12.2026 | `core.test.js` (Eingabe ergänzt) | Prüft die Rollen-Vorlagen; da sein Test-Event „DM Lead“ heißt, bekäme es jetzt die Lead-Vorabend-Punkte dazu. Die Lead-Vorbereitung wird dort ausdrücklich geleert, damit der Test weiter genau dasselbe prüft (Disziplin-Punkte prüft `prepdisc.test.js`) | Vorbereitung je Disziplin |
 | 19.12.2026 | `rounds.test.js` (geändert + erweitert) | Vorbelegung erweitert: „Uhr prüfen“ vor jeder Runde, „Ergebnisse finalisieren“ nach jedem Finale (nicht nach Quali/Halbfinale), Lead „Topos veröffentlichen (…)“ vor jeder Runde; Erwartungen an Position/Reihenfolge entsprechend angepasst | Entscheidung Inhaber |

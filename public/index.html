@@ -227,8 +227,8 @@
           <label class="check"><input type="checkbox" id="set-cal-info"> Kalenderinfos (als „[Info]“)</label>
           <label class="check"><input type="checkbox" id="set-cal-blocker"> Blocker</label>
           <div class="time-defaults">
-            <span>Einsatztage</span><input type="time" id="set-cal-dayFrom"><span>–</span><input type="time" id="set-cal-dayTo">
-            <span>Anreise am Vortag</span><input type="time" id="set-cal-arrFrom"><span>–</span><input type="time" id="set-cal-arrTo">
+            <span>Einsatztage</span><input type="time" id="set-cal-dayFrom" aria-label="Einsatztage von"><span>–</span><input type="time" id="set-cal-dayTo" aria-label="Einsatztage bis">
+            <span>Anreise am Vortag</span><input type="time" id="set-cal-arrFrom" aria-label="Anreise von"><span>–</span><input type="time" id="set-cal-arrTo" aria-label="Anreise bis">
           </div>
           <p class="muted small">Standardzeiten für den Kalender; im Event pro Tag änderbar.</p>
           <div id="feed-box"></div>
@@ -567,7 +567,7 @@
           <div id="mail-team-pane">
             <div id="mail-team"></div>
             <div class="btn-row"><button type="button" class="btn ghost sm" id="mail-add">+ Person</button>
-              <select id="mail-copyteam" class="sm-select"><option value="">Team aus anderem Event übernehmen …</option></select></div>
+              <select id="mail-copyteam" class="sm-select" aria-label="Team aus anderem Event übernehmen"><option value="">Team aus anderem Event übernehmen …</option></select></div>
             <p class="muted small">Aufgabe = was die Person konkret macht (z. B. „Herren-Quali, Boulder 1–3“). Bei Zimmer EZ/DZ An- und Abreise eintragen; die Nächte rechnet der Planer.</p>
           </div>
           <div id="mail-plan-pane" hidden>
