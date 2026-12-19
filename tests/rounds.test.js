@@ -55,6 +55,9 @@ assert.deepStrictEqual([r.plan[0].before, r.plan[0].t, L.planTime(r.plan[0])], [
 assert.deepStrictEqual(r.plan.slice().reverse().sort(L.planSort).map((x) => (x.before ? 'davor' : x.after ? 'danach' : 'Runde')), ['davor', 'Runde', 'danach', 'danach'], 'Sortierung davor → Runde → danach');
 assert.deepStrictEqual(r.plan.slice().sort(L.planSort).map((x) => x.text), r.plan.map((x) => x.text), 'Sortierung behält die Reihenfolge der Vorlage');
 assert.strictEqual(L.addRoundFollowers(r.plan, { role: 'jury', name: 'Lead Cup' }, {}, nid).n, 0, 'davor nie doppelt');
+// Nachträglich ergänzt: neue Danach-Punkte hinter die vorhandenen (Ergebnislisten bleiben vorn)
+const old = L.addRoundFollowers([plan[0]], { role: 'jury', name: 'Lead Cup' }, { 'disc-L': [] }, nid).plan;
+assert.deepStrictEqual(L.addRoundFollowers(old, { role: 'jury', name: 'Lead Cup' }, {}, nid).plan.map((x) => x.text), r.plan.map((x) => x.text), 'gleiche Reihenfolge wie bei neuem Ablauf');
 // Davor/Danach kleben an ihrer Runde, auch wenn zur selben Uhrzeit noch etwas anderes steht
 const mixed = [...r.plan, { id: 'iso', d: '2027-03-06', t: '09:00', text: 'Isoschluss' }].reverse();
 assert.deepStrictEqual(L.planOrder(mixed).map((x) => x.text.split(' ')[0]), ['Isoschluss', 'Startlisten', 'Qualifikation', 'Startlisten', 'Ergebnislisten']);

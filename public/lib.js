@@ -874,12 +874,17 @@
     let n = 0;
     const has = (rel, id, text) => plan.some((y) => y[rel] === id && y.text === text) || out.some((y) => y[rel] === id && y.text === text);
     const make = (x, it, rel) => { n++; return { id: newId(), d: x.d, t: x.t || '', text: it.text, todo: !!it.todo, who: /^ich$/i.test(it.pos || '') ? 'me' : it.pos ? 'pos:' + it.pos : '', [rel]: x.id }; };
+    // Neue Danach-Punkte kommen hinter die schon vorhandenen Danach-Punkte derselben Runde
+    let wait = null;
+    const flush = () => { if (wait) out.push(...wait.items); wait = null; };
     for (const x of plan) {
+      if (wait && x.after !== wait.id) flush();
       const go = (pre.length || post.length) && isRound(x) && (!roundIds || roundIds.includes(x.id));
       if (go) for (const it of pre) if (!has('before', x.id, it.text)) out.push(make(x, it, 'before'));
       out.push(x);
-      if (go) for (const it of post) if (!has('after', x.id, it.text)) out.push(make(x, it, 'after'));
+      if (go) wait = { id: x.id, items: post.filter((it) => !has('after', x.id, it.text)).map((it) => make(x, it, 'after')) };
     }
+    flush();
     return { plan: out, n };
   }
   function planDayItems(ev, d) { return planOrder((ev.plan || []).filter((x) => x.d === d && x.text)); }
