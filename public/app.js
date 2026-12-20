@@ -324,7 +324,7 @@ function renderLeitstand() {
     const d = done(x), pd = (ev.planDone || {})[x.id];
     return `<li class="ls-item ${x.todo ? 'todo' : 'prog'} ${d ? 'done' : ''} ${late(x) ? 'late' : ''}">
       ${x.todo ? `<label class="ls-check"><input type="checkbox" data-ls-done="${x.id}" ${d ? 'checked' : ''} aria-label="${esc(x.text)} erledigt"></label>` : '<span class="ls-dot" aria-hidden="true">◷</span>'}
-      <span class="ls-time ${x.after || x.before ? 'after' : ''}">${esc(L.planTime(x))}</span>
+      ${x.t && !x.after && !x.before ? `<button type="button" class="ls-time ls-shift" data-ls-shift="${x.id}" aria-label="Ab ${esc(x.t)} verschieben (Verspätung)">${esc(x.t)}</button>` : `<span class="ls-time ${x.after || x.before ? 'after' : ''}">${esc(L.planTime(x))}</span>`}
       <span class="ls-text"><span class="ls-t">${esc(x.text)}</span>${x.who ? `<small class="ls-who ${x.who === 'me' ? 'me' : ''}">${esc(L.planWho(ev, x.who))}</small>` : ''}${d && pd ? `<small class="ls-meta">✓ ${esc(hmText(pd.at))}${pd.by ? ' · ' + esc(pd.by) : ''}</small>` : late(x) ? '<small class="ls-meta late">überfällig</small>' : ''}
         ${noteBlock(((ev.planNotes || {})[x.id] || []).map((n) => ({ id: n.id, at: n.at, text: n.text, name: n.by === 'me' ? 'Ich' : n.name || 'Team', del: true })), x.id, true)}</span></li>`;
   };
@@ -343,6 +343,49 @@ function renderLeitstand() {
       <div class="ls-chips">${chip('', 'Alle', openOf(''))}${who.map((w) => chip(w.f, w.label, openOf(w.f), w.sub)).join('')}</div>
       <label class="check small"><input type="checkbox" data-ls-open ${onlyOpen ? 'checked' : ''}> Nur offene To-dos</label></section>` : ''}
     <ul class="ls-list card">${shown.map(row).join('') || '<li class="ls-empty muted">Nichts offen für diese Auswahl ✓</li>'}</ul>`}`;
+}
+/** „Ab hier verschieben“: Verspätung (oder früher) für einen Punkt und alle späteren Punkte des Tages. */
+function openShift(id) {
+  const ev = findEvent(S.dayEv); if (!ev) return;
+  const x = L.planDayItems(ev, S.dayDate).find((y) => y.id === id); if (!x) return;
+  S.shift = { ev: ev.id, d: S.dayDate, id };
+  $('#shift-info').textContent = `Ab ${x.t} „${x.text}“ rücken alle späteren Punkte dieses Tages mit. Punkte davor und danach bleiben an ihrer Runde, Häkchen und Kommentare bleiben erhalten.`;
+  $('#shift-min').value = '';
+  shiftPreview();
+  $('#dlg-shift').showModal();
+  if (!isMobile()) $('#shift-min').focus();
+}
+function shiftPreview() {
+  const ev = S.shift && findEvent(S.shift.ev), raw = $('#shift-min').value, min = Number(raw);
+  $$('#shift-quick button').forEach((b) => b.classList.toggle('on', raw !== '' && Number(b.dataset.min) === min));
+  const r = ev && min ? L.planShift(ev.plan, S.shift.d, S.shift.id, min) : null;
+  let text = 'Minuten wählen oder eintragen.';
+  if (min && !r) text = 'So geht es nicht: Eine Uhrzeit würde über Mitternacht rutschen.';
+  else if (r) {
+    const timed = (plan) => L.planDayItems({ plan }, S.shift.d).filter((y) => y.t && !y.after && !y.before);
+    const oldT = new Map(timed(ev.plan).map((y) => [y.id, y.t])), now = timed(r.plan);
+    const first = now.find((y) => y.id === S.shift.id), last = now[now.length - 1];
+    text = `${r.n} ${r.n === 1 ? 'Punkt' : 'Punkte'}: ${oldT.get(first.id)} → ${first.t}${last && last.id !== first.id ? ` … ${oldT.get(last.id)} → ${last.t}` : ''}`;
+  }
+  $('#shift-preview').textContent = text;
+  $('#shift-go').disabled = !r;
+}
+async function doShift(min, undo) {
+  const ev = S.shift && findEvent(S.shift.ev); if (!ev) return;
+  const r = L.planShift(ev.plan, S.shift.d, S.shift.id, min); if (!r) { toast('Verschieben nicht möglich', true); return; }
+  try {
+    const res = await api('PUT', '/api/events/' + ev.id, { plan: r.plan, dayStart: ev.dayStart, baseRev: ev.rev || 0 });
+    setData(res);
+    const back = { ...S.shift }, saved = res.events.find((e) => e.id === ev.id);
+    const msg = undo ? 'Verschiebung rückgängig gemacht'
+      : `${r.n} ${r.n === 1 ? 'Punkt' : 'Punkte'} um ${Math.abs(min)} Min. ${min > 0 ? 'später' : 'früher'}${saved && L.teamLinkActive(saved) ? ' – das Team sieht es im Team-Link' : ''}`;
+    toast(msg, false, undo ? null : { label: 'Rückgängig', fn: () => { S.shift = back; doShift(-min, true); } });
+  } catch (err) {
+    if (err.status !== 409) { toast(err.message, true); return; }
+    // inzwischen woanders geändert: neuen Stand laden, nichts überschreiben
+    try { setData(await api('GET', '/api/data')); } catch { /* Meldung unten reicht */ }
+    toast('Der Ablauf wurde inzwischen woanders geändert – neu geladen. Bitte nochmal verschieben.', true);
+  }
 }
 /** Tag als Text für WhatsApp/Mail, mit Team-Link (ohne Passwort), solange er an ist. */
 async function copyDayText() {
@@ -2879,8 +2922,19 @@ function bind() {
     if (e.target.closest('[data-note-close]')) { S.noteOpen = ''; renderLeitstand(); return; }
     const nd = e.target.closest('[data-note-del]');
     if (nd) { if (confirm('Kommentar löschen?')) lsNote(S.dayEv, { item: nd.dataset.noteItem, op: 'del', note: nd.dataset.noteDel }, nd); return; }
+    const sh = e.target.closest('[data-ls-shift]');
+    if (sh) { openShift(sh.dataset.lsShift); return; }
     if (e.target.closest('[data-ls-text]')) { copyDayText(); return; }
     if (e.target.closest('[data-ls-print]')) printDay();
+  });
+  $('#shift-quick').addEventListener('click', (e) => { const b = e.target.closest('[data-min]'); if (b) { $('#shift-min').value = b.dataset.min; shiftPreview(); } });
+  $('#shift-min').addEventListener('input', shiftPreview);
+  $('#shift-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const min = Number($('#shift-min').value);
+    if (!min) return;
+    $('#dlg-shift').close();
+    doShift(min);
   });
   $('#ls-body').addEventListener('submit', (e) => {
     const f = e.target.closest('[data-note-form]'); if (!f) return;

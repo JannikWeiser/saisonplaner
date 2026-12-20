@@ -43,6 +43,7 @@
     ['#mail-copy-to', 'Empfänger kopieren', 'Kopiert die Mailadressen aller Personen im Team. Ausgegraut: Noch niemand im Team hat eine Mailadresse.'],
     // Tagesübersicht
     ['[data-ls-text]', 'Tag als Text kopieren', 'Kopiert den ganzen Tag mit Uhrzeiten, To-dos und Zuständigen – fertig für WhatsApp oder Mail. Mit Team-Link, solange er an ist, nie mit Passwort.'],
+    ['[data-ls-shift]', 'Ab hier verschieben', 'Uhrzeit antippen, wenn es später (oder früher) wird: Dieser Punkt und alle späteren des Tages rücken um die gewählten Minuten. Mit Rückgängig.'],
     ['[data-ls-print]', 'Tag drucken', 'A4-Ausdruck des Tages: Ablauf mit Zuständigen und das Team nur mit Name und Position.'],
     ['[data-ls-f]', 'Filter nach Person', 'Zeigt nur die Punkte dieser Person oder Position. Die Zahl zeigt die offenen To-dos, ✓ heißt: alles erledigt.'],
     ['[data-note-open]', 'Kommentar', 'Hinweis zu diesem Punkt schreiben. Im Team-Link lesen alle mit; Zuständige können dort auch antworten.'],

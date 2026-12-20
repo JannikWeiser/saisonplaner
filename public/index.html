@@ -656,6 +656,25 @@
       <footer class="dlg-foot"><span class="spacer"></span><button type="button" class="btn ghost" data-close>Schließen</button></footer>
     </form>
   </dialog>
+  <!-- Tagesübersicht: Verspätung ab einem Punkt -->
+  <dialog id="dlg-shift" class="dlg small" aria-labelledby="shift-title">
+    <form id="shift-form" method="dialog">
+      <header class="dlg-head">
+        <h2 id="shift-title">Ab hier verschieben</h2>
+        <button type="button" class="icon-btn" data-close aria-label="Schließen">✕</button>
+      </header>
+      <div class="dlg-body">
+        <p class="small" id="shift-info"></p>
+        <div class="seg shift-seg" id="shift-quick" role="group" aria-label="Minuten wählen">
+          <button type="button" data-min="-15">−15</button><button type="button" data-min="-5">−5</button><button type="button" data-min="5">+5</button><button type="button" data-min="10">+10</button><button type="button" data-min="15">+15</button><button type="button" data-min="30">+30</button><button type="button" data-min="60">+60</button>
+        </div>
+        <label class="field"><span>Minuten (minus = früher)</span><input type="number" id="shift-min" step="5" min="-720" max="720" required></label>
+        <p class="small muted" id="shift-preview" aria-live="polite"></p>
+      </div>
+      <footer class="dlg-foot"><span class="spacer"></span><button type="button" class="btn ghost" data-close>Abbrechen</button><button type="submit" class="btn primary" id="shift-go">Verschieben</button></footer>
+    </form>
+  </dialog>
+
   <dialog id="dlg-pw" class="dlg small">
     <form id="pw-form" method="dialog">
       <header class="dlg-head"><h2>Sicherung entschlüsseln</h2></header>

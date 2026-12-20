@@ -1079,6 +1079,10 @@ body.privat #fs-role:not(.reveal) > legend::after { content: " · Beträge verbo
 .ls-check input { width: 26px; height: 26px; accent-color: var(--zusage); cursor: pointer; }
 .ls-dot { text-align: center; font-size: 16px; }
 .ls-time { font-variant-numeric: tabular-nums; font-weight: 700; }
+/* Uhrzeit antippen = „Ab hier verschieben“ */
+.ls-shift { border: 0; background: none; color: inherit; font: inherit; font-weight: 700; padding: 4px 2px; margin: -4px -2px; cursor: pointer; text-decoration: underline dotted var(--muted); text-underline-offset: 4px; border-radius: var(--radius-sm); }
+.ls-shift:hover { color: var(--accent); text-decoration-color: var(--accent); }
+.shift-seg { margin-bottom: 12px; }
 .ls-text { min-width: 0; }
 .ls-who { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); font-size: 12px; }
 .ls-meta { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }

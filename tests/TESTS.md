@@ -45,6 +45,7 @@ Sie laufen **automatisch vor jedem Deploy** (`cd worker && npm run deploy`). Sch
 | `dayplan.test.js` | Ablauf als Tages-Checkliste: relative Zeiten vom Server berechnet, Zuständige nur aus dem Team oder als Position, Häkchen nur über `/plan-done` (Formular setzt sie nie zurück, rev bleibt, Schreibschutz-Header nötig), Programmpunkte nicht abhakbar, eigene To-dos nie in Einladungen, Officialmail-Ablauf, Druck oder Kalender, Wettkampftag-Vorlage je Rolle |
 | `next.test.js` | „Fürs nächste Jahr“, Frei halten, Zusage-Check |
 | `setup.test.js` | Einrichtung für andere (`npm run setup`): Vorlagen ohne persönliche Werte, echte Konfiguration und `data/` stehen in `.gitignore`, erzeugte Konfiguration erfüllt dieselben Regeln wie die Live-Konfiguration (AUD, genau eine E-Mail, kein Testmodus online, Teilen-Worker ohne Mail), ungültige Eingaben werden abgelehnt |
+| `planshift.test.js` | „Ab hier verschieben“: Punkt und alle späteren des Tages rücken, relative Punkte ändern den Abstand, Davor/Danach bleiben an der Runde, Reihenfolge bleibt, Rückgängig ergibt den alten Stand, nicht über Mitternacht, nicht ab Punkten ohne eigene Uhrzeit, Server übernimmt das Ergebnis |
 | `limits.test.js` | Zu große Anfragen (über 2 MB) werden abgelehnt, ohne den Inhalt einzulesen |
 | `prepdisc.test.js` | Vorbereitung je Disziplin (Vorabend-Punkte Bouldern/Lead/Speed), nur bei Rollen mit eigener Checkliste, Disziplin aus Feld vor Name, geleerte Vorlagen bleiben leer |
 | `roles.test.js` | Eigene Rollen: Säubern, eigene Vorlage, Vergütung, gelöschte Rolle, keine Rollen-ID in Kalender/CSV, im Clon je Person getrennt |
@@ -57,6 +58,7 @@ Sie laufen **automatisch vor jedem Deploy** (`cd worker && npm run deploy`). Sch
 
 | Datum | Test | Änderung | Grund |
 |---|---|---|---|
+| 20.12.2026 | `planshift.test.js` (neu) | neuer Test, keine bestehende Erwartung geändert | Wunsch Inhaber: „Ab hier verschieben“ für Verspätungen am Wettkampftag |
 | 19.12.2026 | `limits.test.js` (neu) | Zu große Anfragen (Content-Length über 2 MB) werden mit 400 abgelehnt, ohne den Inhalt einzulesen; normale Anfragen laufen weiter | Gesamt-Review: Härtung der öffentlich erreichbaren Team-Seite |
 | 19.12.2026 | `prepdisc.test.js` (neu) | Vorbereitung je Disziplin: Vorbelegung Bouldern/Lead/Speed am Vorabend, nur bei Rollen mit eigener Checkliste, Disziplin aus Feld vor Name, eigene Disziplin-Vorlage ersetzt Vorbelegung, doppelte IDs einmal, Server speichert nur selbst gespeicherte Disziplin-Vorlagen (geleert bleibt leer, unbekannte fallen weg), Zeitangabe „nach jedem Finale“ bleibt erhalten | Entscheidung Inhaber: Vorabend-Punkte je Disziplin |
 | 19.12.2026 | `core.test.js` (Eingabe ergänzt) | Prüft die Rollen-Vorlagen; da sein Test-Event „DM Lead“ heißt, bekäme es jetzt die Lead-Vorabend-Punkte dazu. Die Lead-Vorbereitung wird dort ausdrücklich geleert, damit der Test weiter genau dasselbe prüft (Disziplin-Punkte prüft `prepdisc.test.js`) | Vorbereitung je Disziplin |
