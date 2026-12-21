@@ -1,0 +1,141 @@
+# Zeitplanrechner
+
+Eigenständige Browser-App unter **zeitplan.comptools.cloud**: berechnet einen Wettkampf-Zeitplan (Klettern) nach dem **DAV Nationalen Regelwerk Klettern 27.1** und prüft ihn gegen die Regeln. Später Grundlage für einen Showcaller-Modus.
+
+## Grundsätze
+
+- **Speichern:** immer im Browser (`localStorage`, Präfix `zp:`). Wer zusätzlich im Saisonplaner eingetragen ist, speichert automatisch auch dort (siehe unten). Alle anderen: nur im Browser, Weitergabe per Datei. Keine Personendaten, keine Preise.
+- **Netzwerk** nur in `sync.js` und nur zur eigenen Adresse (`/api/…`, gleiche Herkunft, keine Umleitungen). Keine CDNs, keine Schriften von außen.
+- **Strenge CSP** (`default-src 'self'`, ausgeliefert von `worker/src/zeitplan.mjs`): kein Inline-Script, kein `style=`, keine `on…=`-Handler, kein `eval`. Nutzertext wird immer maskiert (`ZP.esc`).
+- **Zugang** nur über Cloudflare Access (Worker prüft das Token).
+- Aussehen wie der Saisonplaner (Design-System Teal, Hell/Dunkel, Systemschrift). Getestet bei 375 px und Desktop; Druck auf A4 schwarz-weiß (nur der berechnete Zeitplan).
+
+## Dateien (`zeitplan/public`)
+
+| Datei | Inhalt |
+|---|---|
+| `index.html` | Seite (nur eigene Skripte/CSS) |
+| `calc.js` | Rechenlogik ohne DOM, UMD: Browser `window.ZP`, Node `require` (Tests) |
+| `app.js` | Oberfläche, Speichern, Export/Import, Kopieren, Drucken |
+| `sync.js` | Verbindung zum Saisonplaner (`window.ZPSync`, UMD; prüft alle Antworten) |
+| `app.css` | Aussehen, Mobil, Druck |
+| `theme.js` | Hell/Dunkel vor dem ersten Zeichnen (`zp:theme`) |
+| `icon.svg` | Symbol |
+
+Tests: `tests/zeitplan.test.js` (läuft mit `node tests/run.js`). Lokal ansehen: `python3 -m http.server 8741` in `zeitplan/public`.
+
+## Bedienung
+
+- Kopfzeile: gespeicherte Zeitpläne wählen, **+ Neu**, **Als Text kopieren**, **Drucken**, **Mehr** (Duplizieren, Exportieren, Importieren, Für den Planer exportieren, Beispiel, Darstellung, Löschen mit Rückfrage).
+- Ein Zeitplan hat **Tage** (Datum, Beginn). Je Tag laufen **Blöcke** nacheinander: **Runden** (Dauer wird berechnet) oder **Programmpunkte** (Text + Dauer, z. B. Technical Meeting, Siegerehrung).
+- Jeder Block kann eine **feste Uhrzeit** haben. Dann zeigt der Rechner die **Lücke** oder **Überschneidung** zum Block davor.
+- Runde aufklappen: Format, Runde, Kategorien mit Starterzahl, Vorgaben (alle änderbar), „Zeiten rund um die Runde“ und **So gerechnet**.
+- Mehrere Kategorien in einer Runde: *gleichzeitig* (eigene Routen/Wände/Bahnen → längste zählt), *nacheinander* (Summe) oder *abwechselnd an einer Wand* (nur World-Series-Finale und Speed-Finale). Ab 3 Kategorien bei „gleichzeitig“: **auf k Bereichen** – die Kategorien laufen in der Reihenfolge der Liste, jede auf dem Bereich, der zuerst frei wird.
+- Beginnen Kategorien zu verschiedenen Zeiten (nacheinander oder auf weniger Bereichen), bekommt jede Kategorie **eigene Besichtigung/Präsentation** direkt vor ihrem Start und **eigene Zeiten für Aufwärmen, Isolation, Routendemo**; dazu eine Zeile „Herren klettert 11:32–12:52“ (auch im Text und im Planer-Export). Lead 4.5 und Jugend 20:00 werden **je Kategorie** geprüft.
+- **Eigene Vorgaben:** „Als meine Vorgabe merken“ speichert die Einstellungen einer Runde (nur Zahlen, keine Namen) für neue Runden mit gleichem Format und gleicher Runde (`zp:vorgaben`, wird wie ein Import geprüft). „Eigene Vorgabe löschen“ → wieder Regelwerk.
+- Rechts (mobil: Reiter „Zeitplan“) die Zeitleiste je Tag mit Unterzeilen und Warnungen.
+
+## Formeln
+
+Alle Zeiten in Minuten; die Dauer einer Runde wird auf ganze Minuten aufgerundet.
+Runde = Besichtigung + Präsentation + Pause nach Präsentation + Kletterteil. Start of Play = Beginn + Besichtigung + Präsentation + Pause.
+
+**Lead** (Anhang A) – Vorgaben: Kletterzeit 6, Wechsel 2, Quali 2 Routen (Flash, Besichtigung 0), Halbfinale/Finale 1 Route (On Sight, Besichtigung 6), Reinigung alle 20 mit 5 min.
+- Dauer je Route = n × (Kletterzeit + Wechsel) + Reinigungen × Reinigungsdauer; Reinigungen = ⌈n / Intervall⌉ − 1, nur bei mehr als 22 Startenden (4.3), in gleichmäßigen Abständen. Die volle Kletterzeit ist ein **Höchstwert** – real meist kürzer.
+- 2 Routen: laufen gleichzeitig, Route 2 versetzt um ⌊n/2⌋ (2.1). Für jede Person wird der Abstand „Ende Versuch Route A → Beginn Route B“ berechnet (Ende = Start + Kletterzeit), auch über das Listenende hinweg.
+- Beispiel: 8 Finalist:innen → 8 × (6 + 2) = 64 min + 6 min Besichtigung.
+
+**Bouldern Intervall** (Anhang C) – DM Quali/Halbfinale 5 min fix, Jugendcup 4 min fix, 15 s Pause.
+- Ablauf: ein Intervall klettern, 15 s Pause, dann ein Intervall Ruhe (r = 1) – in der Zeit klettert schon die nächste Person. Person i ist an Boulder k in Rotation i + (k − 1) × (1 + r) (z. B. Rotation 3: Person 1 an Boulder 2, Person 3 an Boulder 1, Person 2 Pause).
+- Rotationen = n + (B − 1) × (1 + r).
+- Dauer = Rotationen × (Intervall + Pause). Beispiel: n = 20, B = 5, r = 1 → 28 × 5,25 = 147 min.
+
+**Bouldern Finale** – 4 min max, Besichtigung 2 min je Boulder oder 8 min gesamt (4.9).
+- World Series: Besichtigung + B × n × (4 + Wechsel 1); Damen/Herren abwechselnd an derselben Wand: n = alle zusammen. **Planungs-Höchstwert** (Intervalle enden früher, wenn alle fertig sind).
+- Classic: wie Intervall mit 4 min (Höchstwert).
+
+**Bouldern Flash / JAM**
+- Flash, s Sets à B Boulder, **versetzt** (Standard, Regelwerk „zufällig/versetzt“): alle Sets laufen gleichzeitig, Gruppe g beginnt an Set g. Je Set betritt pro Rotation eine Person Boulder 1; nach einem Set mindestens 3 Intervalle Erholung (4.7 C). Wird Rotation für Rotation nachgespielt. Beispiel 40 Personen, 2 × 3 Boulder, 4 min + 15 s → 42 Rotationen ≈ 179 min.
+- Flash **nacheinander** (wählbar): Rotationen ≈ s × (n + B − 1) + 3 × (s − 1) – **Näherung** (bei 40 Personen 87 Rotationen).
+- JAM: Gesamtdauer wird direkt eingegeben.
+
+**Speed** (Anhang B)
+- Quali: Läufe = ⌈Läufe je Person × n / Bahnen⌉ × Zeit pro Lauf (1 min). Je Person ein Lauf auf jeder Bahn (2.2): Speed 2 → 2, Speed 4 → 4 (beim Wechsel der Bahnen wird die Zahl angepasst).
+- Finale: Quote 4–7 → 4, 8–15 → 8, ≥ 16 → 16, nur Speed 4: ≥ 32 → 32 (2.3).
+- Races Speed 2: K.-o., nach dem Halbfinale kleines + großes Finale → 16/8/4 Races bei Quote 16/8/4.
+- Races Speed 4 (wie Abbildung 3/4 im Regelwerk): je Race 4, die besten 2 kommen weiter (je zwei Races speisen eines der nächsten Phase), ein Finallauf → Quote 16: 4 + 2 + 1 = 7, Quote 32: 8 + 4 + 2 + 1 = 15.
+- Dauer = Races × Zeit pro Race + Pause zwischen den Phasen (3 min) + Präsentation. Präsentation (5 + 2 min) standardmäßig **vor den Medal Races** (B 4.5), wählbar „vor dem Halbfinale“ oder „vor Rundenbeginn“. Der Ablauf wird simuliert, um die kürzeste Pause einer Person zwischen zwei Races zu finden. Bei „abwechselnd“ werden die Phasen vom Ende her ausgerichtet, damit alle Medal Races zusammen am Schluss liegen; eine gemeinsame Präsentation.
+
+## Abgeleitete Zeiten je Runde (Unterzeilen)
+
+- Aufwärmbereich öffnet: Start of Play − 90 min (einstellbar)
+- Routendemo spätestens: Start of Play − 60 min (Flash: Lead mit Besichtigung 0, Boulder Flash; nicht beim JAM)
+- Isolationszone schließt: Start of Play − 30 min (abschaltbar, z. B. Flash, Speed)
+- Besichtigung, Präsentation (Finale 5 min) + mindestens 2 min Pause, Start of Play
+- Ergebnis + Einspruchsfrist: 5 min, im Finale 2 min
+
+## Regelprüfungen (orange, mit Fundstelle)
+
+| Prüfung | Stufe | § |
+|---|---|---|
+| Aufwärmbereich öffnet < 60 min vor Start of Play | Fehler | 6.4 A |
+| … < 90 min | Hinweis | 6.4 A |
+| Isolationszone schließt später als 30 min vorher | Fehler | 6.4 B |
+| Pause nach der Präsentation < 2 min | Fehler | 6.4 C |
+| Finale ohne Präsentation | Hinweis | Lead 4.6 / Boulder 4.8 / Speed B 4.5 |
+| < 60 min zwischen Ergebnis (inkl. Einspruchsfrist) und Start der nächsten Runde derselben Kategorie und Disziplin am selben Tag (je Kategorie) | Fehler (Lead), Hinweis (sonst) | Lead 4.5 |
+| Lead, 2 Routen: < 50 min zwischen den Routen | Fehler | Lead 4.4 |
+| Reinigung nach mehr als 22 Startenden | Fehler (> 20: Hinweis) | Lead 4.3 |
+| Lead-Kletterzeit > 6 min | Hinweis | Lead 2.1 |
+| Jugendkategorie (beginnt mit „U“ + Zahl oder enthält „Jugend“) endet nach 20:00 (je Kategorie) | Fehler | 6.5 |
+| Speed: < 5 min Pause einer Person zwischen zwei Races/Läufen | Fehler | Speed B 4.2 C |
+| Speed-Quali: Läufe je Person ≠ Zahl der Bahnen | Hinweis | Speed B 2.2 |
+| Speed-Finale mit weniger als 4 Startenden | Fehler | Speed B 2.3 |
+| Bouldern: Pause nach dem Intervall < 15 s | Hinweis | Boulder 4.4 |
+| Flash mit Sets: < 3 Erholungsintervalle | Fehler | Boulder 4.7 C |
+| Einspruchsfrist kürzer als 5 min (Finale 2 min) | Hinweis | Lead 9.2 / Boulder 9.1 |
+| Feste Uhrzeit überschneidet den Block davor | Fehler | – |
+| Tag geht über Mitternacht | Fehler | – |
+
+## Annahmen (wo das Regelwerk schweigt)
+
+- Lead 4.5 wird ab **Ende der Einspruchsfrist** gemessen (Regelwerk: ab Veröffentlichung der Ergebnisse) – bewusst vorsichtig, weil die Startliste der nächsten Runde erst danach steht (7.5 B).
+- Bei 2 Lead-Routen wird für die 50-min-Prüfung die volle Kletterzeit angesetzt.
+- Flash-Sets laufen nacheinander (Näherung). World-Series- und Classic-Finale sind Höchstwerte.
+- „Ergebnis“ = Ende des Kletterteils; Verarbeitung der Ergebnisse ist nicht eingerechnet.
+
+## Eigenständig und jederzeit entfernbar
+
+Der Rechner ist ein eigenes Produkt: eigener Worker (`zeitplanrechner`, `worker/src/zeitplan.mjs`), eigene Konfiguration (`worker/wrangler.zeitplan.jsonc`, nicht im Repo), eigene Dateien (`zeitplan/`), **keine Datenbank des Planers**, kein Code des Planers. Er funktioniert auch, wenn es den Planer nicht gibt.
+
+Komplett entfernen:
+1. `cd worker && npx wrangler delete -c wrangler.zeitplan.jsonc` (Worker + Adresse zeitplan.comptools.cloud weg)
+2. In Cloudflare Zero Trust die Access-Anwendung „Zeitplanrechner“ löschen
+3. Im Planer die zwei Links „Zeitplan ↗“ (`public/index.html`: `#nav-zeitplan`, `#more-zeitplan`) und den Hilfetext in `public/help.js` entfernen, Planer deployen
+4. Ordner `zeitplan/`, `worker/src/zeitplan.mjs`, `worker/wrangler.zeitplan*.jsonc`, `tests/zeitplan*.test.js` und das Skript `zeitplan:deploy` in `worker/package.json` löschen
+
+Deploy: `cd worker && npm run zeitplan:deploy` (führt vorher alle Tests aus).
+
+## Verbindung zum Saisonplaner (Vorschlag A, entschieden 21.12.2026)
+
+- Beim Start fragt der Rechner `GET /api/me`. Antwort `{ planer: true }` → Saisonplaner-Modus; sonst (oder 404, z. B. lokal) → nur im Browser. Oben steht jeweils: „Im Saisonplaner gespeichert“, „Speichert …“, „Nur lokal gespeichert“ (Server nicht erreichbar, wird erneut versucht) oder „Nur in diesem Browser“.
+- Im Saisonplaner-Modus wird jede Änderung nach 0,8 s hochgeladen (`PUT /api/zeitplaene/<id>` mit `{ zeitplan, eventId, base }`). `base` = Stand, auf dem die Änderung beruht; ist der Server weiter (anderes Gerät) → 409 → Rückfrage „deine Fassung speichern“ oder „andere Fassung laden“.
+- Offline-Änderungen bleiben in `zp:dirty` und gehen beim nächsten Verbinden hoch. `zp:srv` merkt sich den Server-Stand je Zeitplan; was dort gelöscht wurde, verschwindet auch lokal (außer bei eigenen ungespeicherten Änderungen).
+- Feld „Veranstaltung im Saisonplaner“: Auswahl aus `GET /api/events`; die Verknüpfung (`eventId`) wird nicht mit „Exportieren“ weitergegeben, nicht dupliziert und nicht importiert.
+- Link aus dem Planer: `zeitplan.comptools.cloud/#<id>` öffnet genau diesen Zeitplan.
+- Server-Seite noch nicht gebaut. Damit der Rechner entfernbar bleibt: **eigene D1-Datenbank** des Rechners (nicht die des Planers); der Planer liest sie höchstens über eine optionale Bindung – fehlt sie, zeigt er einfach nichts an. Ohne API antwortet `/api/me` mit 404 → „Nur in diesem Browser“.
+
+## Export für den Planer
+
+`ZP.toPlanItems(zeitplan)` → Datei „planer-zeitplan-….json“:
+
+```json
+{ "version": 1, "name": "…", "days": [ { "date": "2027-05-08", "start": "08:00",
+  "items": [ { "t": "08:00", "dur": 30, "text": "Technical Meeting", "fix": true } ] } ] }
+```
+
+Enthält je Tag alle Blöcke und zusätzlich (Dauer 0) „Aufwärmbereich öffnet“, „Routendemo spätestens“ und „Isolationszone schließt“, chronologisch.
+
+## Import
+
+JSON-Datei bis 200 KB; unbekannte Felder fallen weg, Zahlen werden auf erlaubte Bereiche begrenzt, Texte gekürzt, höchstens 7 Tage, 60 Blöcke je Tag, 8 Kategorien je Runde. Ein Import legt immer einen **neuen** Zeitplan an (überschreibt nichts).

@@ -7,6 +7,7 @@ MEINE-INSTALLATION.md
 worker/wrangler.jsonc
 worker/wrangler.teilen.jsonc
 worker/wrangler.clone.jsonc
+worker/wrangler.zeitplan.jsonc
 worker/.dev.vars
 .env
 *.local.*

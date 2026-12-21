@@ -12,7 +12,8 @@
     "clone:einladen": "node setup/clone.mjs einladen",
     "clone:entfernen": "node setup/clone.mjs entfernen",
     "clone:liste": "node setup/clone.mjs liste",
-    "clone:deploy": "node setup/clone.mjs deploy"
+    "clone:deploy": "node setup/clone.mjs deploy",
+    "zeitplan:deploy": "node ../tests/run.js && wrangler deploy -c wrangler.zeitplan.jsonc"
   },
   "devDependencies": {
     "wrangler": "4.171.0"

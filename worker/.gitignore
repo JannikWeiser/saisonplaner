@@ -5,3 +5,4 @@ wrangler.jsonc
 wrangler.teilen.jsonc
 *.local.*
 wrangler.clone.jsonc
+wrangler.zeitplan.jsonc

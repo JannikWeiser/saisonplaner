@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="referrer" content="no-referrer">
+  <title>Zeitplanrechner</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="app.css">
+  <script src="theme.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><img src="icon.svg" alt="" width="26" height="26"><span>Zeitplanrechner</span></div>
+    <label class="sched-pick"><span class="sr-only">Gespeicherter Zeitplan</span><select id="sched-select" aria-label="Gespeicherten Zeitplan öffnen"></select></label>
+    <span class="sync-state" id="sync-state" role="status" aria-live="polite" hidden></span>
+    <div class="top-actions">
+      <button type="button" class="btn ghost" id="btn-new">+ Neu</button>
+      <button type="button" class="btn ghost" id="btn-copy">Als Text kopieren</button>
+      <button type="button" class="btn ghost hide-sm" id="btn-print">Drucken</button>
+      <details class="menu" id="more-menu">
+        <summary class="btn ghost" aria-label="Weitere Aktionen">Mehr ▾</summary>
+        <div class="menu-pop" role="menu">
+          <button type="button" role="menuitem" id="btn-dup">Duplizieren</button>
+          <button type="button" role="menuitem" id="btn-print2" class="show-sm">Drucken</button>
+          <button type="button" role="menuitem" id="btn-export">Exportieren (Datei)</button>
+          <button type="button" role="menuitem" id="btn-import">Importieren (Datei) …</button>
+          <button type="button" role="menuitem" id="btn-planer">Für den Planer exportieren</button>
+          <button type="button" role="menuitem" id="btn-example">Beispiel öffnen</button>
+          <button type="button" role="menuitem" id="btn-theme">Darstellung: automatisch</button>
+          <hr>
+          <button type="button" role="menuitem" id="btn-del" class="danger">Zeitplan löschen …</button>
+        </div>
+      </details>
+      <input type="file" id="file-import" accept=".json,application/json" hidden>
+    </div>
+  </header>
+
+  <nav class="seg view-seg" aria-label="Ansicht">
+    <button type="button" data-view="edit" class="on">Bearbeiten</button>
+    <button type="button" data-view="out">Zeitplan</button>
+  </nav>
+
+  <main class="layout" id="layout" data-view="edit">
+    <section class="col-edit" aria-label="Zeitplan bearbeiten">
+      <div class="card pad name-card">
+        <label class="field wide"><span>Name des Zeitplans</span><input type="text" id="sched-name" maxlength="80" autocomplete="off"></label>
+        <label class="field wide" id="event-field" hidden><span>Veranstaltung im Saisonplaner</span><select id="sched-event"></select></label>
+        <p class="muted small" id="store-note">Wird nur in diesem Browser gespeichert. Zum Weitergeben: Mehr → Exportieren.</p>
+      </div>
+      <div id="days"></div>
+      <button type="button" class="btn ghost add-day" id="btn-add-day">+ Tag hinzufügen</button>
+    </section>
+    <section class="col-out" aria-label="Berechneter Zeitplan">
+      <div class="card pad out-card">
+        <h2 id="out-title" class="out-title">Zeitplan</h2>
+        <div id="out"></div>
+        <p class="muted small out-note">Berechnet nach DAV Nationalem Regelwerk Klettern 27.1. Orange = Regelhinweis. Alle Werte sind Planungswerte – bitte fachlich prüfen.</p>
+      </div>
+    </section>
+  </main>
+
+  <datalist id="dl-items"><option value="Technical Meeting"><option value="Registrierung"><option value="Training"><option value="Mittagspause"><option value="Umbau"><option value="Siegerehrung"><option value="Pause"></datalist>
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="calc.js"></script>
+  <script src="sync.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,27 @@
+// Vorlage für den Zeitplanrechner-Worker (zeitplan.comptools.cloud). Nicht direkt benutzen:
+// Kopie als wrangler.zeitplan.jsonc anlegen und die Platzhalter füllen (diese Datei wird nicht veröffentlicht).
+// Kein Speicher auf dem Server: nur statische Dateien aus ../zeitplan/public, jede Anfrage prüft zuerst Cloudflare Access.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "zeitplanrechner",
+  "main": "src/zeitplan.mjs",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "__ZEITPLAN_HOST__", "custom_domain": true }],
+  "assets": {
+    "directory": "../zeitplan/public",
+    "binding": "ASSETS",
+    "run_worker_first": true,
+    "html_handling": "none"
+  },
+  "vars": {
+    // Aus Cloudflare Access (Zero Trust → Access → Applications → Zeitplanrechner). Leer = alles gesperrt.
+    "ACCESS_TEAM_DOMAIN": "__ACCESS_TEAM_DOMAIN__",
+    "ACCESS_AUD": "__ACCESS_AUD__",
+    // zusätzliche Sperre: nur diese E-Mail-Adressen (Komma-getrennt)
+    "ALLOWED_EMAILS": "__ALLOWED_EMAILS__"
+  },
+  // keine gespeicherten Protokolle (Adressen der Nutzer:innen)
+  "observability": { "enabled": false }
+}
