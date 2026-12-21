@@ -310,11 +310,17 @@ function renderLeitstand() {
   // jetzt / als Nächstes (nur am heutigen Tag)
   const timed = items.filter((x) => x.t && !x.after && !x.before);
   const cur = isToday ? timed.filter((x) => x.t <= now).pop() : null, nxt = isToday ? timed.find((x) => x.t > now && !(x.todo && done(x))) : null;
+  // nächster fester Punkt (Countdown), wenn er nicht ohnehin „als Nächstes“ steht
+  const fixNext = isToday ? timed.find((x) => x.fix && x.t > now && x !== nxt) : null;
+  const curEnd = cur && L.planEnd(cur), curOver = curEnd && curEnd <= now;
+  // Verzug: Punkt jetzt/als Nächstes, sonst der größte Verzug des Tages
+  const shifted = timed.filter((x) => L.planDelay(x));
+  const refD = [nxt, cur].find((x) => x && L.planDelay(x)), delay = refD ? L.planDelay(refD) : shifted.reduce((m, x) => (Math.abs(L.planDelay(x)) > Math.abs(m) ? L.planDelay(x) : m), 0);
   const row = (x) => {
     const d = done(x), pd = (ev.planDone || {})[x.id];
     return `<li class="ls-item ${x.todo ? 'todo' : 'prog'} ${d ? 'done' : ''} ${late(x) ? 'late' : ''}">
       ${x.todo ? `<label class="ls-check"><input type="checkbox" data-ls-done="${x.id}" ${d ? 'checked' : ''} aria-label="${esc(x.text)} erledigt"></label>` : '<span class="ls-dot" aria-hidden="true">◷</span>'}
-      ${x.t && !x.after && !x.before ? `<button type="button" class="ls-time ls-shift" data-ls-shift="${x.id}" aria-label="Ab ${esc(x.t)} verschieben (Verspätung)">${esc(x.t)}</button>` : `<span class="ls-time ${x.after || x.before ? 'after' : ''}">${esc(L.planTime(x))}</span>`}
+      ${x.t && !x.after && !x.before ? `<span class="ls-time-box"><button type="button" class="ls-time ls-shift ${x.fix ? 'fix' : ''}" data-ls-shift="${x.id}" aria-label="${x.fix ? 'Fester Punkt, ' : ''}Ab ${esc(x.t)} verschieben (Verspätung)">${esc(x.t)}</button>${L.planEnd(x) ? `<small class="ls-end">bis ${esc(L.planEnd(x))}</small>` : ''}${x.fix ? '<small class="ls-end ls-fixed">🔒 fest</small>' : ''}${L.planDelay(x) ? `<s class="ls-t0" title="Ursprünglich geplant">${esc(x.t0)}</s>` : ''}</span>` : `<span class="ls-time ${x.after || x.before ? 'after' : ''}">${esc(L.planTime(x))}</span>`}
       <span class="ls-text"><span class="ls-t">${esc(x.text)}</span>${x.who ? `<small class="ls-who ${x.who === 'me' ? 'me' : ''}">${esc(L.planWho(ev, x.who))}</small>` : ''}${d && pd ? `<small class="ls-meta">✓ ${esc(hmText(pd.at))}${pd.by ? ' · ' + esc(pd.by) : ''}</small>` : late(x) ? '<small class="ls-meta late">überfällig</small>' : ''}
         ${noteBlock(((ev.planNotes || {})[x.id] || []).map((n) => ({ id: n.id, at: n.at, text: n.text, name: n.by === 'me' ? 'Ich' : n.name || 'Team', del: true })), x.id, true)}</span></li>`;
   };
@@ -331,7 +337,8 @@ function renderLeitstand() {
     </div>
     ${days.length > 1 ? `<div class="day-chips">${days.map((d) => { const n = (ev.plan || []).filter((x) => x.d === d && x.todo && !done(x)).length; return `<button type="button" class="day-chip ${d === date ? 'on' : ''} ${d === today ? 'today' : ''}" data-ls-day="${d}">${esc(L.fmtWd(d))}<small>${n ? n + ' offen' : (ev.plan || []).some((x) => x.d === d && x.todo) ? 'alles erledigt' : (ev.plan || []).some((x) => x.d === d) ? 'kein To-do' : '–'}</small></button>`; }).join('')}</div>` : ''}
     ${!items.length ? `<div class="card pad empty">Für diesen Tag gibt es noch keinen Ablauf.<div class="btn-row"><button type="button" class="btn primary sm" data-ls-edit>Ablauf anlegen</button></div></div>` : `
-    ${cur || nxt ? `<section class="card pad ls-now">${cur ? `<p><small>Jetzt</small><b>${esc(cur.t)}</b><span>${esc(cur.text)}</span></p>` : ''}${nxt ? `<p><small>Als Nächstes · ${esc(untilText(now, nxt.t))}</small><b>${esc(nxt.t)}</b><span>${esc(nxt.text)}${nxt.who ? `<small class="ls-who">${esc(L.planWho(ev, nxt.who))}</small>` : ''}</span></p>` : ''}</section>` : ''}
+    ${shifted.length ? `<section class="card pad ls-delay ${delay > 0 ? 'late' : delay < 0 ? 'early' : ''}"><p><b>${esc(L.delayText(delay))}</b><span class="muted small">${shifted.length} ${shifted.length === 1 ? 'Punkt' : 'Punkte'} verschoben · durchgestrichen = ursprünglich geplant</span></p><button type="button" class="btn ghost sm" data-ls-rebase>Plan neu festlegen</button></section>` : ''}
+    ${cur || nxt || fixNext ? `<section class="card pad ls-now">${cur ? `<p><small>Jetzt${curEnd ? (curOver ? ` · sollte ${esc(curEnd)} enden` : ` · bis ${esc(curEnd)}, ${esc(untilText(now, curEnd).replace(/^in /, 'noch '))}`) : ''}</small><b>${esc(cur.t)}</b><span>${esc(cur.text)}</span></p>` : ''}${nxt ? `<p><small>Als Nächstes${nxt.fix ? ' · 🔒 fest' : ''} · ${esc(untilText(now, nxt.t))}</small><b>${esc(nxt.t)}</b><span>${esc(nxt.text)}${nxt.who ? `<small class="ls-who">${esc(L.planWho(ev, nxt.who))}</small>` : ''}</span></p>` : ''}${fixNext ? `<p class="ls-fixnext"><small>🔒 Fester Punkt · ${esc(untilText(now, fixNext.t))}</small><b>${esc(fixNext.t)}</b><span>${esc(fixNext.text)}</span></p>` : ''}</section>` : ''}
     ${todos.length ? `<section class="card pad ls-progress"><p><b>${nDone} von ${todos.length}</b> To-dos erledigt${nLate ? ` · <span class="danger-txt">${nLate} überfällig</span>` : ''}</p>
       <progress class="ls-bar" value="${nDone}" max="${todos.length}" aria-label="Erledigt"></progress>
       <div class="ls-chips">${chip('', 'Alle', openOf(''))}${who.map((w) => chip(w.f, w.label, openOf(w.f), w.sub)).join('')}</div>
@@ -343,7 +350,7 @@ function openShift(id) {
   const ev = findEvent(S.dayEv); if (!ev) return;
   const x = L.planDayItems(ev, S.dayDate).find((y) => y.id === id); if (!x) return;
   S.shift = { ev: ev.id, d: S.dayDate, id };
-  $('#shift-info').textContent = `Ab ${x.t} „${x.text}“ rücken alle späteren Punkte dieses Tages mit. Punkte davor und danach bleiben an ihrer Runde, Häkchen und Kommentare bleiben erhalten.`;
+  $('#shift-info').textContent = `Ab ${x.t} „${x.text}“ rücken alle späteren Punkte dieses Tages mit – bis zum nächsten festen Punkt (🔒), der bleibt stehen.${x.fix ? ' Dieser Punkt ist selbst fest und rückt mit, weil du ihn angetippt hast.' : ''} Punkte davor und danach bleiben an ihrer Runde, Häkchen und Kommentare bleiben erhalten.`;
   $('#shift-min').value = '';
   shiftPreview();
   $('#dlg-shift').showModal();
@@ -359,9 +366,13 @@ function shiftPreview() {
     const timed = (plan) => L.planDayItems({ plan }, S.shift.d).filter((y) => y.t && !y.after && !y.before);
     const oldT = new Map(timed(ev.plan).map((y) => [y.id, y.t])), now = timed(r.plan);
     const first = now.find((y) => y.id === S.shift.id), last = now[now.length - 1];
-    text = `${r.n} ${r.n === 1 ? 'Punkt' : 'Punkte'}: ${oldT.get(first.id)} → ${first.t}${last && last.id !== first.id ? ` … ${oldT.get(last.id)} → ${last.t}` : ''}`;
+    const moved = now.filter((y) => oldT.get(y.id) !== y.t), lastM = moved[moved.length - 1];
+    text = `${r.n} ${r.n === 1 ? 'Punkt' : 'Punkte'}: ${oldT.get(first.id)} → ${first.t}${lastM && lastM.id !== first.id ? ` … ${oldT.get(lastM.id)} → ${lastM.t}` : ''}`;
+    if (r.stop) text += `\n🔒 ${r.stop.t} ${r.stop.text} bleibt fest, alles danach auch.`;
+    for (const c of r.clash.slice(0, 3)) text += `\n⚠ ${c.text} ${c.t > r.stop.t ? `beginnt erst ${c.t}` : `endet erst ${c.end}`} – nach dem festen Punkt ${r.stop.t}.`;
   }
   $('#shift-preview').textContent = text;
+  $('#shift-preview').classList.toggle('warn-txt', !!(r && r.clash.length));
   $('#shift-go').disabled = !r;
 }
 async function doShift(min, undo) {
@@ -372,13 +383,24 @@ async function doShift(min, undo) {
     setData(res);
     const back = { ...S.shift }, saved = res.events.find((e) => e.id === ev.id);
     const msg = undo ? 'Verschiebung rückgängig gemacht'
-      : `${r.n} ${r.n === 1 ? 'Punkt' : 'Punkte'} um ${Math.abs(min)} Min. ${min > 0 ? 'später' : 'früher'}${saved && L.teamLinkActive(saved) ? ' – das Team sieht es im Team-Link' : ''}`;
-    toast(msg, false, undo ? null : { label: 'Rückgängig', fn: () => { S.shift = back; doShift(-min, true); } });
+      : `${r.n} ${r.n === 1 ? 'Punkt' : 'Punkte'} um ${Math.abs(min)} Min. ${min > 0 ? 'später' : 'früher'}${r.clash.length ? ` – Achtung: ${r.clash[0].text} überschneidet sich mit dem festen Punkt ${r.stop.t}` : saved && L.teamLinkActive(saved) ? ' – das Team sieht es im Team-Link' : ''}`;
+    toast(msg, !undo && r.clash.length > 0, undo ? null : { label: 'Rückgängig', fn: () => { S.shift = back; doShift(-min, true); } });
   } catch (err) {
     if (err.status !== 409) { toast(err.message, true); return; }
     // inzwischen woanders geändert: neuen Stand laden, nichts überschreiben
     try { setData(await api('GET', '/api/data')); } catch { /* Meldung unten reicht */ }
     toast('Der Ablauf wurde inzwischen woanders geändert – neu geladen. Bitte nochmal verschieben.', true);
+  }
+}
+/** „Plan neu festlegen“: aktuelle Zeiten werden der Plan, der Verzug steht wieder auf null. */
+async function rebaseDay() {
+  const ev = findEvent(S.dayEv); if (!ev) return;
+  if (!confirm('Die jetzigen Uhrzeiten werden der neue Plan. Die durchgestrichenen ursprünglichen Zeiten und die Anzeige „hinter Plan“ verschwinden.')) return;
+  try { setData(await api('PUT', '/api/events/' + ev.id, { plan: L.planRebase(ev.plan, S.dayDate), dayStart: ev.dayStart, baseRev: ev.rev || 0 })); toast('Plan neu festgelegt'); }
+  catch (err) {
+    if (err.status !== 409) { toast(err.message, true); return; }
+    try { setData(await api('GET', '/api/data')); } catch { /* Meldung reicht */ }
+    toast('Der Ablauf wurde inzwischen woanders geändert – neu geladen. Bitte nochmal.', true);
   }
 }
 /** Tag als Text für WhatsApp/Mail, mit Team-Link (ohne Passwort), solange er an ist. */
@@ -1812,6 +1834,8 @@ function planRow(x, i) {
       <select data-p="mode" class="pl-mode" aria-label="Zeitangabe" title="Feste Uhrzeit oder Minuten relativ zum Beginn"><option value="fix">Uhrzeit</option><option value="rel" ${rel ? 'selected' : ''}>± Beginn</option></select>
       ${rel ? `<input type="number" data-p="off" value="${esc(String(x.off))}" step="5" min="-720" max="720" aria-label="Minuten relativ zum Beginn" title="Minuten zum Wettkampfbeginn: −60 = eine Stunde vorher"><small class="pl-calc ${x.t ? '' : 'warn-txt'}">${x.t ? esc(x.t) : 'Beginn?'}</small>`
         : `<input type="time" data-p="t" value="${esc(x.t)}" aria-label="Uhrzeit (leer = ohne)">`}
+      ${x.t ? `<input type="time" data-p="e" class="pl-end ${L.planEnd(x) ? '' : 'empty'}" value="${esc(L.planEnd(x))}" aria-label="bis (Ende, leer = ohne)" title="Ende (bis), z. B. für eine Runde – leer = ohne">
+      <button type="button" class="icon-btn pl-fix" data-fixtg aria-pressed="${x.fix ? 'true' : 'false'}" aria-label="Fester Punkt" title="${x.fix ? 'Fester Punkt: bleibt beim Verschieben stehen – antippen zum Lösen' : 'Als festen Punkt markieren (z. B. Siegerehrung, Livestream): bleibt beim Verschieben stehen'}">${x.fix ? '🔒 fest' : '🔓'}</button>` : ''}
     </span>`}
     <input data-p="text" list="dl-plan" value="${esc(x.text)}" placeholder="${x.todo ? 'Was ist zu tun?' : 'Was passiert?'}" aria-label="${x.todo ? 'To-do' : 'Programmpunkt'}" maxlength="300">
     <select data-p="who" class="pl-who ${x.who ? 'set' : ''} ${x.who === 'me' ? 'me' : ''}" aria-label="Zuständig">${whoOptions(x.who || '')}</select>
@@ -1878,7 +1902,7 @@ function renderSched() {
 function takeSched() {
   let n = 0;
   const ids = [];
-  for (const g of S.sched || []) if (g.target) for (const x of g.items) if (x.on) { const id = rid(); ids.push(id); S.mail.plan.push({ id, d: g.target, t: x.t, text: x.text, todo: false, who: '' }); n++; }
+  for (const g of S.sched || []) if (g.target) for (const x of g.items) if (x.on) { const id = rid(); ids.push(id); const sp = L.schedSplit(x.t, x.text); S.mail.plan.push({ id, d: g.target, t: x.t, text: sp.text, todo: false, who: '', ...(sp.dur ? { dur: sp.dur } : {}) }); n++; }
   if (!n) return;
   sortPlan(); n += addRounds(ids);
   $('#dlg-sched').close();
@@ -2119,9 +2143,13 @@ function wireMailDialog() {
     const x = S.mail.plan[Number(row.dataset.i)];
     if (k === 'mode') {
       if (t.value === 'rel') { const ds = S.mail.dayStart[x.d]; x.off = ds && x.t ? Math.max(-720, Math.min(720, minDiff(ds, x.t))) : 0; } else x.off = null;
-    } else if (k === 'off') x.off = Math.max(-720, Math.min(720, Math.round(Number(t.value) || 0)));
-    else if (k === 't') x.t = L.TIME_RE.test(t.value) ? t.value : '';
-    else if (k === 'who') x.who = t.value;
+      delete x.t0;
+    } else if (k === 'off') { x.off = Math.max(-720, Math.min(720, Math.round(Number(t.value) || 0))); delete x.t0; }
+    else if (k === 't') { x.t = L.TIME_RE.test(t.value) ? t.value : ''; delete x.t0; }
+    else if (k === 'e') {
+      const dur = L.TIME_RE.test(t.value) && x.t ? minDiff(x.t, t.value) : 0;
+      if (dur > 0 && dur <= 720) x.dur = dur; else { delete x.dur; if (t.value) toast('Das Ende muss nach dem Beginn liegen (am selben Tag).', true); }
+    } else if (k === 'who') x.who = t.value;
     renderPlan(); renderMailPreview(); saveMailSoon();
   });
   pl.addEventListener('click', (e) => {
@@ -2132,6 +2160,8 @@ function wireMailDialog() {
       S.mail.plan = S.mail.plan.filter((x) => x !== gone && x.after !== gone.id && x.before !== gone.id);
       renderPlan(); renderMailPreview(); saveMailSoon(); return;
     }
+    const fx = e.target.closest('[data-fixtg]');
+    if (fx) { const x = S.mail.plan[Number(fx.closest('.pl-row').dataset.i)]; if (x.fix) delete x.fix; else x.fix = true; renderPlan(); renderMailPreview(); saveMailSoon(); return; }
     const kind = e.target.closest('[data-kind]');
     if (kind) { const x = S.mail.plan[Number(kind.closest('.pl-row').dataset.i)]; x.todo = !x.todo; if (L.isRound(x)) addRounds([x.id]); renderPlan(); renderMailPreview(); saveMailSoon(); return; }
     const add = e.target.closest('[data-add]');
@@ -2921,6 +2951,7 @@ function bind() {
     const sh = e.target.closest('[data-ls-shift]');
     if (sh) { openShift(sh.dataset.lsShift); return; }
     if (e.target.closest('[data-ls-text]')) { copyDayText(); return; }
+    if (e.target.closest('[data-ls-rebase]')) { rebaseDay(); return; }
     if (e.target.closest('[data-ls-print]')) printDay();
     const shs = e.target.closest('[data-ls-sheets]');
     if (shs) printDay(shs.dataset.lsSheets);

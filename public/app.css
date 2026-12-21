@@ -989,7 +989,7 @@ body.privat #fs-role:not(.reveal) > legend::after { content: " · Beträge verbo
 .pd-copy:hover { border-color: var(--border); }
 
 /* Zeile: ruhig wie eine Liste – Felder zeigen ihren Rahmen erst bei Maus oder Fokus */
-.pd-day .pl-row { grid-template-columns: 30px 182px minmax(0, 1fr) minmax(0, 190px) 28px; gap: 4px 8px; padding: 3px 4px; margin: 0 -4px; border-radius: 8px; border-top: 1px solid var(--border); }
+.pd-day .pl-row { grid-template-columns: 30px 324px minmax(0, 1fr) minmax(0, 190px) 28px; gap: 4px 8px; padding: 3px 4px; margin: 0 -4px; border-radius: 8px; border-top: 1px solid var(--border); }
 .pd-day .pl-row:first-child { border-top: 0; }
 .pd-day .pl-row:hover, .pd-day .pl-row:focus-within { background: var(--surface-2); }
 :is(.pd-day .pl-row, .dtpl-row) :is(input, select) { height: 32px; border-color: transparent; background: transparent; box-shadow: none; }
@@ -1026,13 +1026,14 @@ body.privat #fs-role:not(.reveal) > legend::after { content: " · Beträge verbo
   .plan-top { flex-direction: column; }
   .pd-day { padding: 8px 10px; }
   .pd-day .pl-row { grid-template-columns: 30px auto minmax(0, 1fr) 28px; padding: 6px 4px; }
-  .pd-day .pl-row .pl-time input[type="time"] { width: 86px; flex: none; }
+  .pd-day .pl-row .pl-time input[type="time"] { width: 98px; flex: none; }
+  .pd-day .pl-row .pl-time { flex-wrap: wrap; row-gap: 4px; }
   .pd-day .pl-row .pl-time .pl-mode { font-size: 11.5px; padding: 0 2px; }
   .pd-day .pl-row .pl-kind { grid-column: 1; grid-row: 1; }
   .pd-day .pl-row [data-p="text"] { grid-column: 2 / 4; grid-row: 1; }
   .pd-day .pl-row .pl-del { grid-column: 4; grid-row: 1; }
-  .pd-day .pl-row .pl-time { grid-column: 2; grid-row: 2; }
-  .pd-day .pl-row .pl-who { grid-column: 3 / 5; grid-row: 2; }
+  .pd-day .pl-row .pl-time { grid-column: 2 / 5; grid-row: 2; }
+  .pd-day .pl-row .pl-who { grid-column: 2 / 5; grid-row: 3; justify-self: start; max-width: 100%; }
   .pd-copy { margin-left: 0; }
 }
 
@@ -1083,6 +1084,23 @@ body.privat #fs-role:not(.reveal) > legend::after { content: " · Beträge verbo
 .ls-shift { border: 0; background: none; color: inherit; font: inherit; font-weight: 700; padding: 4px 2px; margin: -4px -2px; cursor: pointer; text-decoration: underline dotted var(--muted); text-underline-offset: 4px; border-radius: var(--radius-sm); }
 .ls-shift:hover { color: var(--accent); text-decoration-color: var(--accent); }
 .shift-seg { margin-bottom: 12px; }
+#shift-preview { white-space: pre-line; }
+.ls-time-box { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; }
+.ls-end, .ls-t0 { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ls-t0 { text-decoration: line-through; }
+.ls-time.fix { color: var(--text); }
+.ls-fixed { color: var(--text); }
+.ls-delay { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.ls-delay p { margin: 0; display: flex; flex-direction: column; gap: 2px; }
+.ls-delay.late b { color: var(--danger); }
+.ls-delay.early b { color: var(--ok); }
+.ls-fixnext b { color: var(--text); }
+.pl-time input[type="time"] { flex: none; width: 98px; padding: 0 4px; }
+.pl-time .pl-end { font-weight: 400; color: var(--muted); }
+.pl-fix { flex: none; min-width: 26px; width: auto; height: 26px; padding: 0 4px; font-size: 12px; opacity: .3; white-space: nowrap; }
+.pl-fix[aria-pressed="true"] { opacity: 1; font-weight: 600; color: var(--accent); background: var(--accent-soft); border-radius: 999px; padding: 0 8px; }
+@media (hover: hover) { .pd-day .pl-row:not(:hover):not(:focus-within) .pl-end.empty { color: transparent; } }
+.pl-row:is(:hover, :focus-within) .pl-fix { opacity: 1; }
 .ls-text { min-width: 0; }
 .ls-who { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); font-size: 12px; }
 .ls-meta { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }

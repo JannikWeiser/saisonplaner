@@ -324,6 +324,11 @@ function cleanPlan(list, dayStart = {}, teamIds = null) {
     if (who) item.who = who;
     if (midOk(x.after)) item.after = x.after;
     else if (midOk(x.before)) item.before = x.before;
+    // fest (bleibt beim Verschieben stehen), Dauer in Minuten (Ende), ursprüngliche Uhrzeit vor dem Verschieben
+    if (x.fix === true) item.fix = true;
+    const du = Math.round(Number(x.dur));
+    if (Number.isFinite(du) && du >= 1 && du <= 720) item.dur = du;
+    if (item.t && TIME_RE.test(x.t0) && x.t0 !== item.t) item.t0 = x.t0;
     return item;
   }).filter((x) => x.d && x.text);
   // „Vor/nach der Runde“: nur an einem vorhandenen Punkt desselben Tags, der selbst keiner ist; Uhrzeit wie die Runde
@@ -333,7 +338,7 @@ function cleanPlan(list, dayStart = {}, teamIds = null) {
     if (!rel) continue;
     const ref = byId.get(x[rel]);
     if (!ref || ref === x || ref.after || ref.before || ref.d !== x.d) { delete x[rel]; continue; }
-    x.t = ref.t; delete x.off;
+    x.t = ref.t; delete x.off; delete x.fix; delete x.dur; delete x.t0;
   }
   return out;
 }
@@ -1363,7 +1368,7 @@ function teamView(ev, settings, member) {
     members: Lib.teamSorted(ev.team).map((m) => ({ id: m.id, name: m.name, pos: m.pos })),
     me: member ? { id: member.id, name: member.name, pos: member.pos } : null,
     days: [...new Set(plan.map((x) => x.d))].map((d) => ({ d, start: ds[d] || '' })),
-    plan: plan.map((x) => ({ id: x.id, d: x.d, t: x.t || '', after: !!x.after, before: !!x.before, text: x.text, todo: !!x.todo, who: Lib.planWho(ev, x.who, Lib.meLabel(ev, settings)),
+    plan: plan.map((x) => ({ id: x.id, d: x.d, t: x.t || '', after: !!x.after, before: !!x.before, fix: !!x.fix, dur: x.dur || 0, t0: x.t0 || '', text: x.text, todo: !!x.todo, who: Lib.planWho(ev, x.who, Lib.meLabel(ev, settings)),
       mine: !!member && Lib.planFor(x, member), done: !!x.todo && Lib.planDone(ev, x.id),
       notes: ((ev.planNotes || {})[x.id] || []).map((n) => ({ id: n.id, at: n.at, text: n.text, name: n.by === 'me' ? Lib.meLabel(ev, settings) : n.name || 'Team',
         own: !!member && n.by === 'p:' + member.id })) })),

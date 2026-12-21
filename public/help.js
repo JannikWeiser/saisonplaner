@@ -44,6 +44,9 @@
     // Tagesübersicht
     ['[data-ls-text]', 'Tag als Text kopieren', 'Kopiert den ganzen Tag mit Uhrzeiten, To-dos und Zuständigen – fertig für WhatsApp oder Mail. Mit Team-Link, solange er an ist, nie mit Passwort.'],
     ['[data-ls-sheets]', 'Je Person drucken', 'Ein Blatt pro Person oder Position: das Programm des Tages und nur die eigenen To-dos (fett). Mit gewähltem Filter oben nur das eine Blatt. Ohne Telefonnummern, Zimmer und Preise.'],
+    ['[data-ls-rebase]', 'Plan neu festlegen', 'Nach dem Verschieben stehen die ursprünglichen Zeiten durchgestrichen daneben und oben „… hinter Plan“. Gilt ab jetzt ein neuer Zeitplan (z. B. nach Jury-Beschluss), machst du die jetzigen Zeiten hier zum Plan.'],
+    ['[data-fixtg]', 'Fester Punkt', 'Schloss antippen: Der Punkt (z. B. Siegerehrung, Livestream) bleibt beim Verschieben stehen, und alles danach auch. Rutscht etwas davor über ihn hinaus, warnt der Planer. In der Tagesübersicht läuft ein Countdown bis zum nächsten festen Punkt.'],
+    ['.pl-end', 'Ende (bis)', 'Wann der Punkt endet, z. B. eine Runde 10:00 bis 13:00. Die Tagesübersicht zeigt dann „noch 25 min“; beim Verschieben rückt das Ende mit. Aus der Ausschreibung wird „bis …“ automatisch übernommen.'],
     ['[data-ls-shift]', 'Ab hier verschieben', 'Uhrzeit antippen, wenn es später (oder früher) wird: Dieser Punkt und alle späteren des Tages rücken um die gewählten Minuten. Mit Rückgängig.'],
     ['[data-ls-print]', 'Tag drucken', 'A4-Ausdruck des Tages: Ablauf mit Zuständigen und das Team nur mit Name und Position.'],
     ['[data-ls-f]', 'Filter nach Person', 'Zeigt nur die Punkte dieser Person oder Position. Die Zahl zeigt die offenen To-dos, ✓ heißt: alles erledigt.'],

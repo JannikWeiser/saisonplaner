@@ -862,33 +862,66 @@
     }
     return out;
   }
-  /** „Ab hier verschieben“: der Punkt fromId und alle späteren Punkte mit Uhrzeit an Tag d um min Minuten (±).
-   *  Relative Punkte („± Beginn“) ändern ihren Abstand, Davor-/Danach-Punkte bleiben an ihrer Runde.
-   *  null, wenn der Punkt keine eigene Uhrzeit hat oder eine Zeit über Mitternacht rutschen würde. */
+  const hmOf = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
+  /** Ende eines Punkts mit Dauer (z. B. Runde 10:00 + 180 → '13:00'), sonst ''. */
+  function planEnd(x) { return x && x.dur && TIME_RE.test(x.t || '') && !x.after && !x.before ? addMinutes(x.t, x.dur) : ''; }
+  /** Verzug eines Punkts in Minuten: aktuelle Uhrzeit minus ursprünglich geplante (t0, gesetzt von „Ab hier verschieben“). */
+  function planDelay(x) { return x && TIME_RE.test(x.t0 || '') && TIME_RE.test(x.t || '') ? hmOf(x.t) - hmOf(x.t0) : 0; }
+  function delayText(m) {
+    m = Math.round(Number(m) || 0);
+    if (!m) return 'im Plan';
+    const a = Math.abs(m), s = a >= 60 ? Math.floor(a / 60) + ' h' + (a % 60 ? ' ' + (a % 60) + ' Min' : '') : a + ' Min';
+    return s + (m > 0 ? ' hinter Plan' : ' vor Plan');
+  }
+  /** „Ab hier verschieben“: der Punkt fromId und alle späteren Punkte mit Uhrzeit an Tag d um min Minuten (±) – bis zum nächsten festen Punkt.
+   *  Feste Punkte (fix) und alles danach bleiben stehen; tippt man einen festen Punkt selbst an, rückt er mit.
+   *  Relative Punkte („± Beginn“) ändern ihren Abstand, Davor-/Danach-Punkte bleiben an ihrer Runde, Dauer bleibt (Ende rückt mit).
+   *  Die ursprüngliche Uhrzeit bleibt als t0 (für „hinter Plan“); zurück auf t0 löscht sie.
+   *  Ergebnis { plan, n, stop, clash }: stop = fester Punkt, an dem es endet; clash = verschobene Punkte, die danach beginnen oder enden.
+   *  null, wenn der Punkt keine eigene Uhrzeit hat oder eine Zeit (auch ein Ende) über Mitternacht rutschen würde. */
   function planShift(plan, d, fromId, min) {
     min = Math.round(Number(min));
     if (!Number.isFinite(min) || !min || Math.abs(min) > 720) return null;
     const day = planOrder((plan || []).filter((x) => x.d === d && x.text));
     const i = day.findIndex((x) => x.id === fromId);
     if (i < 0 || !TIME_RE.test(day[i].t || '') || day[i].after || day[i].before) return null;
-    const ids = new Set(day.slice(i).filter((x) => TIME_RE.test(x.t || '') && !x.after && !x.before).map((x) => x.id));
+    const ids = new Set();
+    let stop = null;
+    for (const x of day.slice(i)) {
+      if (!TIME_RE.test(x.t || '') || x.after || x.before) continue;
+      if (x.fix && x.id !== fromId) { stop = x; break; }
+      ids.add(x.id);
+    }
     for (const x of day) {
       if (!ids.has(x.id)) continue;
-      const v = Number(x.t.slice(0, 2)) * 60 + Number(x.t.slice(3)) + min;
-      if (v < 0 || v > 23 * 60 + 59 || (x.off != null && Math.abs(x.off + min) > 720)) return null;
+      const v = hmOf(x.t) + min;
+      if (v < 0 || v > 23 * 60 + 59 || v + (x.dur || 0) > 23 * 60 + 59 || (x.off != null && Math.abs(x.off + min) > 720)) return null;
     }
     const out = plan.map((x) => {
       if (!ids.has(x.id)) return x;
       const y = { ...x, t: addMinutes(x.t, min) };
       if (x.off != null) y.off = x.off + min;
+      const t0 = TIME_RE.test(x.t0 || '') ? x.t0 : x.t;
+      if (t0 === y.t) delete y.t0; else y.t0 = t0;
       return y;
     });
     const byId = new Map(out.map((x) => [x.id, x]));
     for (const y of out) { const r = y.after || y.before; if (r && ids.has(r)) y.t = byId.get(r).t; }
-    return { plan: out, n: ids.size };
+    const clash = !stop ? [] : out.filter((y) => ids.has(y.id) && (y.t > stop.t || (planEnd(y) || y.t) > stop.t))
+      .map((y) => ({ id: y.id, text: y.text, t: y.t, end: planEnd(y) }));
+    return { plan: out, n: ids.size, stop: stop ? { id: stop.id, t: stop.t, text: stop.text } : null, clash };
+  }
+  /** „Plan neu festlegen“: ursprüngliche Uhrzeiten eines Tages vergessen (aktuelle Zeiten gelten als Plan). */
+  function planRebase(plan, d) { return (plan || []).map((x) => { if (x.d !== d || !x.t0) return x; const y = { ...x }; delete y.t0; return y; }); }
+  /** Ausschreibung: „Qualifikation (bis 14:35)“ → Text ohne Zusatz und Dauer in Minuten (wenn das Ende nach dem Beginn liegt). */
+  function schedSplit(t, text) {
+    const m = String(text || '').match(/^(.*\S)\s*\(bis ([01]\d|2[0-3]):([0-5]\d)\)$/);
+    if (!m || !TIME_RE.test(t || '')) return { text, dur: 0 };
+    const dur = Number(m[2]) * 60 + Number(m[3]) - hmOf(t);
+    return dur > 0 && dur <= 720 ? { text: m[1], dur } : { text, dur: 0 };
   }
   /** Uhrzeit eines Punkts zum Anzeigen: Punkte vor/nach der Runde stehen als „davor“/„danach“ direkt an ihr. */
-  function planTime(x) { return x.before ? 'davor' : x.after ? 'danach' : x.t || '–'; }
+  function planTime(x) { return x.before ? 'davor' : x.after ? 'danach' : x.t ? x.t + (planEnd(x) ? '–' + planEnd(x) : '') : '–'; }
   /** Wettkampfrunde im Ablauf (Programmpunkt, Text beginnt mit der Runde) – z. B. „Qualifikation Damen“, „Finale U17“, nicht „Isoschluss Finale“. */
   const ROUND_RE = /^(beginn |start )?(qualifikation|qualification|quali|halbfinale|semifinale|semi-final|semifinal|finalrunde|finale|final)\b/i;
   const FINAL_RE = /^(beginn |start )?(finalrunde|finale|final)\b/i;
@@ -1343,7 +1376,7 @@ ${team.length ? `<h2>Team</h2><table class="dp-team"><tbody>${team.map((m) => `<
     isActive, firstDay, lastDay, eventDays, roleName, findRole, money, euro, conflicts, worstLevel,
     eventsInYear, sortEvents, weekendKey,
     DEFAULT_CHECKLISTS, CHECKLIST_NAMES, CUSTOM_ROLE_RX, ROLE_MAX, hasTemplate, checklistName, prepTplOf, checklistTemplate, PREP_DISC_DEFAULT, terminOpen, weekendStreak, myRoom, featureOn,
-    planShift, seasonStats, EXTRA_STATUS, cleanExtraIncome, extraIn, MAIL_SECTIONS, TEAM_POSITIONS, MAIL_DEFAULTS, mailSections, mailDefaults, mailRules, officialMail, teamSorted, nights, MSG_DEFAULTS, MSG_VARS, templateMsg, planLines, addMinutes, offText, planSort, planOrder, planTime, ROUND_RE, isRound, planDiscs, DAY_DISC, DAY_DISC_DEFAULT, dayTplOf, dayTplKeys, addRoundFollowers, planDayItems, planWho, planFor, planDone, meLabel, planDayText, planDayPrint, planMatch, planSheetList, planSheetsPrint, pdfLines, parseSchedule, scheduleDays, teamLinkUntil, teamLinkActive,
+    planShift, planEnd, planDelay, delayText, planRebase, schedSplit, seasonStats, EXTRA_STATUS, cleanExtraIncome, extraIn, MAIL_SECTIONS, TEAM_POSITIONS, MAIL_DEFAULTS, mailSections, mailDefaults, mailRules, officialMail, teamSorted, nights, MSG_DEFAULTS, MSG_VARS, templateMsg, planLines, addMinutes, offText, planSort, planOrder, planTime, ROUND_RE, isRound, planDiscs, DAY_DISC, DAY_DISC_DEFAULT, dayTplOf, dayTplKeys, addRoundFollowers, planDayItems, planWho, planFor, planDone, meLabel, planDayText, planDayPrint, planMatch, planSheetList, planSheetsPrint, pdfLines, parseSchedule, scheduleDays, teamLinkUntil, teamLinkActive,
     materialWindow, materialConflicts, eventMaterial, packDue, backDue, invoiceDue, loansDue,
     TIME_RE, CAL_DEFAULTS, calendarDays, venueText, venueMaps, mapsLink,
     REPORT_LEVELS, REPORT_DISCIPLINES, guessLevel, guessDiscipline, reportDate, reportRow, reportTsv, reportDue, checklistOf, dueDate, offsetLabel, checklistRows, checklistSummary,

@@ -79,7 +79,7 @@ function render() {
   $('#list').innerHTML = !items.length ? '<li class="ls-empty muted">Für diesen Tag gibt es noch keinen Ablauf.</li>' : shown.map((p) => `<li class="ls-item ${p.todo ? 'todo' : 'prog'} ${p.done ? 'done' : ''} ${p.mine && late(p) ? 'late' : ''} ${p.mine ? 'mine' : ''}">
       ${p.todo ? (p.mine ? `<label class="ls-check"><input type="checkbox" data-item="${esc(p.id)}" ${p.done ? 'checked' : ''} aria-label="${esc(p.text)} erledigt"></label>`
         : `<span class="ls-dot" aria-label="${p.done ? 'erledigt' : 'offen'}">${p.done ? '✓' : '☐'}</span>`) : '<span class="ls-dot" aria-hidden="true">◷</span>'}
-      <span class="ls-time ${p.after || p.before ? 'after' : ''}">${esc(L.planTime(p))}</span>
+      <span class="ls-time-box"><span class="ls-time ${p.after || p.before ? 'after' : ''} ${p.fix ? 'fix' : ''}">${esc(L.planTime(p))}</span>${p.t0 && p.t0 !== p.t && !p.after && !p.before ? `<s class="ls-t0" title="Ursprünglich geplant">${esc(p.t0)}</s>` : ''}${p.fix ? '<small class="ls-end ls-fixed">🔒 fest</small>' : ''}</span>
       <span class="ls-text"><span class="ls-t">${esc(p.text)}</span>${p.who ? `<small class="ls-who">${esc(p.who)}</small>` : ''}${p.mine && late(p) ? '<small class="ls-meta late">überfällig</small>' : ''}${notes(p)}</span></li>`).join('');
   $('#members').innerHTML = d.members.map((m) => `<li><b>${esc(m.name || '–')}</b>${m.pos ? ` <span class="muted small">${esc(m.pos)}</span>` : ''}</li>`).join('') || '<li class="muted small">Noch niemand eingetragen.</li>';
   $('#stand').textContent = 'Stand ' + nowHm() + ' Uhr';
