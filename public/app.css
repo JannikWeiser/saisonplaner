@@ -1208,3 +1208,4 @@ body.help-on main { padding-bottom: 96px; }
 @media (max-width: 700px) { .plan-top .btn-row { flex-wrap: wrap; justify-content: flex-start; } }
 /* Unsichtbarer Zwischenspeicher fürs Kopieren (Ausweichweg) */
 .copy-buffer { position: fixed; top: 0; left: -9999px; opacity: 0; font-size: 16px; } /* 16px: kein Zoom auf dem iPhone */
+.zp-links { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }

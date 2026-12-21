@@ -43,7 +43,8 @@
     ['#mail-copy-to', 'Empfänger kopieren', 'Kopiert die Mailadressen aller Personen im Team. Ausgegraut: Noch niemand im Team hat eine Mailadresse.'],
     // Tagesübersicht
     ['[data-ls-text]', 'Tag als Text kopieren', 'Kopiert den ganzen Tag mit Uhrzeiten, To-dos und Zuständigen – fertig für WhatsApp oder Mail. Mit Team-Link, solange er an ist, nie mit Passwort.'],
-    ['#nav-zeitplan, #more-zeitplan', 'Zeitplanrechner', 'Öffnet den Zeitplanrechner in einem eigenen Fenster: Runden nach Regelwerk durchrechnen (Lead, Bouldern, Speed), mit Prüfung der Fristen. Er speichert nur auf deinem Gerät, der Planer bleibt unverändert.'],
+    ['#ev-zeitplan', 'Zeitplan', 'Zeitpläne aus dem Zeitplanrechner, die dort mit diesem Event verknüpft sind. Öffnet den Rechner in einem eigenen Fenster. Verknüpfen und Ändern nur im Rechner.'],
+    ['#nav-zeitplan, #more-zeitplan', 'Zeitplanrechner', 'Öffnet den Zeitplanrechner in einem eigenen Fenster: Runden nach Regelwerk durchrechnen (Lead, Bouldern, Speed), mit Prüfung der Fristen. Im Rechner mit einem Event verknüpfte Zeitpläne erscheinen in der Liste und im Event als „⏱ Zeitplan ↗“.'],
     ['[data-ls-sheets]', 'Je Person drucken', 'Ein Blatt pro Person oder Position: das Programm des Tages und nur die eigenen To-dos (fett). Mit gewähltem Filter oben nur das eine Blatt. Ohne Telefonnummern, Zimmer und Preise.'],
     ['[data-ls-rebase]', 'Plan neu festlegen', 'Nach dem Verschieben stehen die ursprünglichen Zeiten durchgestrichen daneben und oben „… hinter Plan“. Gilt ab jetzt ein neuer Zeitplan (z. B. nach Jury-Beschluss), machst du die jetzigen Zeiten hier zum Plan.'],
     ['[data-fixtg]', 'Fester Punkt', 'Schloss antippen: Der Punkt (z. B. Siegerehrung, Livestream) bleibt beim Verschieben stehen, und alles danach auch. Rutscht etwas davor über ihn hinaus, warnt der Planer. In der Tagesübersicht läuft ein Countdown bis zum nächsten festen Punkt.'],

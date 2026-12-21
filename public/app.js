@@ -88,6 +88,31 @@ function restoreDraft() {
   S.formSig = 'wiederhergestellt'; // gilt als ungespeichert → Schließen fragt nach
 }
 
+// ---------- Zeitplanrechner (zeitplan.comptools.cloud): Links zu verknüpften Zeitplänen, nur lesen. Ohne Rechner (lokal, Clon) bleibt alles leer.
+S.zp = { origin: '', byEvent: {} };
+async function loadZeitplanLinks() {
+  try {
+    const res = await fetch('/api/zeitplan-links', { credentials: 'same-origin', redirect: 'manual', cache: 'no-store', headers: { 'X-Planer': '1' } });
+    if (!res.ok || !/json/i.test(res.headers.get('content-type') || '')) return;
+    const j = await res.json();
+    const origin = typeof j.origin === 'string' && /^https:\/\/[a-z0-9.-]+$/.test(j.origin) ? j.origin : '';
+    const byEvent = {};
+    for (const x of (origin && Array.isArray(j.items) ? j.items : []).slice(0, 200)) {
+      if (!x || !/^[a-z0-9]{4,24}$/.test(x.id || '') || !/^[A-Za-z0-9_-]{1,64}$/.test(x.eventId || '')) continue;
+      (byEvent[x.eventId] = byEvent[x.eventId] || []).push({ id: x.id, name: String(x.name || 'Zeitplan').slice(0, 80), updated: String(x.updated || '') });
+    }
+    const sig = JSON.stringify([origin, byEvent]);
+    if (sig === S.zp.sig) return;
+    S.zp = { origin, byEvent, sig };
+    if (S.data) render();
+  } catch { /* kein Rechner – nichts anzeigen */ }
+}
+/** Links „⏱ Zeitplan ↗“ zu den Zeitplänen eines Events (höchstens 3). */
+function zeitplanLinks(evId, cls) {
+  const list = (evId && S.zp.byEvent[evId]) || [];
+  return list.slice(0, 3).map((z) => ` <a class="${cls}" href="${esc(S.zp.origin + '/#' + z.id)}" target="_blank" rel="noopener noreferrer" title="Im Zeitplanrechner öffnen: ${esc(z.name)}">⏱ ${list.length > 1 ? esc(z.name) : 'Zeitplan'} ↗</a>`).join('');
+}
+
 function setData(d) {
   L.setTimeZone(d.settings.timeZone);
   S.data = d;
@@ -616,7 +641,7 @@ function renderList() {
     const dateTxt = L.fmtRange(ev.start, L.lastDay(ev)) + (ev.aufbauDays ? `<div class="sub">Aufbau ab ${L.fmtWd(L.firstDay(ev))}</div>` : '');
     html += `<tr data-ev="${ev.id}" class="${L.lastDay(ev) < today ? 'past' : ''}">
       <td class="date">${dateTxt}</td>
-      <td><div class="ev-name">${esc(ev.name)}${safeUrl(ev.vlLink) ? ` <a class="vl-link" href="${esc(ev.vlLink)}" target="_blank" rel="noopener noreferrer" title="In Vertical Life öffnen">VL ↗</a>` : ''}${isHttps(ev.docs && ev.docs.folder) ? ` <a class="vl-link" href="${esc(ev.docs.folder.trim())}" target="_blank" rel="noopener noreferrer" title="Ordner öffnen">${folderName(ev.docs.folder)} ↗</a>` : ''}</div><div class="sub">${esc(ev.location)}${ev.contact.name ? ' · ' + esc(ev.contact.name) : ''}</div></td>
+      <td><div class="ev-name">${esc(ev.name)}${safeUrl(ev.vlLink) ? ` <a class="vl-link" href="${esc(ev.vlLink)}" target="_blank" rel="noopener noreferrer" title="In Vertical Life öffnen">VL ↗</a>` : ''}${isHttps(ev.docs && ev.docs.folder) ? ` <a class="vl-link" href="${esc(ev.docs.folder.trim())}" target="_blank" rel="noopener noreferrer" title="Ordner öffnen">${folderName(ev.docs.folder)} ↗</a>` : ''}${zeitplanLinks(ev.id, 'vl-link')}</div><div class="sub">${esc(ev.location)}${ev.contact.name ? ' · ' + esc(ev.contact.name) : ''}</div></td>
       <td>${active ? esc(L.roleName(ev, st)) || '<span class="muted">–</span>' : ''}</td>
       <td><select class="inline s-${ev.status}" data-field="status" aria-label="Status ${esc(ev.name)}">${options({ zusage: 'Zusage', angefragt: 'Angefragt', info: 'Kalenderinfo' }, ev.status)}</select></td>
       <td>${active ? `<select class="inline h-${ev.hotel.status}" data-field="hotel" aria-label="Hotel">${options(HOTEL_SHORT, ev.hotel.status)}</select>` : ''}</td>
@@ -1640,6 +1665,7 @@ function openEvent(ev, title, openSection) {
   S.form.docs.links = Array.isArray(S.form.docs.links) ? S.form.docs.links : [];
   S.form.extras = Array.isArray(S.form.extras) ? S.form.extras.map((x) => ({ ...x })) : [];
   renderEventDocs(); renderEventExtras();
+  { const zl = zeitplanLinks(ev.id, 'btn ghost sm'); $('#ev-zeitplan').hidden = !zl; $('#ev-zeitplan').innerHTML = zl ? 'Zeitplanrechner:' + zl : ''; }
   renderGuests(); loadGuestTodos(); renderInvite(); renderSyncBanner();
   $$('#event-form [data-fold]').forEach((fs) => setFold(fs, fs.id === openSection || (fs.id === 'fs-checklist' && !!(S.form.checklist && S.form.checklist.items && S.form.checklist.items.length))));
   S.timesSig = '';
@@ -3550,6 +3576,8 @@ async function init() {
     route();
     restoreDraft();
     multiNotice();
+    loadZeitplanLinks();
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') loadZeitplanLinks(); });
     if (d.google.syncing) pollGoogle();
     // Gerätezone dem Server melden (für „heute“ bei Erinnerungen und Google Aufgaben), nur wenn sie sich geändert hat
     const dev = L.deviceTimeZone();

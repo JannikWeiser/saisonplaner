@@ -106,13 +106,14 @@ Runde = Besichtigung + Präsentation + Pause nach Präsentation + Kletterteil. S
 
 ## Eigenständig und jederzeit entfernbar
 
-Der Rechner ist ein eigenes Produkt: eigener Worker (`zeitplanrechner`, `worker/src/zeitplan.mjs`), eigene Konfiguration (`worker/wrangler.zeitplan.jsonc`, nicht im Repo), eigene Dateien (`zeitplan/`), **keine Datenbank des Planers**, kein Code des Planers. Er funktioniert auch, wenn es den Planer nicht gibt.
+Der Rechner ist ein eigenes Produkt: eigener Worker (`zeitplanrechner`, `worker/src/zeitplan.mjs`), eigene Konfiguration (`worker/wrangler.zeitplan.jsonc`, nicht im Repo), eigene Dateien (`zeitplan/`). Er nutzt die **Datenbank des Planers mit** (spart eine D1-Datenbank), aber nur seine **eigene Tabelle `zeitplaene`** (`worker/src/zeitplanstore.mjs` schreibt nie in `items`/`kv`; der Test prüft das). Ohne Datenbank-Bindung läuft er nur im Browser.
 
 Komplett entfernen:
 1. `cd worker && npx wrangler delete -c wrangler.zeitplan.jsonc` (Worker + Adresse zeitplan.comptools.cloud weg)
-2. In Cloudflare Zero Trust die Access-Anwendung „Zeitplanrechner“ löschen
-3. Im Planer die zwei Links „Zeitplan ↗“ (`public/index.html`: `#nav-zeitplan`, `#more-zeitplan`) und den Hilfetext in `public/help.js` entfernen, Planer deployen
-4. Ordner `zeitplan/`, `worker/src/zeitplan.mjs`, `worker/wrangler.zeitplan*.jsonc`, `tests/zeitplan*.test.js` und das Skript `zeitplan:deploy` in `worker/package.json` löschen
+2. In Cloudflare Zero Trust die Access-Anwendung „Zeitplanrechner“ und ihre Richtlinie löschen
+3. Tabelle löschen: `npx wrangler d1 execute saisonplaner --remote --command "DROP TABLE IF EXISTS zeitplaene"`
+4. Planer: in `worker/wrangler.jsonc` die Zeile `ZEITPLAN_ORIGIN` löschen; in `worker/src/index.js` den Block `/api/zeitplan-links`, in `public/app.js` `loadZeitplanLinks`/`zeitplanLinks`, in `public/index.html` `#ev-zeitplan`, `#nav-zeitplan`, `#more-zeitplan` und die Hilfetexte in `public/help.js` entfernen; Planer deployen
+5. Ordner `zeitplan/`, `worker/src/zeitplan*.mjs`, `worker/wrangler.zeitplan*.jsonc`, `tests/zeitplan*.test.js` und das Skript `zeitplan:deploy` löschen
 
 Deploy: `cd worker && npm run zeitplan:deploy` (führt vorher alle Tests aus).
 
@@ -123,7 +124,8 @@ Deploy: `cd worker && npm run zeitplan:deploy` (führt vorher alle Tests aus).
 - Offline-Änderungen bleiben in `zp:dirty` und gehen beim nächsten Verbinden hoch. `zp:srv` merkt sich den Server-Stand je Zeitplan; was dort gelöscht wurde, verschwindet auch lokal (außer bei eigenen ungespeicherten Änderungen).
 - Feld „Veranstaltung im Saisonplaner“: Auswahl aus `GET /api/events`; die Verknüpfung (`eventId`) wird nicht mit „Exportieren“ weitergegeben, nicht dupliziert und nicht importiert.
 - Link aus dem Planer: `zeitplan.comptools.cloud/#<id>` öffnet genau diesen Zeitplan.
-- Server-Seite noch nicht gebaut. Damit der Rechner entfernbar bleibt: **eigene D1-Datenbank** des Rechners (nicht die des Planers); der Planer liest sie höchstens über eine optionale Bindung – fehlt sie, zeigt er einfach nichts an. Ohne API antwortet `/api/me` mit 404 → „Nur in diesem Browser“.
+- **Server-Seite (seit 21.12.2026):** `worker/src/zeitplan.mjs` + `zeitplanstore.mjs`. Nur `PLANER_EMAILS` speichern (sonst `{ planer: false }`, alles andere 403). Nicht-GET nur mit Header `X-Zeitplan: 1` und gleicher Herkunft; PUT nur JSON, höchstens 200 KB, höchstens 200 Zeitpläne; vor dem Speichern `ZP.sanitize`. Konflikt: anderer Stand → 409 (atomar). `/api/events` liefert nur ID, Name, Datum der Planer-Events ab 60 Tagen zurück. Ohne Datenbank-Bindung → 404 → Rechner nur im Browser.
+- **Im Planer** (nur eigener, nicht Clon): `GET /api/zeitplan-links` (nur wenn `ZEITPLAN_ORIGIN` gesetzt, liest nur ID/Name/Stand/Event aus `zeitplaene`). Anzeige „⏱ Zeitplan ↗“ in der Event-Liste und im Event unter „Dokumente & Ordner“; öffnet den Rechner im eigenen Fenster. Test: `tests/zeitplanapi.test.js`.
 
 ## Export für den Planer
 

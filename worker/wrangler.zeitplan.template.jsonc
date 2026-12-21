@@ -1,6 +1,8 @@
 // Vorlage für den Zeitplanrechner-Worker (zeitplan.comptools.cloud). Nicht direkt benutzen:
 // Kopie als wrangler.zeitplan.jsonc anlegen und die Platzhalter füllen (diese Datei wird nicht veröffentlicht).
-// Kein Speicher auf dem Server: nur statische Dateien aus ../zeitplan/public, jede Anfrage prüft zuerst Cloudflare Access.
+// Dateien aus ../zeitplan/public, jede Anfrage prüft zuerst Cloudflare Access.
+// Speichern im Saisonplaner (optional): Bindung DB = Datenbank des eigenen Planers, nur eigene Tabelle `zeitplaene`.
+// Ohne d1_databases läuft der Rechner nur im Browser.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "zeitplanrechner",
@@ -20,8 +22,11 @@
     "ACCESS_TEAM_DOMAIN": "__ACCESS_TEAM_DOMAIN__",
     "ACCESS_AUD": "__ACCESS_AUD__",
     // zusätzliche Sperre: nur diese E-Mail-Adressen (Komma-getrennt)
-    "ALLOWED_EMAILS": "__ALLOWED_EMAILS__"
+    "ALLOWED_EMAILS": "__ALLOWED_EMAILS__",
+    // wer im Saisonplaner speichern darf (meist nur du); alle anderen nur im Browser
+    "PLANER_EMAILS": "__PLANER_EMAILS__"
   },
+  "d1_databases": [{ "binding": "DB", "database_name": "saisonplaner", "database_id": "__DATABASE_ID__" }],
   // keine gespeicherten Protokolle (Adressen der Nutzer:innen)
   "observability": { "enabled": false }
 }
