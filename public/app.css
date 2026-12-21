@@ -1125,6 +1125,12 @@ body.privat #fs-role:not(.reveal) > legend::after { content: " · Beträge verbo
   #day-print .dp-plan td:last-child { width: 45mm; }
   #day-print tr.prog td { color: #444; }
   #day-print tr { break-inside: avoid; }
+  #day-print .dp-sheet { break-after: page; }
+  #day-print .dp-sheet:last-child { break-after: auto; }
+  #day-print .dp-sheet h1 small { font-size: 12pt; font-weight: 400; color: #333; }
+  #day-print .dp-sheet header p { margin: 0 0 2mm; }
+  #day-print .dp-sum { margin-bottom: 5mm !important; color: #333; }
+  #day-print tr.mine td { font-weight: 700; color: #000; }
   @page { size: A4; margin: 15mm; }
 }
 

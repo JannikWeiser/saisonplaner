@@ -981,6 +981,55 @@
 <table class="dp-plan"><thead><tr><th>Zeit</th><th></th><th>Punkt</th><th>Zuständig</th></tr></thead><tbody>${items.map((x) => `<tr class="${x.todo ? 'todo' : 'prog'}"><td>${h(planTime(x))}</td><td>${x.todo ? (planDone(ev, x.id) ? '☑' : '☐') : '◷'}</td><td>${h(x.text)}</td><td>${h(planWho(ev, x.who, me))}</td></tr>`).join('') || '<tr><td colspan="4">Noch kein Ablauf.</td></tr>'}</tbody></table>
 ${team.length ? `<h2>Team</h2><table class="dp-team"><tbody>${team.map((m) => `<tr><td>${h(m.name)}</td><td>${h(m.pos)}</td></tr>`).join('')}</tbody></table>` : ''}`;
   }
+  /** Gehört ein Punkt zu einem Filter der Tagesübersicht: 'me', '-' (ohne Zuständige), 'p:<id>' (Person direkt oder über ihre Position), 'pos:<Name>' (Position direkt oder Personen mit dieser Position). */
+  function planMatch(ev, x, f) {
+    if (!f) return true;
+    if (f === '-') return !x.who;
+    if (f === 'me') return x.who === 'me';
+    const team = ev.team || [];
+    if (f.startsWith('p:')) return planFor(x, team.find((m) => 'p:' + m.id === f));
+    if (!f.startsWith('pos:')) return false;
+    const pos = f.slice(4).toLowerCase();
+    if ((x.who || '').toLowerCase() === f.toLowerCase()) return true;
+    const m = (x.who || '').startsWith('p:') && team.find((t) => 'p:' + t.id === x.who);
+    return !!(m && (m.pos || '').toLowerCase() === pos);
+  }
+  /** Für wen gibt es an einem Tag eigene Punkte? [{ f, title, sub }] – Ich, Personen aus dem Team, Positionen ohne Person im Team. */
+  function planSheetList(ev, d, me) {
+    const items = planDayItems(ev, d).filter((x) => x.who), team = teamSorted(ev.team).filter((m) => m.name || m.pos), out = [];
+    if (items.some((x) => x.who === 'me')) out.push({ f: 'me', title: me || 'Ich', sub: '' });
+    for (const m of team) if (items.some((x) => planFor(x, m))) out.push({ f: 'p:' + m.id, title: m.name || m.pos, sub: m.name ? m.pos || '' : '' });
+    const seen = new Set();
+    for (const x of items) {
+      if (!x.who.startsWith('pos:')) continue;
+      const p = x.who.slice(4), k = p.toLowerCase();
+      if (seen.has(k) || team.some((m) => (m.pos || '').toLowerCase() === k)) continue;
+      seen.add(k); out.push({ f: 'pos:' + p, title: p, sub: 'Position' });
+    }
+    return out;
+  }
+  /**
+   * Ablauf je Person/Position zum Ausdrucken (A4, je Blatt eine Seite): alle Programmpunkte des Tages zur Orientierung,
+   * dazu nur die eigenen To-dos. To-dos anderer und ohne Zuständige fehlen. only = ein Filter (z. B. 'p:<id>') für nur ein Blatt.
+   * Wie der Tagesausdruck: nur Namen und Positionen, keine Kontaktdaten, Zimmer, Preise, Kommentare.
+   */
+  function planSheetsPrint(ev, d, me, only) {
+    const h = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    let list = planSheetList(ev, d, me);
+    if (only) {
+      list = list.filter((x) => x.f === only);
+      if (!list.length && only.startsWith('pos:')) list = [{ f: only, title: only.slice(4), sub: 'Position' }];
+    }
+    const items = planDayItems(ev, d), v = ev.venue || {}, start = (ev.dayStart || {})[d];
+    const where = `${h(fmtWd(d) + ' ' + d.slice(0, 4))}${start ? ' · Beginn ' + h(start) : ''}${v.name || v.address ? ' · ' + h([v.name, v.address].filter(Boolean).join(', ')) : ''}`;
+    return list.map((s) => {
+      const mine = (x) => !!x.who && planMatch(ev, x, s.f);
+      const rows = items.filter((x) => !x.todo || mine(x));
+      const n = rows.filter((x) => x.todo).length;
+      return `<section class="dp-sheet"><header><h1>${h(s.title)}${s.sub ? ` <small>${h(s.sub)}</small>` : ''}</h1><p><b>${h(ev.name)}</b> · ${where}</p><p class="dp-sum">${n} ${n === 1 ? 'eigenes To-do' : 'eigene To-dos'} · Programmpunkte zur Orientierung</p></header>
+<table class="dp-plan"><thead><tr><th>Zeit</th><th></th><th>Punkt</th><th>Zuständig</th></tr></thead><tbody>${rows.map((x) => `<tr class="${x.todo ? 'todo' : 'prog'}${mine(x) ? ' mine' : ''}"><td>${h(planTime(x))}</td><td>${x.todo ? (planDone(ev, x.id) ? '☑' : '☐') : '◷'}</td><td>${h(x.text)}</td><td>${h(planWho(ev, x.who, me))}</td></tr>`).join('')}</tbody></table></section>`;
+    }).join('');
+  }
   // ---------- Zeitplan aus der Ausschreibung (PDF): Text wird im Browser mit pdf.js gelesen, hier nur ausgewertet
   /** Textstücke einer PDF ({s, x, y, w, h, p}) zu Zeilen zusammensetzen; große Lücken werden zu zwei Leerzeichen (Spalten). */
   function pdfLines(items) {
@@ -1294,7 +1343,7 @@ ${team.length ? `<h2>Team</h2><table class="dp-team"><tbody>${team.map((m) => `<
     isActive, firstDay, lastDay, eventDays, roleName, findRole, money, euro, conflicts, worstLevel,
     eventsInYear, sortEvents, weekendKey,
     DEFAULT_CHECKLISTS, CHECKLIST_NAMES, CUSTOM_ROLE_RX, ROLE_MAX, hasTemplate, checklistName, prepTplOf, checklistTemplate, PREP_DISC_DEFAULT, terminOpen, weekendStreak, myRoom, featureOn,
-    planShift, seasonStats, EXTRA_STATUS, cleanExtraIncome, extraIn, MAIL_SECTIONS, TEAM_POSITIONS, MAIL_DEFAULTS, mailSections, mailDefaults, mailRules, officialMail, teamSorted, nights, MSG_DEFAULTS, MSG_VARS, templateMsg, planLines, addMinutes, offText, planSort, planOrder, planTime, ROUND_RE, isRound, planDiscs, DAY_DISC, DAY_DISC_DEFAULT, dayTplOf, dayTplKeys, addRoundFollowers, planDayItems, planWho, planFor, planDone, meLabel, planDayText, planDayPrint, pdfLines, parseSchedule, scheduleDays, teamLinkUntil, teamLinkActive,
+    planShift, seasonStats, EXTRA_STATUS, cleanExtraIncome, extraIn, MAIL_SECTIONS, TEAM_POSITIONS, MAIL_DEFAULTS, mailSections, mailDefaults, mailRules, officialMail, teamSorted, nights, MSG_DEFAULTS, MSG_VARS, templateMsg, planLines, addMinutes, offText, planSort, planOrder, planTime, ROUND_RE, isRound, planDiscs, DAY_DISC, DAY_DISC_DEFAULT, dayTplOf, dayTplKeys, addRoundFollowers, planDayItems, planWho, planFor, planDone, meLabel, planDayText, planDayPrint, planMatch, planSheetList, planSheetsPrint, pdfLines, parseSchedule, scheduleDays, teamLinkUntil, teamLinkActive,
     materialWindow, materialConflicts, eventMaterial, packDue, backDue, invoiceDue, loansDue,
     TIME_RE, CAL_DEFAULTS, calendarDays, venueText, venueMaps, mapsLink,
     REPORT_LEVELS, REPORT_DISCIPLINES, guessLevel, guessDiscipline, reportDate, reportRow, reportTsv, reportDue, checklistOf, dueDate, offsetLabel, checklistRows, checklistSummary,

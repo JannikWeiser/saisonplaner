@@ -285,17 +285,7 @@ function untilText(from, to) {
   return m <= 0 ? 'jetzt' : m < 60 ? `in ${m} min` : `in ${Math.floor(m / 60)} h${m % 60 ? ' ' + (m % 60) + ' min' : ''}`;
 }
 /** Wer gehört zu einem Filter: Person (direkt oder über ihre Position) bzw. Position (direkt oder Personen mit dieser Position). */
-function lsMatch(ev, x, f) {
-  if (!f) return true;
-  if (f === '-') return !x.who;
-  if (f === 'me') return x.who === 'me';
-  const team = ev.team || [];
-  if (f.startsWith('p:')) return L.planFor(x, team.find((m) => 'p:' + m.id === f));
-  const pos = f.slice(4).toLowerCase();
-  if ((x.who || '').toLowerCase() === f.toLowerCase()) return true;
-  const m = (x.who || '').startsWith('p:') && team.find((t) => 'p:' + t.id === x.who);
-  return !!(m && (m.pos || '').toLowerCase() === pos);
-}
+const lsMatch = (ev, x, f) => L.planMatch(ev, x, f);
 function renderLeitstand() {
   const st = S.data.settings, ev = findEvent(S.dayEv), body = $('#ls-body'), today = L.todayIso();
   if (!ev) { body.innerHTML = '<div class="card empty">Event nicht gefunden. <a href="#woche">Zur Woche</a></div>'; return; }
@@ -328,12 +318,16 @@ function renderLeitstand() {
       <span class="ls-text"><span class="ls-t">${esc(x.text)}</span>${x.who ? `<small class="ls-who ${x.who === 'me' ? 'me' : ''}">${esc(L.planWho(ev, x.who))}</small>` : ''}${d && pd ? `<small class="ls-meta">✓ ${esc(hmText(pd.at))}${pd.by ? ' · ' + esc(pd.by) : ''}</small>` : late(x) ? '<small class="ls-meta late">überfällig</small>' : ''}
         ${noteBlock(((ev.planNotes || {})[x.id] || []).map((n) => ({ id: n.id, at: n.at, text: n.text, name: n.by === 'me' ? 'Ich' : n.name || 'Team', del: true })), x.id, true)}</span></li>`;
   };
+  // Ablauf je Person: mit aktivem Filter nur dieses Blatt, sonst alle (je Person eine Seite)
+  const sheets = L.planSheetList(ev, date, L.meLabel(ev, st)), fw = who.find((w) => w.f === f);
+  const sheetOne = f && f !== '-' && fw, sheetBtn = sheetOne || sheets.length
+    ? `<button type="button" class="btn ghost sm" data-ls-sheets="${sheetOne ? esc(f) : ''}">${sheetOne ? `Für ${esc(fw.label)} drucken` : `Je Person drucken (${sheets.length})`}</button>` : '';
   const chip = (flt, label, n, sub) => `<button type="button" class="ls-chip ${f === flt ? 'on' : ''}" data-ls-f="${esc(flt)}">${esc(label)}${sub ? `<small>${esc(sub)}</small>` : ''}<b class="${n ? '' : 'zero'}">${n ? n : '✓'}</b></button>`;
   body.innerHTML = `<div class="day-head">
       <span class="btn-row ls-top"><a class="link-btn" href="#tag?e=${ev.id}&d=${date}">← Tagesansicht</a><button type="button" class="btn ghost sm" data-ls-edit>Ablauf bearbeiten</button></span>
       <h2>${esc(ev.name)}</h2>
       <p class="muted small">Tagesübersicht · ${esc(L.fmtWd(date))}${(ev.dayStart || {})[date] ? ` · Beginn ${esc(ev.dayStart[date])}` : ''}</p>
-      ${items.length ? '<div class="btn-row ls-actions"><button type="button" class="btn ghost sm" data-ls-text>Tag als Text kopieren</button><button type="button" class="btn ghost sm" data-ls-print>Tag drucken</button></div>' : ''}
+      ${items.length ? `<div class="btn-row ls-actions"><button type="button" class="btn ghost sm" data-ls-text>Tag als Text kopieren</button><button type="button" class="btn ghost sm" data-ls-print>Tag drucken</button>${sheetBtn}</div>` : ''}
     </div>
     ${days.length > 1 ? `<div class="day-chips">${days.map((d) => { const n = (ev.plan || []).filter((x) => x.d === d && x.todo && !done(x)).length; return `<button type="button" class="day-chip ${d === date ? 'on' : ''} ${d === today ? 'today' : ''}" data-ls-day="${d}">${esc(L.fmtWd(d))}<small>${n ? n + ' offen' : (ev.plan || []).some((x) => x.d === d && x.todo) ? 'alles erledigt' : (ev.plan || []).some((x) => x.d === d) ? 'kein To-do' : '–'}</small></button>`; }).join('')}</div>` : ''}
     ${!items.length ? `<div class="card pad empty">Für diesen Tag gibt es noch keinen Ablauf.<div class="btn-row"><button type="button" class="btn primary sm" data-ls-edit>Ablauf anlegen</button></div></div>` : `
@@ -396,11 +390,13 @@ async function copyDayText() {
   toast(link ? 'Text mit Team-Link kopiert – das Passwort schickst du separat' : 'Text kopiert – z. B. in WhatsApp einfügen');
 }
 /** Tag als A4-Ausdruck: eigener Druckbereich, der Rest der Seite wird beim Drucken ausgeblendet. */
-function printDay() {
+function printDay(only) {
   const ev = findEvent(S.dayEv); if (!ev) return;
   let box = $('#day-print');
   if (!box) { box = document.createElement('div'); box.id = 'day-print'; document.body.append(box); }
-  box.innerHTML = L.planDayPrint(ev, S.dayDate, L.meLabel(ev, S.data.settings));
+  const me = L.meLabel(ev, S.data.settings);
+  box.innerHTML = only === undefined ? L.planDayPrint(ev, S.dayDate, me) : L.planSheetsPrint(ev, S.dayDate, me, only);
+  if (!box.innerHTML) { toast('Für diesen Tag hat niemand eigene Punkte', true); return; }
   document.body.classList.add('print-day');
   const done = () => { document.body.classList.remove('print-day'); box.innerHTML = ''; window.removeEventListener('afterprint', done); };
   window.addEventListener('afterprint', done);
@@ -2926,6 +2922,8 @@ function bind() {
     if (sh) { openShift(sh.dataset.lsShift); return; }
     if (e.target.closest('[data-ls-text]')) { copyDayText(); return; }
     if (e.target.closest('[data-ls-print]')) printDay();
+    const shs = e.target.closest('[data-ls-sheets]');
+    if (shs) printDay(shs.dataset.lsSheets);
   });
   $('#shift-quick').addEventListener('click', (e) => { const b = e.target.closest('[data-min]'); if (b) { $('#shift-min').value = b.dataset.min; shiftPreview(); } });
   $('#shift-min').addEventListener('input', shiftPreview);
