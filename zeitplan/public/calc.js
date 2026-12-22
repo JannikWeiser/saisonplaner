@@ -254,7 +254,10 @@
     st.push(2);
     return st;
   }
-  const stageName = (k, last, lanes) => (last ? (+lanes === 2 ? 'Finale (klein + groß)' : 'Finale') : k * (+lanes === 4 ? 4 : 2) === 4 ? 'Halbfinale' : k * (+lanes === 4 ? 4 : 2) === 8 ? 'Viertelfinale' : k * (+lanes === 4 ? 4 : 2) === 16 ? 'Achtelfinale' : '1/16-Finale');
+  // Speed 4 nach Abbildung 3/4 (Anhang B): Vorrunde (8 Races) → Viertelfinale (4) → Halbfinale (2) → Finale (1)
+  const stageName = (k, last, lanes) => (+lanes === 4
+    ? (last || k === 1 ? 'Finale' : k === 2 ? 'Halbfinale' : k === 4 ? 'Viertelfinale' : 'Vorrunde')
+    : last ? 'Finale (klein + groß)' : k === 2 ? 'Halbfinale' : k === 4 ? 'Viertelfinale' : k === 8 ? 'Achtelfinale' : '1/16-Finale');
   // Ablauf simulieren: liefert Dauer und kürzeste Pause einer Person zwischen zwei Races (Speed B 4.2 C)
   // pres: { at: 'medal'|'semi', dur } → Präsentation (+ Pause) vor dieser Phase; bei „abwechselnd“ einmal für alle.
   // „abwechselnd“: Phasen vom Ende her ausgerichtet, damit alle Medal Races zusammen am Schluss liegen.

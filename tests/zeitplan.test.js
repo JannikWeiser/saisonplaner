@@ -755,7 +755,9 @@ assert.ok(/data-k="fest"/.test(read('app.js')) && !/data-k="fixon"/.test(read('a
   const one = ZP.computeDay(day([round('sf', 'final', [{ name: 'Damen', n: 8 }])])).rows[0].sub.filter((x) => x.kind === 'phase').map((x) => x.text);
   assert.deepStrictEqual(one, ['Viertelfinale', 'Halbfinale', 'Kleines Finale', 'Finale']);
   const s4 = round('sf', 'final', [{ name: 'Damen', n: 16 }]); s4.p.lanes = 4;
-  assert.deepStrictEqual(ZP.computeDay(day([s4])).rows[0].sub.filter((x) => x.kind === 'phase').map((x) => x.text), ['Achtelfinale', 'Viertelfinale', 'Finale'], 'Speed 4: kein kleines Finale');
+  assert.deepStrictEqual(ZP.computeDay(day([s4])).rows[0].sub.filter((x) => x.kind === 'phase').map((x) => x.text), ['Viertelfinale', 'Halbfinale', 'Finale'], 'Speed 4 (Abbildung 3): kein kleines Finale');
+  const s32 = round('sf', 'final', [{ name: 'Damen', n: 40 }]); s32.p.lanes = 4;
+  assert.deepStrictEqual(ZP.computeDay(day([s32])).rows[0].sub.filter((x) => x.kind === 'phase').map((x) => x.text), ['Vorrunde', 'Viertelfinale', 'Halbfinale', 'Finale'], 'Speed 4, Quote 32 (Abbildung 4)');
   // „mixed“ bei „nacheinander“ ohne Wirkung; ungültige Werte → Standard
   assert.deepStrictEqual(lines(mk('mixed', 'seq')), lines(mk('cat', 'seq')));
   assert.strictEqual(ZP.sanitize({ days: [{ blocks: [Object.assign(mk(), { p: Object.assign(mk().p, { finalOrder: 'evil' }) })] }] }).days[0].blocks[0].p.finalOrder, 'cat');
