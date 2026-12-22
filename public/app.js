@@ -113,6 +113,54 @@ function zeitplanLinks(evId, cls) {
   return list.slice(0, 3).map((z) => ` <a class="${cls}" href="${esc(S.zp.origin + '/#' + z.id)}" target="_blank" rel="noopener noreferrer" title="Im Zeitplanrechner öffnen: ${esc(z.name)}">⏱ ${list.length > 1 ? esc(z.name) : 'Zeitplan'} ↗</a>`).join('');
 }
 
+/** Fertig gerechneter Ablauf eines verknüpften Zeitplans vom eigenen Planer-Server (nur lesen). */
+async function fetchZpPlan(id) {
+  if (!/^[a-z0-9]{4,24}$/.test(id || '')) throw new Error('Ungültiger Zeitplan');
+  const res = await fetch('/api/zeitplan-plan/' + id, { credentials: 'same-origin', redirect: 'manual', cache: 'no-store', headers: { 'X-Planer': '1' } });
+  if (!res.ok || !/json/i.test(res.headers.get('content-type') || '')) throw new Error('Zeitplan nicht erreichbar');
+  const p = L.zpPlanClean(await res.json());
+  if (!p) throw new Error('Zeitplan nicht lesbar');
+  return p;
+}
+async function fetchZpPlans(evId) {
+  return Promise.all(((evId && S.zp.byEvent[evId]) || []).slice(0, 3).map((z) => fetchZpPlan(z.id)));
+}
+/** Vorschau im Event: Tage mit Uhrzeit und Punkt, 🔒 = fest. */
+function zpPreviewHtml(plans) {
+  const n = plans.reduce((a, p) => a + p.days.reduce((b, d) => b + d.items.length, 0), 0);
+  if (!n) return '<p class="muted small">Der Zeitplan ist noch leer.</p>';
+  return plans.map((p) => (plans.length > 1 ? `<p class="small"><b>${esc(p.name)}</b></p>` : '') + p.days.map((d, i) => !d.items.length ? '' :
+    `<p class="small zp-day"><b>${d.date ? esc(L.fmtWd(d.date)) : 'Tag ' + (i + 1)}</b></p><ul class="zp-list">${d.items.map((x) =>
+      `<li><span class="zp-t">${esc(x.t)}${x.dur ? '–' + esc(L.addMinutes(x.t, x.dur)) : ''}</span><span>${esc(x.text)}${x.fix ? ' <small class="zp-fix">🔒 fest</small>' : ''}</span></li>`).join('')}</ul>`).join('')).join('')
+    + '<div class="btn-row"><button type="button" class="btn ghost sm" id="ev-zp-take">In Ablauf übernehmen …</button></div>';
+}
+async function loadZpPreview(evId) {
+  const body = $('#ev-zp-body');
+  body.innerHTML = '<p class="muted small">Wird geladen …</p>';
+  try {
+    const plans = await fetchZpPlans(evId);
+    if (!S.form || S.form.id !== evId) return;
+    body.innerHTML = zpPreviewHtml(plans);
+  } catch (e) { body.innerHTML = `<p class="small warn-txt">${esc(e.message || 'Zeitplan nicht erreichbar')}</p>`; }
+}
+/** „In Ablauf übernehmen“: Auswahl wie beim Zeitplan aus der Ausschreibung, mit Dauer und 🔒 fest. */
+async function openZpSched(evId) {
+  S.sched = null; S.schedSrc = 'zp';
+  $('#sched-title').textContent = 'Zeitplan aus dem Zeitplanrechner';
+  $('#sched-pdf').hidden = true;
+  $('#sched-out').innerHTML = '<p class="muted small">Zeitplan wird geladen …</p>'; $('#sched-take').disabled = true; $('#sched-take').textContent = 'Übernehmen';
+  $('#dlg-sched').showModal();
+  try {
+    const plans = await fetchZpPlans(evId);
+    if (!S.mail || S.mail.id !== evId) return;
+    const have = new Set(S.mail.plan.map((x) => x.d + '|' + x.t + '|' + x.text.toLowerCase()));
+    S.sched = L.zpSchedGroups(plans, mailEvent());
+    for (const g of S.sched) for (const x of g.items) if (have.has(g.target + '|' + x.t + '|' + x.text.toLowerCase())) { x.on = false; x.dup = true; }
+    if (!S.sched.length) { $('#sched-out').innerHTML = '<p class="small">Der Zeitplan ist noch leer.</p>'; return; }
+    renderSched();
+  } catch (e) { $('#sched-out').innerHTML = `<p class="small warn-txt">${esc(e.message || 'Zeitplan nicht erreichbar')}</p>`; }
+}
+
 function setData(d) {
   L.setTimeZone(d.settings.timeZone);
   S.data = d;
@@ -1665,7 +1713,8 @@ function openEvent(ev, title, openSection) {
   S.form.docs.links = Array.isArray(S.form.docs.links) ? S.form.docs.links : [];
   S.form.extras = Array.isArray(S.form.extras) ? S.form.extras.map((x) => ({ ...x })) : [];
   renderEventDocs(); renderEventExtras();
-  { const zl = zeitplanLinks(ev.id, 'btn ghost sm'); $('#ev-zeitplan').hidden = !zl; $('#ev-zeitplan').innerHTML = zl ? 'Zeitplanrechner:' + zl : ''; }
+  { const zl = zeitplanLinks(ev.id, 'btn ghost sm'); $('#ev-zeitplan').hidden = !zl; $('#ev-zeitplan').innerHTML = zl ? 'Zeitplanrechner:' + zl : '';
+    const pv = $('#ev-zp-preview'); pv.hidden = !zl; pv.open = false; $('#ev-zp-body').innerHTML = '<p class="muted small">Wird geladen …</p>'; }
   renderGuests(); loadGuestTodos(); renderInvite(); renderSyncBanner();
   $$('#event-form [data-fold]').forEach((fs) => setFold(fs, fs.id === openSection || (fs.id === 'fs-checklist' && !!(S.form.checklist && S.form.checklist.items && S.form.checklist.items.length))));
   S.timesSig = '';
@@ -1757,6 +1806,7 @@ function openTeam(id) {
   S.mail.type = types.some((t) => t.id === want) ? want : (L.guessDiscipline(src.name) || /delegate/i.test(L.roleName(src, S.data.settings)) ? 'official' : types[0].id);
   if (!types.some((t) => t.id === S.mail.type)) S.mail.type = 'official';
   $('#msg-type').innerHTML = types.map((t) => `<option value="${esc(t.id)}">${esc(t.name)} (${t.channel === 'mail' ? 'Mail' : 'WhatsApp'})</option>`).join('');
+  $('#plan-zp').hidden = !((S.zp.byEvent[id] || []).length);
   renderMailTeam(); renderPlan(); renderMailSections(); setMailTab('team'); setMailType(S.mail.type);
   $('#dlg-mail').showModal();
 }
@@ -1888,7 +1938,9 @@ async function pdfTextLines(buf) {
 }
 function openSched() {
   const ev = mailEvent();
-  S.sched = null;
+  S.sched = null; S.schedSrc = 'pdf';
+  $('#sched-title').textContent = 'Zeitplan aus der Ausschreibung';
+  $('#sched-pdf').hidden = false;
   $('#sched-url').value = ''; $('#sched-file').value = '';
   $('#sched-out').innerHTML = ''; $('#sched-take').disabled = true; $('#sched-take').textContent = 'Übernehmen';
   const vl = /^https:\/\/\S+$/i.test(ev.vlLink || '') ? ev.vlLink : '';
@@ -1916,19 +1968,25 @@ async function readSched(getBuf) {
 function renderSched() {
   const ev = mailEvent(), days = planDays(), n = S.sched.reduce((a, g) => a + (g.target ? g.items.filter((x) => x.on).length : 0), 0);
   const all = S.sched.reduce((a, g) => a + g.items.length, 0);
-  $('#sched-out').innerHTML = `<p class="small">${all} Punkte erkannt. Haken weg bei allem, was nicht in den Ablauf soll – Uhrzeiten und Texte kannst du danach im Ablauf ändern.</p>`
+  const zp = S.schedSrc === 'zp';
+  $('#sched-out').innerHTML = `<p class="small">${all} Punkte ${zp ? 'im Zeitplan' : 'erkannt'}. Haken weg bei allem, was nicht in den Ablauf soll – Uhrzeiten und Texte kannst du danach im Ablauf ändern.${zp ? ' 🔒 = fest: bleibt beim Verschieben stehen.' : ''}</p>`
     + S.sched.map((g, gi) => `<section class="sc-day">
-      <div class="sc-head"><b>${g.d ? esc(L.fmtWd(g.d)) : 'Ohne Tagesangabe'}</b><label class="small">→ in den Ablauf am <select data-sc-target="${gi}" aria-label="Tag im Ablauf">
+      <div class="sc-head"><b>${g.label ? esc(g.label) : g.d ? esc(L.fmtWd(g.d)) : 'Ohne Tagesangabe'}</b><label class="small">→ in den Ablauf am <select data-sc-target="${gi}" aria-label="Tag im Ablauf">
         <option value="">nicht übernehmen</option>${days.map((d) => `<option value="${d}" ${d === g.target ? 'selected' : ''}>${esc(planDayLabel(ev, d))}</option>`).join('')}</select></label>
-        ${g.d && !g.target ? '<span class="small warn-txt">Tag liegt nicht im Event – bitte wählen</span>' : ''}</div>
-      <ul class="sc-list">${g.items.map((x, i) => `<li><label class="check"><input type="checkbox" data-sc="${gi}:${i}" ${x.on ? 'checked' : ''}><span class="sc-t">${esc(x.t)}</span><span>${esc(x.text)}${x.dup ? ' <small class="muted">(schon im Ablauf)</small>' : ''}</span></label></li>`).join('')}</ul></section>`).join('');
+        ${!g.target ? '<span class="small warn-txt">' + (g.d ? 'Tag liegt nicht im Event' : 'Kein passender Tag') + ' – bitte wählen</span>' : ''}</div>
+      <ul class="sc-list">${g.items.map((x, i) => `<li><label class="check"><input type="checkbox" data-sc="${gi}:${i}" ${x.on ? 'checked' : ''}><span class="sc-t">${esc(x.t)}${x.dur ? '–' + esc(L.addMinutes(x.t, x.dur)) : ''}</span><span>${esc(x.text)}${x.fix ? ' <small class="zp-fix">🔒 fest</small>' : ''}${x.dup ? ' <small class="muted">(schon im Ablauf)</small>' : ''}</span></label></li>`).join('')}</ul></section>`).join('');
   $('#sched-take').disabled = !n;
   $('#sched-take').textContent = n ? `${n} Punkte übernehmen` : 'Übernehmen';
 }
 function takeSched() {
   let n = 0;
   const ids = [];
-  for (const g of S.sched || []) if (g.target) for (const x of g.items) if (x.on) { const id = rid(); ids.push(id); const sp = L.schedSplit(x.t, x.text); S.mail.plan.push({ id, d: g.target, t: x.t, text: sp.text, todo: false, who: '', ...(sp.dur ? { dur: sp.dur } : {}) }); n++; }
+  for (const g of S.sched || []) if (g.target) for (const x of g.items) if (x.on) {
+    const id = rid(); ids.push(id);
+    const sp = x.zp ? { text: x.text, dur: x.dur } : L.schedSplit(x.t, x.text); // aus dem Zeitplanrechner: Dauer und „fest“ kommen mit
+    S.mail.plan.push({ id, d: g.target, t: x.t, text: sp.text, todo: false, who: '', ...(sp.dur ? { dur: sp.dur } : {}), ...(x.zp && x.fix ? { fix: true } : {}) });
+    n++;
+  }
   if (!n) return;
   sortPlan(); n += addRounds(ids);
   $('#dlg-sched').close();
@@ -2205,6 +2263,14 @@ function wireMailDialog() {
   });
   $('#team-link').addEventListener('click', teamLinkAction);
   $('#plan-sched').onclick = openSched;
+  $('#plan-zp').onclick = () => { if (S.mail) openZpSched(S.mail.id); };
+  $('#ev-zp-preview').addEventListener('toggle', (e) => { if (e.target.open && S.form && S.form.id) loadZpPreview(S.form.id); });
+  $('#ev-zp-body').addEventListener('click', (e) => {
+    if (!e.target.closest('#ev-zp-take') || !S.form || !S.form.id) return;
+    const id = S.form.id;
+    openTeam(id);
+    if (S.mail && S.mail.id === id) { setMailTab('plan'); openZpSched(id); }
+  });
   $('#sched-load').onclick = () => {
     const url = $('#sched-url').value.trim();
     if (!url) { toast('Bitte den Link zum PDF einfügen', true); $('#sched-url').focus(); return; }

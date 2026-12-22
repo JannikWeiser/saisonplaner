@@ -9,7 +9,7 @@ import { EmailMessage } from 'cloudflare:email';
 import { verifyAccess } from './access.mjs';
 import { d1Store, tenantOf } from './store.mjs';
 import { postBox, acctOf } from './post.mjs';
-import { zeitplanLinks } from './zeitplanstore.mjs';
+import { zeitplanLinks, zeitplanPlan } from './zeitplanstore.mjs';
 
 // Speicher: D1 (store.mjs; im Clon mit getrennten Bereichen je Person)
 const multi = (env) => env.MULTI_USER === '1';
@@ -96,6 +96,15 @@ export default {
     // Zeitplanrechner (nur eigener Planer, nur lesen, nur mit ZEITPLAN_ORIGIN): welche Zeitpläne zu welchen Events gehören
     if (env.ZEITPLAN_ORIGIN && request.method === 'GET' && new URL(request.url).pathname === '/api/zeitplan-links') {
       return new Response(JSON.stringify({ origin: env.ZEITPLAN_ORIGIN, items: await zeitplanLinks(env.DB) }), {
+        headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' },
+      });
+    }
+    // … und den fertig gerechneten Ablauf eines verknüpften Zeitplans (Vorschau im Event, „In Ablauf übernehmen“)
+    const zpm = env.ZEITPLAN_ORIGIN && request.method === 'GET' ? /^\/api\/zeitplan-plan\/([a-z0-9]{4,24})$/.exec(new URL(request.url).pathname) : null;
+    if (zpm) {
+      const plan = await zeitplanPlan(env.DB, zpm[1]);
+      return new Response(JSON.stringify(plan || { error: 'Zeitplan nicht gefunden' }), {
+        status: plan ? 200 : 404,
         headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' },
       });
     }

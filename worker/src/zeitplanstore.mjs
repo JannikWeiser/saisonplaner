@@ -97,6 +97,19 @@ export function zeitplanStore(DB) {
 }
 
 /** Für den Planer (nur lesen): welche Zeitpläne gehören zu welchen Events. Ohne Tabelle → leere Liste. */
+/** Für den Planer (nur lesen): fertig gerechneter Ablauf eines mit einem Event verknüpften Zeitplans, sonst null. */
+export async function zeitplanPlan(DB, id) {
+  if (!ID_RX.test(id || '')) return null;
+  try {
+    const x = await DB.prepare('SELECT id, name, event_id, data FROM zeitplaene WHERE id = ?').bind(id).first();
+    if (!x || !EVENT_RX.test(x.event_id || '')) return null;
+    const pi = ZP.toPlanItems(ZP.sanitize(JSON.parse(x.data)));
+    return { id: x.id, name: x.name, eventId: x.event_id, days: pi.days };
+  } catch {
+    return null;
+  }
+}
+
 export async function zeitplanLinks(DB) {
   try {
     const r = await DB.prepare('SELECT id, name, event_id, updated FROM zeitplaene WHERE event_id IS NOT NULL ORDER BY updated DESC LIMIT ' + MAX_ROWS).all();

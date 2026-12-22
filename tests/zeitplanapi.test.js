@@ -22,7 +22,7 @@ function fakeD1() {
 }
 
 (async () => {
-  const { zeitplanStore, zeitplanLinks, MAX_ROWS } = await import(path.join(__dirname, '../worker/src/zeitplanstore.mjs'));
+  const { zeitplanStore, zeitplanLinks, zeitplanPlan, MAX_ROWS } = await import(path.join(__dirname, '../worker/src/zeitplanstore.mjs'));
   const w = (await import(path.join(__dirname, '../worker/src/zeitplan.mjs'))).default;
   const DB = fakeD1();
   const today = new Date().toISOString().slice(0, 10);
@@ -155,6 +155,36 @@ function fakeD1() {
   const fn = app.slice(app.indexOf('function zeitplanLinks('), app.indexOf('function setData('));
   assert.ok(/esc\(S\.zp\.origin \+ '\/#' \+ z\.id\)/.test(fn) && /esc\(z\.name\)/.test(fn) && /noopener noreferrer/.test(fn), 'Links escaped, eigenes Fenster');
   assert.ok(/\^https:\\\/\\\/\[a-z0-9\.-\]\+\$/.test(app), 'nur https-Adresse des Rechners');
+  // ---------- Planer liest den fertig gerechneten Ablauf (Vorschau, „In Ablauf übernehmen“) – nur verknüpfte Zeitpläne
+  const zpp = await zeitplanPlan(DB, 'abcd1234');
+  assert.strictEqual(zpp.eventId, 'ev1');
+  assert.deepStrictEqual(zpp.days, ZP.toPlanItems(ZP.sanitize(z)).days, 'gleiche Zeiten wie im Rechner');
+  assert.deepStrictEqual(Object.keys(zpp).sort(), ['days', 'eventId', 'id', 'name']);
+  assert.strictEqual(await zeitplanPlan(DB, 'nichtda1'), null);
+  assert.strictEqual(await zeitplanPlan(DB, "x' OR 1=1 --"), null, 'ungültige Kennung');
+  await st.put('unlink01', { zeitplan: z, force: true });
+  assert.strictEqual(await zeitplanPlan(DB, 'unlink01'), null, 'nicht verknüpfte Zeitpläne liest der Planer nicht');
+  assert.ok(idx.includes('/api\\/zeitplan-plan\\/([a-z0-9]{4,24})$/') && idx.indexOf('return core.handle', multiAt) < idx.indexOf('zeitplanPlan(env.DB'), 'Clon (multi) kommt nie an den Ablauf; Kennung streng geprüft');
+  // Planer prüft die Antwort selbst (nur erwartete Felder, Längen begrenzt)
+  const L = require('../public/lib.js');
+  const cl = L.zpPlanClean({ name: 'X', evil: 1, days: [{ date: '2027-05-01', items: [{ t: '09:00', dur: 30, text: 'Quali', fix: true, html: '<b>' }, { t: '9 Uhr', text: 'kaputt' }, { t: '10:00', dur: -5, text: 'a'.repeat(500) }] }, { date: 'nope', items: 'x' }] });
+  assert.deepStrictEqual(cl, { name: 'X', days: [{ date: '2027-05-01', items: [{ t: '09:00', text: 'Quali', dur: 30, fix: true }, { t: '10:00', text: 'a'.repeat(200), dur: 0, fix: false }] }, { date: '', items: [] }] });
+  assert.strictEqual(L.zpPlanClean({ days: 'x' }), null);
+  assert.strictEqual(L.zpPlanClean(null), null);
+  // Zieltage: gleiches Datum im Event (ab Anreisetag), ohne Datum n-ter Wettkampftag, außerhalb → wählen
+  const evx = { start: '2027-05-01', end: '2027-05-02' };
+  const g = L.zpSchedGroups([{ name: 'A', days: [
+    { date: '2027-05-02', items: [{ t: '09:00', text: 'Finale', dur: 60, fix: true }] },
+    { date: '2027-04-30', items: [{ t: '18:00', text: 'Technical Meeting', dur: 0, fix: false }] },
+    { date: '2027-06-01', items: [{ t: '09:00', text: 'Woanders', dur: 0, fix: false }] },
+    { date: '', items: [] }] }, { name: 'B', days: [{ date: '', items: [{ t: '10:00', text: 'x', dur: 0, fix: false }] }, { date: '', items: [{ t: '11:00', text: 'y', dur: 0, fix: false }] }, { date: '', items: [{ t: '12:00', text: 'z', dur: 0, fix: false }] }] }], evx);
+  assert.deepStrictEqual(g.map((x) => x.target), ['2027-05-02', '2027-04-30', '', '2027-05-01', '2027-05-02', '']);
+  assert.ok(g[0].label.startsWith('A · ') && g[0].items[0].zp && g[0].items[0].on && g[0].items[0].fix);
+  // Übernahme in den Ablauf: Dauer und „fest“ kommen mit, Texte nie als HTML
+  const take = app.slice(app.indexOf('function takeSched('), app.indexOf('// ---------- Team-Link'));
+  assert.ok(/x\.zp \? \{ text: x\.text, dur: x\.dur \}/.test(take) && /x\.zp && x\.fix \? \{ fix: true \}/.test(take));
+  const pv = app.slice(app.indexOf('function zpPreviewHtml('), app.indexOf('async function loadZpPreview('));
+  assert.ok(/esc\(x\.text\)/.test(pv) && /esc\(x\.t\)/.test(pv) && /esc\(p\.name\)/.test(pv), 'Vorschau escaped');
   // Modul fasst items/kv nicht schreibend an
   const src = fs.readFileSync(path.join(__dirname, '../worker/src/zeitplanstore.mjs'), 'utf8');
   assert.ok(!/(INSERT|UPDATE|DELETE|DROP|ALTER)[^;`']*\b(items|kv)\b/i.test(src), 'zeitplanstore schreibt nie in items/kv');

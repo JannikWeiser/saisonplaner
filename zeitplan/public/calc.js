@@ -605,6 +605,9 @@
       if (r.kind === 'round') r.sub.filter((s) => s.kind === 'warm' || s.kind === 'iso' || s.kind === 'demo').forEach((s) => out.push({ t: s.t, dur: 0, text: s.text + ' (' + r.title + ')', o: k, d: 0 }));
       out.push({ t: r.start, dur: r.dur, text: r.title, fix: r.fixed, o: k, d: 1 });
       if (r.catSplit) r.sub.filter((s) => s.kind === 'cat').forEach((s) => out.push({ t: s.t, dur: s.end - s.t, text: s.text + ' (' + r.title + ')', o: k, d: 2 }));
+      // Ergebnis + Einspruchsfrist nur, wenn Kategorien unterschiedlich enden (sonst = Ende der Runde)
+      const ap = r.kind === 'round' ? r.sub.filter((s) => s.kind === 'appeal') : [];
+      if (ap.length > 1) ap.forEach((s) => out.push({ t: s.t, dur: s.end - s.t, text: s.text + ' (' + r.title + ')', o: k, d: 1.5 }));
     });
     out.sort((a, b) => a.t - b.t || a.o - b.o || a.d - b.d);
     return out;

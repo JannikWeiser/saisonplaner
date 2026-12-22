@@ -721,3 +721,15 @@ assert.ok(/data-k="fest"/.test(read('app.js')) && !/data-k="fixon"/.test(read('a
   const z = ZP.sanitize({ days: [{ blocks: [mk(true), Object.assign(mk(), { presGroup: 'x' })] }] });
   assert.deepStrictEqual(z.days[0].blocks.map((b) => b.presGroup), ['once', undefined]);
 }
+
+// ---------- Text/Planer-Übergabe: Ergebnis je Kategorie nur, wenn Kategorien unterschiedlich enden
+{
+  const b = round('lead', 'final', [{ name: 'U15 W', n: 8 }, { name: 'U17 W', n: 8 }], { insp: 0 }, { pres: 8, presPause: 2 });
+  b.tracks = 1; b.fix = '16:20'; b.presGroup = 'once';
+  const it = ZP.toPlanItems({ name: 'x', days: [{ date: '', start: '09:00', blocks: [b] }] }).days[0].items.map((x) => x.t + ' ' + x.text.split(' (')[0]);
+  assert.deepStrictEqual(it.filter((x) => /Ergebnis/.test(x)).length, 2);
+  const i15 = it.findIndex((x) => /Ergebnis \+ Einspruchsfrist – U15 W$/.test(x)), i17 = it.findIndex((x) => /^\S+ U17 W klettert/.test(x));
+  assert.ok(i15 >= 0 && i15 < i17 && it[i15].slice(0, 5) === it[i17].slice(0, 5), 'Ergebnis U15 vor Start U17, gleiche Uhrzeit');
+  const one = ZP.toPlanItems({ name: 'x', days: [{ date: '', start: '09:00', blocks: [round('lead', 'final', [{ name: 'Damen', n: 8 }])] }] }).days[0].items;
+  assert.ok(!one.some((x) => /Ergebnis/.test(x.text)), 'eine Kategorie: keine eigene Ergebnis-Zeile');
+}

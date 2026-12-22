@@ -478,6 +478,7 @@
           <div id="ev-docs"></div>
           <div class="btn-row"><button type="button" class="btn ghost sm" id="ev-doc-add">+ Dokument</button></div>
           <p class="small zp-links" id="ev-zeitplan" hidden></p>
+          <details class="zp-preview" id="ev-zp-preview" hidden><summary>Zeitplan ansehen</summary><div id="ev-zp-body"><p class="muted small">Wird geladen …</p></div></details>
           <datalist id="dl-docs"><option value="Ausschreibung"><option value="Zeitplan"><option value="Startliste"><option value="Ergebnisse"><option value="Regelwerk"><option value="Hotelbuchung"><option value="Vertrag"><option value="Protokoll"></datalist>
         </fieldset>
 
@@ -576,7 +577,7 @@
           <div id="mail-plan-pane" hidden>
             <label class="field"><span>Treffpunkt</span><input id="plan-meet" maxlength="300" placeholder="z. B. 08:15 Haupteingang, Teambriefing im Jury-Raum"></label>
             <div class="plan-top"><p class="muted small"><b>◷ Programmpunkt</b> (geht über {ablauf} in Mails und WhatsApp) · <b>☐ To-do</b> zum Abhaken – Symbol antippen zum Wechseln. <span id="plan-summary"></span></p>
-              <span class="btn-row"><button type="button" class="btn ghost sm" id="plan-sched">Zeitplan aus Ausschreibung …</button><button type="button" class="btn ghost sm" id="plan-leitstand">Tagesübersicht →</button></span></div>
+              <span class="btn-row"><button type="button" class="btn ghost sm" id="plan-sched">Zeitplan aus Ausschreibung …</button><button type="button" class="btn ghost sm" id="plan-zp" hidden>Aus Zeitplanrechner …</button><button type="button" class="btn ghost sm" id="plan-leitstand">Tagesübersicht →</button></span></div>
             <div id="team-link" class="tl-box" hidden></div>
             <div id="plan-list"></div>
           </div>
@@ -612,12 +613,14 @@
 
   <dialog id="dlg-sched" class="dlg">
     <form method="dialog" autocomplete="off">
-      <header class="dlg-head"><h2>Zeitplan aus der Ausschreibung</h2><button type="button" class="icon-btn" data-close aria-label="Schließen">✕</button></header>
+      <header class="dlg-head"><h2 id="sched-title">Zeitplan aus der Ausschreibung</h2><button type="button" class="icon-btn" data-close aria-label="Schließen">✕</button></header>
       <div class="dlg-body">
+        <div id="sched-pdf">
         <p class="muted small">Link zum Infosheet einfügen (in dav.results.info beim Event unter Infos: Link des PDFs kopieren) oder die PDF-Datei wählen. Das PDF wird nur in deinem Browser gelesen. Danach wählst du aus, welche Punkte in den Ablauf kommen.</p>
         <p class="small" id="sched-vl" hidden></p>
         <div class="cl-add"><input id="sched-url" type="url" inputmode="url" maxlength="300" placeholder="https://d1n1qj9geboqnb.cloudfront.net/dav/public/…" aria-label="Link zum PDF"><button type="button" class="btn ghost" id="sched-load">Laden</button></div>
         <p class="small"><label class="btn ghost sm sched-file">PDF-Datei wählen<input type="file" id="sched-file" accept="application/pdf,.pdf"></label></p>
+        </div>
         <div id="sched-out"></div>
       </div>
       <footer class="dlg-foot"><span class="spacer"></span><button type="button" class="btn ghost" data-close>Abbrechen</button><button type="button" class="btn primary" id="sched-take" disabled>Übernehmen</button></footer>

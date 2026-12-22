@@ -1137,6 +1137,34 @@ ${team.length ? `<h2>Team</h2><table class="dp-team"><tbody>${team.map((m) => `<
     const days = [...new Set(entries.map((e) => e.d))];
     return days.map((d) => ({ d, items: entries.filter((e) => e.d === d), target: d && d >= ev.start && d <= lastDay(ev) ? d : !d ? ev.start : '' }));
   }
+  /** Antwort des Planer-Servers zu einem Zeitplan aus dem Zeitplanrechner prüfen: nur erwartete Felder, Größen begrenzt. */
+  function zpPlanClean(j) {
+    if (!j || typeof j !== 'object' || !Array.isArray(j.days)) return null;
+    const str = (x, n) => String(typeof x === 'string' ? x : '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, n);
+    const days = j.days.slice(0, 7).map((d) => ({
+      date: d && typeof d.date === 'string' && isValidIso(d.date) ? d.date : '',
+      items: (d && Array.isArray(d.items) ? d.items : []).slice(0, 300)
+        .filter((x) => x && TIME_RE.test(x.t || '') && str(x.text, 200))
+        .map((x) => ({ t: x.t, text: str(x.text, 200), dur: Number.isInteger(x.dur) && x.dur > 0 && x.dur <= 1440 ? x.dur : 0, fix: x.fix === true })),
+    }));
+    return { name: str(j.name, 80) || 'Zeitplan', days };
+  }
+  /** Gruppen für „In Ablauf übernehmen“: je Zeitplan-Tag; Ziel = gleiches Datum im Event (ab Vortag), ohne Datum der n-te Wettkampftag. */
+  function zpSchedGroups(plans, ev) {
+    const evDays = rangeDays(ev.start, lastDay(ev)), from = addDays(firstDay(ev), -1), out = [];
+    for (const p of plans) {
+      p.days.forEach((d, i) => {
+        if (!d.items.length) return;
+        out.push({
+          d: d.date,
+          label: (plans.length > 1 ? p.name + ' · ' : '') + (d.date ? fmtWd(d.date) : 'Tag ' + (i + 1)),
+          target: d.date ? (d.date >= from && d.date <= lastDay(ev) ? d.date : '') : evDays[i] || '',
+          items: d.items.map((x) => ({ ...x, on: true, zp: true })),
+        });
+      });
+    }
+    return out;
+  }
   /** Team-Link gilt bis 2 Tage nach dem letzten Event-Tag (danach automatisch aus). */
   function teamLinkUntil(ev) { return addDays(lastDay(ev), 2); }
   function teamLinkActive(ev, today) { return !!(ev && ev.teamLink) && (today || todayIso()) <= teamLinkUntil(ev); }
@@ -1376,7 +1404,7 @@ ${team.length ? `<h2>Team</h2><table class="dp-team"><tbody>${team.map((m) => `<
     isActive, firstDay, lastDay, eventDays, roleName, findRole, money, euro, conflicts, worstLevel,
     eventsInYear, sortEvents, weekendKey,
     DEFAULT_CHECKLISTS, CHECKLIST_NAMES, CUSTOM_ROLE_RX, ROLE_MAX, hasTemplate, checklistName, prepTplOf, checklistTemplate, PREP_DISC_DEFAULT, terminOpen, weekendStreak, myRoom, featureOn,
-    planShift, planEnd, planDelay, delayText, planRebase, schedSplit, seasonStats, EXTRA_STATUS, cleanExtraIncome, extraIn, MAIL_SECTIONS, TEAM_POSITIONS, MAIL_DEFAULTS, mailSections, mailDefaults, mailRules, officialMail, teamSorted, nights, MSG_DEFAULTS, MSG_VARS, templateMsg, planLines, addMinutes, offText, planSort, planOrder, planTime, ROUND_RE, isRound, planDiscs, DAY_DISC, DAY_DISC_DEFAULT, dayTplOf, dayTplKeys, addRoundFollowers, planDayItems, planWho, planFor, planDone, meLabel, planDayText, planDayPrint, planMatch, planSheetList, planSheetsPrint, pdfLines, parseSchedule, scheduleDays, teamLinkUntil, teamLinkActive,
+    planShift, planEnd, planDelay, delayText, planRebase, schedSplit, seasonStats, EXTRA_STATUS, cleanExtraIncome, extraIn, MAIL_SECTIONS, TEAM_POSITIONS, MAIL_DEFAULTS, mailSections, mailDefaults, mailRules, officialMail, teamSorted, nights, MSG_DEFAULTS, MSG_VARS, templateMsg, planLines, addMinutes, offText, planSort, planOrder, planTime, ROUND_RE, isRound, planDiscs, DAY_DISC, DAY_DISC_DEFAULT, dayTplOf, dayTplKeys, addRoundFollowers, planDayItems, planWho, planFor, planDone, meLabel, planDayText, planDayPrint, planMatch, planSheetList, planSheetsPrint, pdfLines, parseSchedule, scheduleDays, zpPlanClean, zpSchedGroups, teamLinkUntil, teamLinkActive,
     materialWindow, materialConflicts, eventMaterial, packDue, backDue, invoiceDue, loansDue,
     TIME_RE, CAL_DEFAULTS, calendarDays, venueText, venueMaps, mapsLink,
     REPORT_LEVELS, REPORT_DISCIPLINES, guessLevel, guessDiscipline, reportDate, reportRow, reportTsv, reportDue, checklistOf, dueDate, offsetLabel, checklistRows, checklistSummary,

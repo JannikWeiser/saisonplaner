@@ -1208,4 +1208,11 @@ body.help-on main { padding-bottom: 96px; }
 @media (max-width: 700px) { .plan-top .btn-row { flex-wrap: wrap; justify-content: flex-start; } }
 /* Unsichtbarer Zwischenspeicher fürs Kopieren (Ausweichweg) */
 .copy-buffer { position: fixed; top: 0; left: -9999px; opacity: 0; font-size: 16px; } /* 16px: kein Zoom auf dem iPhone */
+.zp-preview { margin-top: 8px; }
+.zp-preview > summary { cursor: pointer; font-size: 13.5px; font-weight: 600; color: var(--accent); }
+.zp-preview .zp-day { margin: 10px 0 4px; }
+.zp-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; font-size: 13px; }
+.zp-list li { display: grid; grid-template-columns: 92px 1fr; gap: 8px; }
+.zp-t { font-variant-numeric: tabular-nums; color: var(--muted); }
+.zp-fix { color: var(--accent); white-space: nowrap; }
 .zp-links { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
