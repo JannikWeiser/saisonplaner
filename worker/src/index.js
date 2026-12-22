@@ -9,7 +9,7 @@ import { EmailMessage } from 'cloudflare:email';
 import { verifyAccess } from './access.mjs';
 import { d1Store, tenantOf } from './store.mjs';
 import { postBox, acctOf } from './post.mjs';
-import { zeitplanLinks, zeitplanPlan } from './zeitplanstore.mjs';
+import { zeitplanLinks, zeitplanPlan, zeitplanRounds } from './zeitplanstore.mjs';
 
 // Speicher: D1 (store.mjs; im Clon mit getrennten Bereichen je Person)
 const multi = (env) => env.MULTI_USER === '1';
@@ -101,6 +101,15 @@ export default {
     }
     // … und den fertig gerechneten Ablauf eines verknüpften Zeitplans (Vorschau im Event, „In Ablauf übernehmen“)
     const zpm = env.ZEITPLAN_ORIGIN && request.method === 'GET' ? /^\/api\/zeitplan-plan\/([a-z0-9]{4,24})$/.exec(new URL(request.url).pathname) : null;
+    // … und die Runden mit ihren Eingaben (Showcaller-Generator)
+    const zrm = env.ZEITPLAN_ORIGIN && request.method === 'GET' ? /^\/api\/zeitplan-rounds\/([a-z0-9]{4,24})$/.exec(new URL(request.url).pathname) : null;
+    if (zrm) {
+      const rr = await zeitplanRounds(env.DB, zrm[1]);
+      return new Response(JSON.stringify(rr || { error: 'Zeitplan nicht gefunden' }), {
+        status: rr ? 200 : 404,
+        headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' },
+      });
+    }
     if (zpm) {
       const plan = await zeitplanPlan(env.DB, zpm[1]);
       return new Response(JSON.stringify(plan || { error: 'Zeitplan nicht gefunden' }), {

@@ -1165,6 +1165,281 @@ ${team.length ? `<h2>Team</h2><table class="dp-team"><tbody>${team.map((m) => `<
     }
     return out;
   }
+  /* ---------- Showcaller: sekundengenauer Feinablauf je Runde, getrennt vom Tagesablauf ----------
+     ev.show = { rev, rounds: [{ id, title, date, start, gen, steps: [{ id, kind, text, sec, fix?, cue? }] }] }
+     Live-Stand liegt getrennt (Server-Speicher), damit „Weiter“ nie mit dem Bearbeiten in Konflikt gerät. */
+  const SHOW_FMT = { lead: 'Lead-Finale', bws: 'Boulder-Finale (World Series)', bcl: 'Boulder – Rotation (Intervall/Classic)', sf: 'Speed-Finale (K.-o.)', free: 'Leer – selbst eintragen' };
+  const SHOW_KIND = { insp: 'Besichtigung', pres: 'Präsentation', pause: 'Pause', intro: 'Vorstellung', climb: 'Klettern', change: 'Wechsel', race: 'Lauf', result: 'Ergebnis', item: 'Punkt' };
+  const SHOW_LIM = { rounds: 8, steps: 400, total: 1200, text: 120, cue: 300, sec: 7200, cats: 4, n: 64, name: 60 };
+  const SHOW_DEF = {
+    lead: { climb: 6, change: 2, intro: 0, insp: 6, pres: 5, presPause: 2, appeal: 2, mode: 'parallel' },
+    bws: { boulders: 4, max: 4, change: 1, intro: 0, inspMode: 'per', inspPer: 2, inspAll: 8, pres: 5, presPause: 2, appeal: 2, mode: 'alt' },
+    bcl: { boulders: 4, interval: 4, pauseSec: 15, rest: 1, insp: 8, pres: 5, presPause: 2, appeal: 2, mode: 'parallel' },
+    sf: { lanes: 2, intro: 20, run: 15, result: 15, changeSec: 30, stagePause: 3, presAt: 'medal', pres: 5, presPause: 2, appeal: 2, mode: 'alt' },
+    free: {},
+  };
+  // Grenzen je Feld [min, max, ganzzahlig]
+  const SHOW_RANGE = {
+    climb: [1, 15], change: [0, 15], intro: [0, 300, 1], insp: [0, 30], pres: [0, 30], presPause: [0, 30], appeal: [0, 60],
+    boulders: [1, 10, 1], max: [1, 10], inspPer: [0, 10], inspAll: [0, 30], interval: [1, 10], pauseSec: [0, 120, 1], rest: [0, 5, 1],
+    lanes: [2, 4, 1], run: [1, 120, 1], result: [0, 120, 1], changeSec: [0, 300, 1], stagePause: [0, 30],
+  };
+  const SHOW_SEL = { mode: ['parallel', 'seq', 'alt'], inspMode: ['per', 'all'], presAt: ['medal', 'semi', 'start'] };
+  const SHOW_ID = /^[a-z0-9]{4,24}$/;
+  const sstr = (x, n) => String(typeof x === 'string' ? x : '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, n);
+  const sid = () => Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6);
+  const sint = (x, a, b, d) => { const v = Math.round(Number(x)); return Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : d; };
+
+  /** Eingaben des Generators prüfen (Zahlen begrenzt, Namen gekürzt). */
+  function showGenClean(g) {
+    if (!g || typeof g !== 'object' || !Object.prototype.hasOwnProperty.call(SHOW_DEF, g.fmt)) return null;
+    const d = SHOW_DEF[g.fmt], out = { fmt: g.fmt };
+    for (const k of Object.keys(d)) {
+      if (SHOW_SEL[k]) { out[k] = SHOW_SEL[k].includes(g[k]) ? g[k] : d[k]; continue; }
+      const [a, b, int] = SHOW_RANGE[k], x = Number(g[k]);
+      out[k] = Number.isFinite(x) ? Math.min(b, Math.max(a, int ? Math.round(x) : Math.round(x * 100) / 100)) : d[k];
+    }
+    if ('lanes' in out) out.lanes = out.lanes >= 3 ? 4 : 2;
+    out.cats = (Array.isArray(g.cats) ? g.cats : []).filter((c) => c && typeof c === 'object').slice(0, SHOW_LIM.cats).map((c) => ({
+      name: sstr(c.name, 30), n: sint(c.n, 1, SHOW_LIM.n, 8),
+      names: (Array.isArray(c.names) ? c.names : []).slice(0, SHOW_LIM.n).map((x) => sstr(x, SHOW_LIM.name)),
+    }));
+    if (!out.cats.length && g.fmt !== 'free') out.cats = [{ name: '', n: 8, names: [] }];
+    return out;
+  }
+  function showSpeedQuota(n, lanes) { return n >= 32 && lanes === 4 ? 32 : n >= 16 ? 16 : n >= 8 ? 8 : n >= 4 ? 4 : 0; }
+  function showSpeedStages(q, lanes) {
+    const st = [];
+    if (!q) return st;
+    if (lanes === 4) { for (let k = q / 4; k >= 1; k /= 2) st.push(k); return st; }
+    for (let k = q / 2; k >= 2; k /= 2) st.push(k);
+    st.push(2); // kleines + großes Finale
+    return st;
+  }
+  // Setzliste im K.-o.-Baum: 1–16, 8–9, … (wer sich später trifft, steht nebeneinander)
+  function showSeeds(n) {
+    let s = [1, 2];
+    while (s.length < n) { const m = s.length * 2; s = s.flatMap((x) => [x, m + 1 - x]); }
+    return s;
+  }
+
+  /** Erzeugt die Schritte einer Runde aus den Generator-Eingaben. */
+  function showGen(g0) {
+    const g = showGenClean(g0);
+    if (!g || g.fmt === 'free') return [];
+    const out = [];
+    const add = (kind, text, sec, cue) => out.push({ id: sid(), kind, text: sstr(text, SHOW_LIM.text), sec: Math.max(0, Math.min(SHOW_LIM.sec, Math.round(sec))), ...(cue ? { cue: sstr(cue, SHOW_LIM.cue) } : {}) });
+    const cats = g.cats, multi = cats.length > 1;
+    const nameOf = (c, i) => c.names[i] || 'Athlet:in ' + (i + 1);
+    const label = (c, i) => (multi && c.name ? c.name + ' · ' : '') + nameOf(c, i);
+    const head = (insp) => {
+      if (insp > 0) add('insp', 'Besichtigung', insp * 60);
+      if (g.pres > 0) add('pres', 'Präsentation der Finalist:innen', g.pres * 60);
+      if (g.pres > 0 && g.presPause > 0) add('pause', 'Pause nach der Präsentation', g.presPause * 60);
+    };
+    const tail = (cat) => { if (g.appeal > 0) add('result', 'Ergebnis & Einspruchsfrist' + (cat ? ' · ' + cat : ''), g.appeal * 60); };
+    // Auftritte: gleichzeitig = je Startplatz alle Kategorien zusammen; abwechselnd = D1, H1, D2, H2 …; nacheinander = Kategorie für Kategorie
+    const slots = () => {
+      const maxN = Math.max(...cats.map((c) => c.n)), s = [];
+      if (multi && g.mode === 'parallel') { for (let i = 0; i < maxN; i++) s.push(cats.filter((c) => i < c.n).map((c) => ({ c, i }))); return s; }
+      if (multi && g.mode === 'alt') { for (let i = 0; i < maxN; i++) for (const c of cats) if (i < c.n) s.push([{ c, i }]); return s; }
+      for (const c of cats) for (let i = 0; i < c.n; i++) s.push([{ c, i }]);
+      return s;
+    };
+    const who = (sl) => sl.map((x) => label(x.c, x.i)).join(' / ');
+    if (g.fmt === 'lead') {
+      head(g.insp);
+      const sl = slots();
+      sl.forEach((x, k) => {
+        if (g.intro > 0) add('intro', 'Vorstellung · ' + who(x), g.intro);
+        add('climb', who(x), g.climb * 60, 'Startplatz ' + (x[0].i + 1) + (x.length === 1 ? ' von ' + x[0].c.n : ''));
+        const catEnd = !multi || g.mode !== 'seq' ? false : k === sl.length - 1 || sl[k + 1][0].c !== x[0].c;
+        if (catEnd) { tail(x[0].c.name); return; }
+        if (k < sl.length - 1 && g.change > 0) add('change', 'Wechsel', g.change * 60);
+      });
+      if (!(multi && g.mode === 'seq')) tail('');
+    } else if (g.fmt === 'bws') {
+      head(g.inspMode === 'all' ? g.inspAll : g.inspPer * g.boulders);
+      const sl = slots();
+      for (let b = 1; b <= g.boulders; b++) {
+        sl.forEach((x, k) => {
+          if (g.intro > 0 && b === 1) add('intro', 'Vorstellung · ' + who(x), g.intro);
+          add('climb', 'Boulder ' + b + ' · ' + who(x), g.max * 60);
+          if (!(b === g.boulders && k === sl.length - 1) && g.change > 0) add('change', 'Wechsel', g.change * 60);
+        });
+      }
+      tail('');
+    } else if (g.fmt === 'bcl') {
+      head(g.insp);
+      const r = g.rest, B = g.boulders;
+      const groups = multi && g.mode !== 'parallel' ? cats.map((c) => [c]) : [cats];
+      groups.forEach((grp) => {
+        const R = Math.max(...grp.map((c) => c.n + (B - 1) * (1 + r))), cat = groups.length > 1 ? grp[0].name : '';
+        for (let k = 1; k <= R; k++) {
+          const cue = [];
+          // Person i ist an Boulder b in Rotation i + (b − 1) × (1 + r)
+          for (const c of grp) for (let b = 1; b <= B; b++) { const i = k - (b - 1) * (1 + r); if (i >= 1 && i <= c.n) cue.push('B' + b + ': ' + label(c, i - 1)); }
+          add('climb', 'Rotation ' + k + ' von ' + R + (cat ? ' · ' + cat : ''), g.interval * 60, cue.join(' · '));
+          if (k < R && g.pauseSec > 0) add('change', 'Wechsel', g.pauseSec);
+        }
+        tail(cat);
+      });
+    } else if (g.fmt === 'sf') {
+      const groups = cats.map((c) => ({ c, q: showSpeedQuota(c.n, g.lanes) })).filter((x) => x.q).map((x) => ({ ...x, st: showSpeedStages(x.q, g.lanes) }));
+      if (!groups.length) return out;
+      const stageName = (st, s) => {
+        const k = st[s], last = s === st.length - 1, field = k * (g.lanes === 4 ? 4 : 2);
+        return last ? 'Finale' : field === 4 ? 'Halbfinale' : field === 8 ? 'Viertelfinale' : field === 16 ? 'Achtelfinale' : '1/16-Finale';
+      };
+      const presAt = (len) => (g.presAt === 'start' ? 0 : Math.max(0, len - (g.presAt === 'semi' ? 2 : 1)));
+      const pres = () => { if (g.pres > 0) add('pres', 'Präsentation der Finalist:innen', g.pres * 60); if (g.pres > 0 && g.presPause > 0) add('pause', 'Pause nach der Präsentation', g.presPause * 60); };
+      let first = true;
+      const stage = (gr, s, follow) => {
+        const name = stageName(gr.st, s), k = gr.st[s], cat = multi && gr.c.name ? ' · ' + gr.c.name : '';
+        // follow = gleiche Phase der nächsten Kategorie (abwechselnd): nur Wechsel statt Phasenpause
+        if (follow) { if (g.changeSec > 0) add('change', 'Wechsel', g.changeSec); }
+        else if (!first && g.stagePause > 0) add('pause', 'Pause vor: ' + name + cat, g.stagePause * 60);
+        first = false;
+        const seeds = s === 0 && g.lanes === 2 && gr.c.names.some(Boolean) ? showSeeds(gr.q) : null;
+        for (let j = 0; j < k; j++) {
+          const rn = s === gr.st.length - 1 && g.lanes === 2 ? (j === 0 ? 'Kleines Finale' : 'Großes Finale') : name + ' · Lauf ' + (j + 1) + ' von ' + k;
+          const pair = seeds ? [seeds[2 * j], seeds[2 * j + 1]].map((p) => gr.c.names[p - 1] || 'Platz ' + p).join(' – ') : '';
+          if (g.intro > 0) add('intro', 'Vorstellung · ' + rn + cat, g.intro, pair);
+          add('race', rn + cat, g.run, pair);
+          if (g.result > 0) add('result', 'Ergebnis · ' + rn + cat, g.result);
+          if (j < k - 1 && g.changeSec > 0) add('change', 'Wechsel', g.changeSec);
+        }
+      };
+      if (multi && g.mode === 'alt') {
+        // vom Ende her ausgerichtet, damit alle Medal Races zusammen am Schluss liegen; eine Präsentation für alle
+        const maxS = Math.max(...groups.map((x) => x.st.length));
+        for (let step = 0; step < maxS; step++) {
+          if (step === presAt(maxS)) { pres(); first = true; } // Präsentation ersetzt die Pause davor
+          let follow = false;
+          for (const gr of groups) { const s = step - (maxS - gr.st.length); if (s >= 0) { stage(gr, s, follow); follow = true; } }
+        }
+        tail('');
+      } else {
+        for (const gr of groups) {
+          for (let s = 0; s < gr.st.length; s++) { if (s === presAt(gr.st.length)) { pres(); first = true; } stage(gr, s, false); }
+          tail(multi ? gr.c.name : '');
+        }
+      }
+    }
+    return out;
+  }
+
+  /** Runde aus dem Zeitplanrechner → Generator-Eingaben (Format, Kategorien, Zeiten). Unbekannte Formate (Quali-Flash, JAM …) → null. */
+  function showFromZp(r) {
+    if (!r || typeof r !== 'object') return null;
+    const p = r.p && typeof r.p === 'object' ? r.p : {}, o = r.org && typeof r.org === 'object' ? r.org : {};
+    const fmt = { lead: 'lead', bws: 'bws', bcl: 'bcl', bi: 'bcl', sf: 'sf' }[r.fmt];
+    if (!fmt) return null;
+    const g = { fmt, mode: r.mode, cats: (Array.isArray(r.cats) ? r.cats : []).map((c) => ({ name: c && c.name, n: c && c.n, names: [] })), pres: o.pres, presPause: o.presPause, appeal: o.appeal };
+    if (fmt === 'lead') Object.assign(g, { climb: p.climb, change: p.change, insp: p.insp });
+    if (fmt === 'bws') Object.assign(g, { boulders: p.boulders, max: p.max, change: p.change, inspMode: p.inspMode, inspPer: p.inspPer, inspAll: p.inspAll });
+    if (fmt === 'bcl') Object.assign(g, { boulders: p.boulders, interval: r.fmt === 'bcl' ? p.max : p.interval, pauseSec: p.pauseSec, rest: p.rest,
+      insp: r.fmt === 'bi' ? p.insp : p.inspMode === 'all' ? p.inspAll : (Number(p.inspPer) || 0) * (Number(p.boulders) || 0) });
+    if (fmt === 'sf') Object.assign(g, { lanes: p.lanes, stagePause: p.stagePause, presAt: p.presAt });
+    return { title: sstr(r.title, 80), date: isValidIso(r.date) ? r.date : '', start: TIME_RE.test(r.start || '') ? r.start : '', gen: showGenClean(g) };
+  }
+  /** Feinablauf prüfen (Server und Browser): Grenzen, nur bekannte Felder. */
+  function showClean(sh) {
+    if (!sh || typeof sh !== 'object' || !Array.isArray(sh.rounds)) return null;
+    let total = 0;
+    const seen = new Set();
+    const rounds = sh.rounds.filter((r) => r && typeof r === 'object').slice(0, SHOW_LIM.rounds).map((r) => {
+      const id = SHOW_ID.test(r.id || '') && !seen.has(r.id) ? r.id : sid();
+      seen.add(id);
+      const ids = new Set();
+      const steps = (Array.isArray(r.steps) ? r.steps : []).filter((s) => s && typeof s === 'object')
+        .slice(0, Math.max(0, Math.min(SHOW_LIM.steps, SHOW_LIM.total - total))).map((s) => {
+          const sidv = SHOW_ID.test(s.id || '') && !ids.has(s.id) ? s.id : sid();
+          ids.add(sidv);
+          const cue = sstr(s.cue, SHOW_LIM.cue);
+          return { id: sidv, kind: Object.prototype.hasOwnProperty.call(SHOW_KIND, s.kind) ? s.kind : 'item', text: sstr(s.text, SHOW_LIM.text) || 'Punkt',
+            sec: sint(s.sec, 0, SHOW_LIM.sec, 60), ...(TIME_RE.test(s.fix || '') ? { fix: s.fix } : {}), ...(cue ? { cue } : {}) };
+        });
+      total += steps.length;
+      return { id, title: sstr(r.title, 80) || 'Runde', date: isValidIso(r.date) ? r.date : '', start: TIME_RE.test(r.start || '') ? r.start : '', gen: showGenClean(r.gen), steps };
+    });
+    return { rev: sint(sh.rev, 0, 1e9, 0), rounds };
+  }
+
+  const hmSec = (t) => (TIME_RE.test(t || '') ? (Number(t.slice(0, 2)) * 60 + Number(t.slice(3))) * 60 : null);
+  /** Geplanter Beginn jedes Schritts (Sekunden ab Rundenbeginn). Feste Uhrzeit: wird gewartet, bis sie erreicht ist. */
+  function showTimes(round) {
+    const base = hmSec(round.start), at = [];
+    let t = 0;
+    for (const s of round.steps) {
+      if (s.fix && base !== null) { let f = hmSec(s.fix) - base; if (f < -43200) f += 86400; if (f > t) t = f; }
+      at.push(t);
+      t += s.sec;
+    }
+    return { at, total: t };
+  }
+  /** Uhrzeit (Ortszeit des Geräts) eines Tages + HH:MM in ms. */
+  function showClock(date, t) {
+    if (!isValidIso(date) || !TIME_RE.test(t || '')) return null;
+    return new Date(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10)), Number(t.slice(0, 2)), Number(t.slice(3))).getTime();
+  }
+  /** Dauer als m:ss bzw. h:mm:ss (negativ mit −). */
+  function showDur(sec) {
+    const neg = sec < 0, v = Math.round(Math.abs(sec)), h = Math.floor(v / 3600), m = Math.floor((v % 3600) / 60), s = v % 60;
+    return (neg ? '−' : '') + (h ? h + ':' + pad(m) : m) + ':' + pad(s);
+  }
+  /** Live-Lage: aktueller Schritt, Restzeit, Verzug gegenüber Plan, nächster fester Punkt. now = Serverzeit in ms. */
+  function showLive(round, st, now) {
+    if (!round || !st || !round.steps.length) return null;
+    const idx = Math.min(Math.max(0, st.idx | 0), round.steps.length - 1), step = round.steps[idx], tm = showTimes(round);
+    const elapsed = Math.max(0, ((st.paused || now) - st.at) / 1000);
+    const len = Math.max(0, step.sec + (st.adj || 0)), remain = len - elapsed;
+    // Uhrzeit des Plans nur, wenn die Runde ungefähr dann gestartet wurde (sonst z. B. Probelauf: ab dem tatsächlichen Start)
+    const b0 = showClock(round.date, round.start), base = b0 !== null && Math.abs(st.started - b0) < 6 * 3600000 ? b0 : null;
+    const planStep = (base !== null ? base : st.started) + tm.at[idx] * 1000;
+    const late = st.done ? 0 : (st.at - planStep) / 1000 + Math.max(0, -remain);
+    let rest = 0, nf = null;
+    for (let j = idx + 1; j < round.steps.length; j++) {
+      const s = round.steps[j];
+      if (s.fix && !nf && base !== null) {
+        const due = showClock(round.date, s.fix);
+        if (due !== null) nf = { text: s.text, fix: s.fix, slack: (due - (now + (Math.max(0, remain) + rest) * 1000)) / 1000 };
+      }
+      rest += s.sec;
+    }
+    return { idx, step, next: round.steps[idx + 1] || null, elapsed, len, remain, late, nf, done: !!st.done, paused: !!st.paused, rel: base === null,
+      end: now + (Math.max(0, remain) + rest) * 1000, n: round.steps.length };
+  }
+  /** Bedienschritt (Server): start | next | prev | pause | resume | plus | minus | stop. from = Schritt, den die Person gesehen hat. */
+  function showOp(st, op, round, now) {
+    if (!op || typeof op !== 'object') return { err: 'Ungültige Bedienung.' };
+    if (op.op === 'stop') return { st: null };
+    if (op.op === 'start') {
+      if (!round || !round.steps.length) return { err: 'Diese Runde hat noch keine Schritte.' };
+      return { st: { round: round.id, idx: 0, at: now, adj: 0, paused: 0, started: now, done: false, v: ((st && st.v) || 0) + 1 } };
+    }
+    if (!st || !round || st.round !== round.id) return { err: 'Die Runde läuft nicht (mehr).', conflict: true };
+    if (op.from !== st.idx) return { err: 'Jemand anderes hat schon weitergeschaltet.', conflict: true };
+    const n = { ...st, v: (st.v || 0) + 1 }, last = round.steps.length - 1;
+    if (op.op === 'next') {
+      if (st.done) return { err: 'Die Runde ist schon beendet.', conflict: true };
+      if (st.idx >= last) { n.done = true; n.paused = now; } else { n.idx = st.idx + 1; n.at = now; n.adj = 0; n.paused = 0; }
+    } else if (op.op === 'prev') {
+      if (st.done) { n.done = false; n.paused = 0; n.at = now; n.adj = 0; } else if (st.idx > 0) { n.idx = st.idx - 1; n.at = now; n.adj = 0; n.paused = 0; } else return { err: 'Schon am Anfang.' };
+    } else if (op.op === 'pause') { if (!st.paused) n.paused = now; }
+    else if (op.op === 'resume') { if (st.paused && !st.done) { n.at = st.at + (now - st.paused); n.paused = 0; } }
+    else if (op.op === 'plus' || op.op === 'minus') {
+      const sec = Math.max(0, Math.min(SHOW_LIM.sec, (round.steps[st.idx] || {}).sec || 0));
+      n.adj = Math.max(-sec, Math.min(3600, (st.adj || 0) + (op.op === 'plus' ? 30 : -30)));
+    } else return { err: 'Ungültige Bedienung.' };
+    return { st: n };
+  }
+  /** Gespeicherten Live-Stand prüfen. */
+  function showStClean(st) {
+    if (!st || typeof st !== 'object' || !SHOW_ID.test(st.round || '')) return null;
+    const ms = (x) => (Number.isFinite(Number(x)) && Number(x) >= 0 && Number(x) < 1e14 ? Number(x) : 0);
+    return { round: st.round, idx: sint(st.idx, 0, SHOW_LIM.steps, 0), at: ms(st.at), adj: sint(st.adj, -SHOW_LIM.sec, 3600, 0), paused: ms(st.paused), started: ms(st.started), done: st.done === true, v: sint(st.v, 0, 1e9, 0) };
+  }
   /** Team-Link gilt bis 2 Tage nach dem letzten Event-Tag (danach automatisch aus). */
   function teamLinkUntil(ev) { return addDays(lastDay(ev), 2); }
   function teamLinkActive(ev, today) { return !!(ev && ev.teamLink) && (today || todayIso()) <= teamLinkUntil(ev); }
@@ -1405,6 +1680,7 @@ ${team.length ? `<h2>Team</h2><table class="dp-team"><tbody>${team.map((m) => `<
     eventsInYear, sortEvents, weekendKey,
     DEFAULT_CHECKLISTS, CHECKLIST_NAMES, CUSTOM_ROLE_RX, ROLE_MAX, hasTemplate, checklistName, prepTplOf, checklistTemplate, PREP_DISC_DEFAULT, terminOpen, weekendStreak, myRoom, featureOn,
     planShift, planEnd, planDelay, delayText, planRebase, schedSplit, seasonStats, EXTRA_STATUS, cleanExtraIncome, extraIn, MAIL_SECTIONS, TEAM_POSITIONS, MAIL_DEFAULTS, mailSections, mailDefaults, mailRules, officialMail, teamSorted, nights, MSG_DEFAULTS, MSG_VARS, templateMsg, planLines, addMinutes, offText, planSort, planOrder, planTime, ROUND_RE, isRound, planDiscs, DAY_DISC, DAY_DISC_DEFAULT, dayTplOf, dayTplKeys, addRoundFollowers, planDayItems, planWho, planFor, planDone, meLabel, planDayText, planDayPrint, planMatch, planSheetList, planSheetsPrint, pdfLines, parseSchedule, scheduleDays, zpPlanClean, zpSchedGroups, teamLinkUntil, teamLinkActive,
+    SHOW_FMT, SHOW_KIND, SHOW_LIM, SHOW_DEF, showGenClean, showGen, showClean, showTimes, showClock, showDur, showLive, showOp, showStClean, showSeeds, showFromZp,
     materialWindow, materialConflicts, eventMaterial, packDue, backDue, invoiceDue, loansDue,
     TIME_RE, CAL_DEFAULTS, calendarDays, venueText, venueMaps, mapsLink,
     REPORT_LEVELS, REPORT_DISCIPLINES, guessLevel, guessDiscipline, reportDate, reportRow, reportTsv, reportDue, checklistOf, dueDate, offsetLabel, checklistRows, checklistSummary,

@@ -68,7 +68,7 @@ Warnungen gibt es nur für Zusagen und Anfragen, Kalenderinfos lösen keine aus:
 |---|---|
 | `server.js` | lokaler Server (startet `core.js`) |
 | `core.js` | Server-Logik für lokal und Cloud: Daten, Exporte, Google-Abgleich, Teilen |
-| `public/` | Oberfläche (`app.js`, `app.css`), gemeinsame Logik (`lib.js`), Hilfe-Texte (`help.js`), Druckansicht, Datenschutz (`datenschutz.html`), Team- und Teilen-Seiten (`teilen/`) |
+| `public/` | Oberfläche (`app.js`, `app.css`), Showcaller (`showcaller.js`, Live-Bildschirm `showlive.js`), gemeinsame Logik (`lib.js`), Hilfe-Texte (`help.js`), Druckansicht, Datenschutz (`datenschutz.html`), Team-, Teilen- und Bedien-Link-Seiten (`teilen/`) |
 | `worker/` | Cloud: Cloudflare Worker, Datenbank-Anbindung, Teilen-Worker, Setup- und Clon-Befehle |
 | `tests/` | automatische Tests (siehe unten) |
 | `data/` | deine Daten, Backups, Google-Zugang (`google.json`) |
@@ -198,6 +198,21 @@ Das **„?“** oben rechts (und in jedem Fenster, Taste **?**) schaltet den Hil
 
 - **Zeitplan aus der Ausschreibung** (Ablauf-Tab → „Zeitplan aus Ausschreibung …“): Link zum Infosheet aus dav.results.info einfügen (Adresse beginnt mit https://d1n1qj9geboqnb.cloudfront.net/dav/public/) oder die PDF-Datei wählen. Der Planer erkennt Tage und Uhrzeiten unter „Zeitplan“ und zeigt eine Vorschau pro Tag; du wählst ab, was nicht in den Ablauf soll, und übernimmst den Rest als Programmpunkte. Das PDF wird nur im Browser gelesen (pdf.js liegt im Planer); der Planer-Server holt nur Infosheets genau dieser Adresse, höchstens 10 MB.
 - **Zeitplan aus dem Zeitplanrechner** (nur im eigenen Planer, wenn der Zeitplanrechner eingerichtet ist): Ist ein Zeitplan mit dem Event verknüpft, steht im Event unter „Dokumente & Ordner“ „Zeitplan ansehen“ (alle Punkte mit Uhrzeit, 🔒 = fest) und „In Ablauf übernehmen …“, im Ablauf-Tab „Aus Zeitplanrechner …“. Du wählst wie beim PDF aus, welche Punkte an welchen Tag kommen; Uhrzeit, Ende und „fest“ kommen mit. Ändert sich der Zeitplan später, übernimmst du ihn erneut (schon vorhandene Punkte sind dann abgewählt).
+
+## Showcaller (sekundengenauer Ablauf je Runde)
+
+Getrennt vom Tagesablauf: Im Tagesablauf bleibt z. B. „18:00 Lead Finale“ eine Zeile, der Showcaller zerlegt die Runde in Schritte. Öffnen: Tagesübersicht → „Showcaller“ oder im Ablauf „Showcaller →“ (Adresse `#show?e=<Event>`). Gibt es im eigenen Planer und im Clon.
+
+- **Runden:** je Event bis zu 8 Runden (Titel, Tag, Beginn), je Runde bis zu 400 Schritte (insgesamt 1.200). Schritt = Text, Dauer (m:ss), optional „🔒 fest um“ (Uhrzeit, bis zu der gewartet wird) und ein Hinweis (Ansage, wer wo klettert). Schritte einfügen, löschen, Sekunden ändern; gespeichert wird automatisch (eigener Stand, kein Konflikt mit dem Event-Formular).
+- **Generator:** Format, Kategorien mit Anzahl und optional Namen in Startreihenfolge, Zeiten (vorbelegt nach Regelwerk 27.1), bei mehreren Kategorien gleichzeitig/abwechselnd/nacheinander.
+  - *Lead-Finale:* Besichtigung → Präsentation → Pause → je Startplatz Klettern + Wechsel → Ergebnis & Einspruchsfrist.
+  - *Boulder World Series:* Besichtigung (2 min je Boulder oder gesamt) → je Boulder jede Person nacheinander, Damen/Herren abwechselnd.
+  - *Boulder Rotation (Intervall/Classic):* Rotationen = n + (B − 1) × (1 + Ruheintervalle); der Hinweis zeigt je Rotation, wer an welchem Boulder ist.
+  - *Speed-Finale:* Quote 4/8/16 (Speed 4 auch 32), je Lauf Vorstellung, Lauf, Ergebnis, Wechsel; Speed 2 mit kleinem und großem Finale, Präsentation vor den Medal Races (wählbar). Mit Namen in Quali-Reihenfolge stehen im ersten Durchgang die Paarungen (1–16, 8–9 …).
+  - *Aus dem Zeitplanrechner* (nur eigener Planer, wenn ein Zeitplan verknüpft ist): Runde wählen → Format, Kategorien, Zeiten, Tag und Beginn werden übernommen; Namen und Sekunden ergänzt man danach.
+- **Live:** großer Countdown des aktuellen Schritts (letzte 10 s orange, überzogen rot mit „+0:12“), „Als Nächstes“, Verzug („1:30 hinter Plan“) gegen den geplanten Beginn, voraussichtliches Ende, Puffer bis zum nächsten festen Punkt. Knöpfe Weiter, Zurück, Pause, ±30 s; Tasten Leertaste/→ (Weiter), ← (Zurück), P (Pause). Wird die Runde nicht am geplanten Tag gestartet (Probelauf), zählt der Verzug ab dem tatsächlichen Start. Der Bildschirm bleibt an, solange eine Runde läuft. Drücken zwei Personen gleichzeitig Weiter, zählt es nur einmal. Drucken: Ablauf der Runde als A4.
+- **Bedien-Link** (nur eigener Planer, wie der Team-Link): eigener Link + Passwort (nur als Hash), für z. B. Moderation oder Wettkampfleitung. Sieht nur Eventname und Feinablauf, kann nur bedienen (Weiter, Zurück, Pause, ±30 s), nichts ändern; keine Preise, Notizen, Kontakte, Team, Hotel, Tagesablauf. Sitzung 12 h im Tab, Sperre nach 5 Fehlversuchen, „Neues Passwort“ beendet Sitzungen, aus 2 Tage nach dem Event. Seite: `orga…/teilen/show/<Link>`.
+- Später geplant (bewusst noch nicht drin): Mitlese-Ansicht fürs Team, Soll/Ist-Protokoll.
 
 ## Handy-Ansicht
 Unter 700 px Breite (Handy) gibt es unten eine Navigationsleiste mit fünf Reitern: Woche, Jahr, Liste, To-dos und **Mehr** (Team, Geld & Reisekosten, Einstellungen, Blocker, alle Exporte). Im Event sind Nebensachen (Hotel, Ansprechpartner, Fahrt & Steuer, Material, Kalenderzeiten, Einsatzübersicht, leere Checkliste) eingeklappt und zeigen eine Zeile Zusammenfassung; antippen klappt sie auf. Die Einstellungen sind am Handy aufklappbare Karten. Startseite ist **Woche**: was diese Woche zu erledigen ist und die nächsten Einsätze mit Navigation zur Halle und zum Hotel. Das Jahr erscheint als Monatsliste (mit „+ Blocker“ und „Wochenende frei halten“), die Liste als Karten, Dialoge im Vollbild. Es ist eine normale Webseite, keine App-Installation. Die Zahl am Reiter „Woche“ zeigt, was in den nächsten 7 Tagen fällig ist.

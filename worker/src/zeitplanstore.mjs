@@ -110,6 +110,25 @@ export async function zeitplanPlan(DB, id) {
   }
 }
 
+/** Runden eines verknüpften Zeitplans mit ihren Eingaben (für den Showcaller-Generator im Planer, nur lesen). */
+export async function zeitplanRounds(DB, id) {
+  if (!ID_RX.test(id || '')) return null;
+  try {
+    const x = await DB.prepare('SELECT id, name, event_id, data FROM zeitplaene WHERE id = ?').bind(id).first();
+    if (!x || !EVENT_RX.test(x.event_id || '')) return null;
+    const sch = ZP.sanitize(JSON.parse(x.data)), res = ZP.compute(sch), rounds = [];
+    res.days.forEach((d, i) => d.rows.forEach((r) => {
+      if (r.kind !== 'round') return;
+      const b = r.block;
+      rounds.push({ title: r.title, date: sch.days[i].date || '', start: ZP.hhmm(r.start), fmt: b.fmt, phase: b.phase, mode: b.mode,
+        cats: (b.cats || []).map((c) => ({ name: c.name, n: c.n })), p: b.p, org: b.org });
+    }));
+    return { id: x.id, name: x.name, eventId: x.event_id, rounds };
+  } catch {
+    return null;
+  }
+}
+
 export async function zeitplanLinks(DB) {
   try {
     const r = await DB.prepare('SELECT id, name, event_id, updated FROM zeitplaene WHERE event_id IS NOT NULL ORDER BY updated DESC LIMIT ' + MAX_ROWS).all();

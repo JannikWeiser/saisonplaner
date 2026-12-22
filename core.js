@@ -555,6 +555,9 @@ function cleanEvent(inp, existing) {
     sync: cleanSync(inp.sync),
     guests: same ? cleanGuests(inp.guests) : existing ? cleanGuests(existing.guests) : [],
     teamLink: same ? cleanTeamLink(inp.teamLink) : existing ? cleanTeamLink(existing.teamLink) : null,
+    // Showcaller: Feinablauf und Bedien-Link ändern sich nur über /show bzw. /showlink – ein älteres Formular überschreibt sie nie
+    show: same ? Lib.showClean(inp.show) : existing ? Lib.showClean(existing.show) : null,
+    showLink: same ? cleanShare(inp.showLink) : existing ? cleanShare(existing.showLink) : null,
     ignoredWarnings: (Array.isArray(inp.ignoredWarnings) ? inp.ignoredWarnings : [])
       .filter((k) => typeof k === 'string' && (/^[bdw]:[a-v0-9]{8,64}$/.test(k) || /^m:[a-z0-9]{1,20}$/.test(k))).slice(0, 100),
     rev: (Number(existing?.rev) || 0) + (same ? 0 : 1),
@@ -845,7 +848,7 @@ function printHtml(template, db, year, prices) {
   const payload = {
     year, prices, generated: new Date().toISOString(),
     settings: prices ? { ...db.settings, people: [], msgTpls: [] } : { ...db.settings, people: [], msgTpls: [], roles: db.settings.roles.map((r) => ({ ...r, rate: 0, aufbauRate: 0 })), anreiseFee: 0, reportLink: '', loans: [], materials: [], extraIncome: [] },
-    events: prices ? db.events.map((e) => ({ ...e, guests: [], team: [], plan: [], dayStart: {}, planDone: {}, planNotes: {}, teamLink: null, mail: null, docs: null, feedback: null, sync: null })) : db.events.map((e) => ({ ...e, guests: [], team: [], plan: [], dayStart: {}, planDone: {}, planNotes: {}, teamLink: null, mail: null, docs: null, feedback: null, sync: null, travel: null, checklist: null, notes: '', invoice: 'offen', dayRate: null, aufbauRate: null, anreiseFee: null, extras: [], contact: { name: '', phone: '', email: '' } })),
+    events: prices ? db.events.map((e) => ({ ...e, guests: [], team: [], plan: [], dayStart: {}, planDone: {}, planNotes: {}, teamLink: null, showLink: null, show: null, mail: null, docs: null, feedback: null, sync: null })) : db.events.map((e) => ({ ...e, guests: [], team: [], plan: [], dayStart: {}, planDone: {}, planNotes: {}, teamLink: null, showLink: null, show: null, mail: null, docs: null, feedback: null, sync: null, travel: null, checklist: null, notes: '', invoice: 'offen', dayRate: null, aufbauRate: null, anreiseFee: null, extras: [], contact: { name: '', phone: '', email: '' } })),
     blockers: prices ? db.blockers : db.blockers.map((b) => ({ ...b, reason: b.soft ? 'Evtl. belegt' : 'Nicht verfügbar' })),
   };
   const json = JSON.stringify(payload).replace(/</g, '\\u003c');
@@ -1238,7 +1241,8 @@ function sameText(a, b) {
 function viewEvent(ev) {
   return { ...ev,
     guests: (ev.guests || []).map((g) => ({ id: g.id, name: g.name, token: g.token, created: g.created, hotel: g.hotel, checklist: g.checklist })),
-    teamLink: ev.teamLink ? { token: ev.teamLink.token, created: ev.teamLink.created } : null };
+    teamLink: ev.teamLink ? { token: ev.teamLink.token, created: ev.teamLink.created } : null,
+    showLink: ev.showLink ? { token: ev.showLink.token, created: ev.showLink.created } : null };
 }
 /** Grundteil der Personen-Ansicht: Event und Checkliste – keine Preise, Notizen, Kontakte, Hotel oder Rechnung. */
 function sharedView(ev, settings) {
@@ -1428,6 +1432,66 @@ async function teamApi(request, ctx, token, check, note) {
   return json({ ...teamView(ev, db.settings, member), ...(session ? { session } : {}) });
 }
 
+// ---------- Showcaller: Live-Stand und Bedien-Link
+const showKey = (evId) => 'show:' + evId;
+/** Live-Stand lesen und (mit body.op) einen Bedienschritt ausführen. Liefert { status, data: { live, now } }. */
+async function showLiveStep(store, ev, body) {
+  const sh = Lib.showClean(ev.show) || { rev: 0, rounds: [] };
+  let st = Lib.showStClean(await store.getKv(showKey(ev.id)));
+  if (st && !sh.rounds.some((r) => r.id === st.round)) st = null;
+  const now = Date.now();
+  if (body && body.op) {
+    const rid = body.op === 'start' ? body.round : st && st.round;
+    const round = sh.rounds.find((r) => r.id === rid) || null;
+    const r = Lib.showOp(st, { op: String(body.op).slice(0, 10), from: Number.isInteger(body.from) ? body.from : -1 }, round, now);
+    if (r.err) return { status: r.conflict ? 409 : 400, data: { error: r.err, live: st, now } };
+    st = r.st;
+    await store.putKv(showKey(ev.id), st);
+  }
+  return { status: 200, data: { live: st, now } };
+}
+/** Was die bedienende Person sieht: Eventname und Feinablauf – nie Preise, Notizen, Kontakte, Team, Hotel. */
+function showView(ev) {
+  const sh = Lib.showClean(ev.show) || { rev: 0, rounds: [] };
+  return { kind: 'show', name: ev.name, until: Lib.teamLinkUntil(ev), rev: sh.rev,
+    rounds: sh.rounds.map((r) => ({ id: r.id, title: r.title, date: r.date, start: r.start, steps: r.steps })) };
+}
+async function showSession(sl) { const exp = Date.now() + GUEST_SESSION_MS; return exp + '.' + (await hmacText(sl.hash, 'sl1.' + sl.token + '.' + exp)); }
+async function showSessionOk(sl, s) {
+  if (typeof s !== 'string' || s.length > 200) return false;
+  const [e, sig] = s.split('.'), exp = Number(e);
+  if (!Number.isFinite(exp) || exp < Date.now() || exp > Date.now() + GUEST_SESSION_MS + 60000) return false;
+  return sameText(sig || '', await hmacText(sl.hash, 'sl1.' + sl.token + '.' + exp));
+}
+async function showApi(request, ctx, token) {
+  const store = ctx.store;
+  const body = await readJson(request).catch(() => ({}));
+  const password = typeof body.password === 'string' ? body.password.slice(0, 200) : '';
+  const db = await store.load();
+  const ev = db.events.find((e) => e.showLink && sameText(e.showLink.token, token));
+  // Unbekannter oder ausgeschalteter Link: gleiche Antwort wie falsches Passwort
+  if (!ev || ctx.multiUser || !store.getKv || !store.putKv) return fail(403, 'Link oder Passwort stimmt nicht.');
+  const sl = cleanShare(ev.showLink);
+  if (!sl) return fail(403, 'Link oder Passwort stimmt nicht.');
+  let session = null;
+  if (!password && typeof body.session === 'string') {
+    if (!(await showSessionOk(sl, body.session))) return fail(401, 'Sitzung abgelaufen – bitte das Passwort erneut eingeben.');
+  } else {
+    const kvKey = 'showfail:' + sl.token;
+    const gate = await failGate(store, kvKey, MAX_FAILS, LOCK_MS);
+    if (gate.locked) return fail(429, lockedMsg(gate.locked));
+    if (!(password && sameText(await pbkdf2(password, sl.salt, sl.iter || SHARE_ITER), sl.hash))) return fail(403, 'Link oder Passwort stimmt nicht.');
+    await store.putKv(kvKey, { n: 0, until: 0 });
+    session = await showSession(sl);
+  }
+  if (!Lib.teamLinkActive({ ...ev, teamLink: true })) return fail(410, 'Dieser Showcaller-Link ist abgelaufen. Frag bei der Person nach, die ihn dir geschickt hat.');
+  const r = await showLiveStep(store, ev, body.op ? body : null);
+  const view = showView(ev);
+  // Ablauf nur mitschicken, wenn er sich geändert hat (spart Daten beim Abfragen alle paar Sekunden)
+  const out = { ...r.data, kind: 'show', name: view.name, until: view.until, owner: db.settings.myName || '', rev: view.rev, ...(body.rev === view.rev && !session ? {} : { rounds: view.rounds }), ...(session ? { session } : {}) };
+  return json(out, r.status);
+}
+
 /**
  * Sperre gegen Durchprobieren von Passwörtern. Jeder Versuch wird ZUERST gezählt (in der Cloud atomar in D1),
  * erst danach wird das Passwort geprüft – so helfen auch viele parallele Anfragen nicht. Erfolg setzt den Zähler zurück.
@@ -1447,6 +1511,8 @@ async function shareRoute(request, ctx, url) {
   const p = url.pathname, store = ctx.store;
   const fm = p.match(/^\/kalender\/([A-Za-z0-9_-]{40,64})\.ics$/);
   if (fm && (request.method === 'GET' || request.method === 'HEAD')) return feedRoute(request, ctx, fm[1]);
+  const sm = p.match(/^\/teilen\/sapi\/([A-Za-z0-9_-]{30,64})$/);
+  if (sm && request.method === 'POST') return showApi(request, ctx, sm[1]);
   const tm = p.match(/^\/teilen\/tapi\/([A-Za-z0-9_-]{30,64})(\/check|\/note)?$/);
   if (tm && request.method === 'POST') return teamApi(request, ctx, tm[1], tm[2] === '/check', tm[2] === '/note');
   const m = p.match(/^\/teilen\/api\/([A-Za-z0-9_-]{30,64})(\/todo|\/check)?$/);
@@ -1494,8 +1560,9 @@ async function shareRoute(request, ctx, url) {
   if (request.method === 'GET' || request.method === 'HEAD') {
     if (/^\/teilen\/[A-Za-z0-9_-]{30,64}$/.test(p)) { const r = await ctx.staticFile('/teilen/index.html'); if (r) return r; }
     if (/^\/teilen\/team\/[A-Za-z0-9_-]{30,64}$/.test(p)) { const r = await ctx.staticFile('/teilen/team.html'); if (r) return r; }
-    if (p === '/teilen/teilen.js' || p === '/teilen/team.js') { const r = await ctx.staticFile(p); if (r) return r; }
-    if (/^\/teilen\/(app\.css|lib\.js|icon\.svg)$/.test(p)) { const r = await ctx.staticFile(p.slice(7)); if (r) return r; }
+    if (/^\/teilen\/show\/[A-Za-z0-9_-]{30,64}$/.test(p)) { const r = await ctx.staticFile('/teilen/show.html'); if (r) return r; }
+    if (p === '/teilen/teilen.js' || p === '/teilen/team.js' || p === '/teilen/show.js') { const r = await ctx.staticFile(p); if (r) return r; }
+    if (/^\/teilen\/(app\.css|lib\.js|showlive\.js|icon\.svg)$/.test(p)) { const r = await ctx.staticFile(p.slice(7)); if (r) return r; }
   }
   return fail(404, 'Nicht gefunden');
 }
@@ -1738,6 +1805,7 @@ async function route(request, ctx) {
       }
       // Mitmachliste der eingeladenen Personen mit löschen
       if (store.putKv) await store.putKv(guestTodoKey(cur.id), null);
+      if (store.putKv) await store.putKv(showKey(cur.id), null);
       return changed();
     }
   }
@@ -1785,6 +1853,53 @@ async function route(request, ctx) {
     return json({ event: viewEvent(ev), ...(await fullData()) });
   }
   // Team-Link ein (POST mit Passwort; vorhandener Link behält die Adresse, bekommt ein neues Passwort) oder aus (DELETE)
+  // ---------- Showcaller: Feinablauf speichern (eigener Stand show.rev; der Event-Stand bleibt, kein Konflikt mit dem Event-Formular)
+  if ((m = p.match(/^\/api\/events\/([a-v0-9]+)\/show$/)) && method === 'PUT') {
+    const db = await store.load();
+    const cur = db.events.find((e) => e.id === m[1]);
+    if (!cur) return fail(404, 'Event nicht gefunden');
+    const b = await readJson(request);
+    const have = (cur.show && Number(cur.show.rev)) || 0;
+    if (Number(b.baseRev) !== have && b.force !== true) return fail(409, 'Der Showcaller wurde inzwischen an anderer Stelle geändert.');
+    const sh = Lib.showClean(b.show);
+    if (!sh) return fail(400, 'Ungültiger Ablauf');
+    sh.rev = have + 1;
+    const next = { ...cur, show: sh };
+    const ev = cleanEvent(next, next);
+    await store.putEvent(ev);
+    const db2 = await store.load();
+    return json({ event: viewEvent(db2.events.find((e) => e.id === ev.id) || ev), ...(await fullData(db2)) });
+  }
+  // Live-Stand (Weiter, Pause, ±30 s) – getrennt vom Event gespeichert
+  if ((m = p.match(/^\/api\/events\/([a-v0-9]+)\/show\/live$/)) && (method === 'GET' || method === 'POST')) {
+    if (!store.getKv || !store.putKv) return fail(501, 'Der Live-Modus braucht den Server-Speicher.');
+    const db = await store.load();
+    const cur = db.events.find((e) => e.id === m[1]);
+    if (!cur) return fail(404, 'Event nicht gefunden');
+    const r = await showLiveStep(store, cur, method === 'POST' ? await readJson(request) : null);
+    return json(r.data, r.status);
+  }
+  // Bedien-Link: nur den Showcaller dieses Events bedienen (eigener Link + Passwort, nur als Hash)
+  if ((m = p.match(/^\/api\/events\/([a-v0-9]+)\/showlink$/)) && !ctx.multiUser && (method === 'POST' || method === 'DELETE')) {
+    const db = await store.load();
+    const cur = db.events.find((e) => e.id === m[1]);
+    if (!cur) return fail(404, 'Event nicht gefunden');
+    const ev = cleanEvent(cur, cur);
+    if (method === 'DELETE') ev.showLink = null;
+    else {
+      const b = await readJson(request);
+      if (typeof b.password !== 'string' || b.password.length < 8) return fail(400, 'Das Passwort braucht mindestens 8 Zeichen');
+      if (b.password.length > 200) return fail(400, 'Das Passwort ist zu lang');
+      if (!Lib.teamLinkActive({ ...ev, teamLink: true })) return fail(400, 'Das Event ist vorbei – ein Bedien-Link wäre sofort abgelaufen.');
+      const sl = { token: ev.showLink ? ev.showLink.token : randomToken(30), created: ev.showLink ? ev.showLink.created : new Date().toISOString(), salt: randomToken(16), iter: SHARE_ITER };
+      sl.hash = await pbkdf2(b.password, sl.salt, SHARE_ITER);
+      ev.showLink = cleanShare(sl);
+      if (store.putKv) await store.putKv('showfail:' + sl.token, { n: 0, until: 0 });
+    }
+    await store.putEvent(ev);
+    const db2 = await store.load();
+    return json({ event: viewEvent(db2.events.find((e) => e.id === ev.id) || ev), ...(await fullData(db2)) });
+  }
   if ((m = p.match(/^\/api\/events\/([a-v0-9]+)\/teamlink$/)) && !ctx.multiUser && (method === 'POST' || method === 'DELETE')) {
     const db = await store.load();
     const cur = db.events.find((e) => e.id === m[1]);

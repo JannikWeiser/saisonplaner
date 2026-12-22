@@ -22,7 +22,7 @@ function fakeD1() {
 }
 
 (async () => {
-  const { zeitplanStore, zeitplanLinks, zeitplanPlan, MAX_ROWS } = await import(path.join(__dirname, '../worker/src/zeitplanstore.mjs'));
+  const { zeitplanStore, zeitplanLinks, zeitplanPlan, zeitplanRounds, MAX_ROWS } = await import(path.join(__dirname, '../worker/src/zeitplanstore.mjs'));
   const w = (await import(path.join(__dirname, '../worker/src/zeitplan.mjs'))).default;
   const DB = fakeD1();
   const today = new Date().toISOString().slice(0, 10);
@@ -164,6 +164,14 @@ function fakeD1() {
   assert.strictEqual(await zeitplanPlan(DB, "x' OR 1=1 --"), null, 'ungültige Kennung');
   await st.put('unlink01', { zeitplan: z, force: true });
   assert.strictEqual(await zeitplanPlan(DB, 'unlink01'), null, 'nicht verknüpfte Zeitpläne liest der Planer nicht');
+  // Showcaller: Runden mit Eingaben (nur verknüpfte, Kennung streng geprüft, Clon kommt nicht dran)
+  const zr = await zeitplanRounds(DB, 'abcd1234');
+  const plan0 = ZP.toPlanItems(ZP.sanitize(z));
+  assert.ok(zr.rounds.length >= 1 && zr.rounds.every((r) => r.fmt && /^\d{2}:\d{2}$/.test(r.start) && Array.isArray(r.cats)), 'Runden mit Format, Beginn, Kategorien');
+  assert.ok(zr.rounds.every((r) => plan0.days.some((d) => d.items.some((x) => x.t === r.start && x.text === r.title))), 'gleicher Beginn wie im Rechner');
+  assert.strictEqual(await zeitplanRounds(DB, 'unlink01'), null);
+  assert.strictEqual(await zeitplanRounds(DB, "x' OR 1=1 --"), null);
+  assert.ok(idx.includes('/api\\/zeitplan-rounds\\/([a-z0-9]{4,24})$/') && idx.indexOf('return core.handle', multiAt) < idx.indexOf('zeitplanRounds(env.DB'), 'Clon (multi) kommt nie an die Runden');
   assert.ok(idx.includes('/api\\/zeitplan-plan\\/([a-z0-9]{4,24})$/') && idx.indexOf('return core.handle', multiAt) < idx.indexOf('zeitplanPlan(env.DB'), 'Clon (multi) kommt nie an den Ablauf; Kennung streng geprüft');
   // Planer prüft die Antwort selbst (nur erwartete Felder, Längen begrenzt)
   const L = require('../public/lib.js');

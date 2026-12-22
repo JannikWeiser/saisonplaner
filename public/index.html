@@ -68,6 +68,10 @@
       <div id="ls-body"></div>
     </section>
 
+    <section class="view" id="view-show" hidden>
+      <div id="sc-body"></div>
+    </section>
+
     <section class="view" id="view-jahr">
       <div class="legend">
         <span class="lg zusage">Zusage</span>
@@ -577,7 +581,7 @@
           <div id="mail-plan-pane" hidden>
             <label class="field"><span>Treffpunkt</span><input id="plan-meet" maxlength="300" placeholder="z. B. 08:15 Haupteingang, Teambriefing im Jury-Raum"></label>
             <div class="plan-top"><p class="muted small"><b>◷ Programmpunkt</b> (geht über {ablauf} in Mails und WhatsApp) · <b>☐ To-do</b> zum Abhaken – Symbol antippen zum Wechseln. <span id="plan-summary"></span></p>
-              <span class="btn-row"><button type="button" class="btn ghost sm" id="plan-sched">Zeitplan aus Ausschreibung …</button><button type="button" class="btn ghost sm" id="plan-zp" hidden>Aus Zeitplanrechner …</button><button type="button" class="btn ghost sm" id="plan-leitstand">Tagesübersicht →</button></span></div>
+              <span class="btn-row"><button type="button" class="btn ghost sm" id="plan-sched">Zeitplan aus Ausschreibung …</button><button type="button" class="btn ghost sm" id="plan-zp" hidden>Aus Zeitplanrechner …</button><button type="button" class="btn ghost sm" id="plan-leitstand">Tagesübersicht →</button><button type="button" class="btn ghost sm" id="plan-show">Showcaller →</button></span></div>
             <div id="team-link" class="tl-box" hidden></div>
             <div id="plan-list"></div>
           </div>
@@ -742,6 +746,8 @@
 
   <script src="/lib.js"></script>
   <script src="/app.js"></script>
+  <script src="/showlive.js"></script>
+  <script src="/showcaller.js"></script>
   <script src="/help.js"></script>
 </body>
 </html>

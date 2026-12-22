@@ -197,14 +197,14 @@ function render() {
   $('#year-label').textContent = S.year;
   document.body.classList.toggle('no-travel', !L.featureOn(S.data.settings, 'travel'));
   document.body.classList.toggle('no-material', !L.featureOn(S.data.settings, 'material'));
-  $('.year-switch').classList.toggle('idle', ['woche', 'tag', 'leitstand', 'todos', 'team', 'einstellungen', 'mehr'].includes(S.view));
+  $('.year-switch').classList.toggle('idle', ['woche', 'tag', 'leitstand', 'show', 'todos', 'team', 'einstellungen', 'mehr'].includes(S.view));
   const inMehr = ['team', 'finanzen', 'einstellungen', 'mehr'].includes(S.view);
-  $$('.tabs a').forEach((a) => a.classList.toggle('on', a.dataset.view === S.view || (a.dataset.view === 'mehr' && inMehr) || (a.dataset.view === 'woche' && (S.view === 'tag' || S.view === 'leitstand'))));
+  $$('.tabs a').forEach((a) => a.classList.toggle('on', a.dataset.view === S.view || (a.dataset.view === 'mehr' && inMehr) || (a.dataset.view === 'woche' && (S.view === 'tag' || S.view === 'leitstand' || S.view === 'show'))));
   $$('.view').forEach((v) => (v.hidden = v.id !== 'view-' + S.view));
   renderGooglePill();
   renderTodoBadge();
   renderInboxBtn();
-  const showTop = !['todos', 'woche', 'tag', 'leitstand', 'team', 'einstellungen', 'mehr'].includes(S.view);
+  const showTop = !['todos', 'woche', 'tag', 'leitstand', 'show', 'team', 'einstellungen', 'mehr'].includes(S.view);
   $('#stats').hidden = !showTop; $('#warnings').hidden = !showTop;
   renderStats();
   renderWarnings();
@@ -212,6 +212,7 @@ function render() {
   if (S.view === 'woche') renderWeek();
   if (S.view === 'tag') renderDay();
   if (S.view === 'leitstand') renderLeitstand();
+  if (S.view === 'show') renderShow();
   if (S.view === 'jahr') (isMobile() ? renderYearAgenda : renderYear)();
   if (S.view === 'liste') renderList();
   if (S.view === 'todos') { renderTodos(); paintBars($('#todo-body')); }
@@ -403,7 +404,7 @@ function renderLeitstand() {
     ? `<button type="button" class="btn ghost sm" data-ls-sheets="${sheetOne ? esc(f) : ''}">${sheetOne ? `Für ${esc(fw.label)} drucken` : `Je Person drucken (${sheets.length})`}</button>` : '';
   const chip = (flt, label, n, sub) => `<button type="button" class="ls-chip ${f === flt ? 'on' : ''}" data-ls-f="${esc(flt)}">${esc(label)}${sub ? `<small>${esc(sub)}</small>` : ''}<b class="${n ? '' : 'zero'}">${n ? n : '✓'}</b></button>`;
   body.innerHTML = `<div class="day-head">
-      <span class="btn-row ls-top"><a class="link-btn" href="#tag?e=${ev.id}&d=${date}">← Tagesansicht</a><button type="button" class="btn ghost sm" data-ls-edit>Ablauf bearbeiten</button></span>
+      <span class="btn-row ls-top"><a class="link-btn" href="#tag?e=${ev.id}&d=${date}">← Tagesansicht</a><button type="button" class="btn ghost sm" data-ls-edit>Ablauf bearbeiten</button><a class="btn ghost sm" href="#show?e=${ev.id}">Showcaller</a></span>
       <h2>${esc(ev.name)}</h2>
       <p class="muted small">Tagesübersicht · ${esc(L.fmtWd(date))}${(ev.dayStart || {})[date] ? ` · Beginn ${esc(ev.dayStart[date])}` : ''}</p>
       ${items.length ? `<div class="btn-row ls-actions"><button type="button" class="btn ghost sm" data-ls-text>Tag als Text kopieren</button><button type="button" class="btn ghost sm" data-ls-print>Tag drucken</button>${sheetBtn}</div>` : ''}
@@ -2289,6 +2290,7 @@ function wireMailDialog() {
   });
   $('#sched-take').onclick = takeSched;
   $('#plan-leitstand').onclick = async () => { const id = S.mail.id; await close(); if ($('#dlg-event').open) closeEventDialog?.(); location.hash = 'leitstand?e=' + id; };
+  $('#plan-show').onclick = async () => { const id = S.mail.id; await close(); if ($('#dlg-event').open) closeEventDialog?.(); location.hash = 'show?e=' + id; };
   $('#plan-meet').addEventListener('input', () => { renderMailPreview(); saveMailSoon(); });
   // Officialmail-Abschnitte
   const secs = $('#mail-sections');
@@ -2867,7 +2869,12 @@ function findBlocker(id) { return S.data.blockers.find((b) => b.id === id); }
 
 function route() {
   const [view, query] = (location.hash.slice(1) || (isMobile() ? 'woche' : 'jahr')).split('?');
-  S.view = ['woche', 'tag', 'leitstand', 'jahr', 'liste', 'todos', 'team', 'finanzen', 'einstellungen', 'mehr'].includes(view) ? view : 'jahr';
+  S.view = ['woche', 'tag', 'leitstand', 'show', 'jahr', 'liste', 'todos', 'team', 'finanzen', 'einstellungen', 'mehr'].includes(view) ? view : 'jahr';
+  if (S.view === 'show') {
+    const q = new URLSearchParams(query || '');
+    S.showEv = /^[a-v0-9]{1,64}$/.test(q.get('e') || '') ? q.get('e') : '';
+    S.showLive = q.get('live') === '1';
+  }
   if (S.view === 'tag' || S.view === 'leitstand') {
     const q = new URLSearchParams(query || '');
     S.dayEv = /^[a-v0-9]{1,64}$/.test(q.get('e') || '') ? q.get('e') : '';

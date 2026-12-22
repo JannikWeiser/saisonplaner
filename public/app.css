@@ -1129,6 +1129,95 @@ body.privat #fs-role:not(.reveal) > legend::after { content: " · Beträge verbo
 /* Leitstand: Tag als Text / Ausdruck */
 .ls-actions { margin-top: 8px; }
 #day-print { display: none; }
+/* ---------- Showcaller (Planer und Bedien-Link) */
+.sc-modes { display: inline-flex; gap: 4px; margin-left: auto; }
+.sc-status { white-space: nowrap; }
+.sc-tabs .ls-chip small { color: var(--muted); }
+.sc-add { padding-right: 12px; }
+.sc-round, .sc-steps { margin-bottom: 12px; }
+.sc-head { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-end; }
+.sc-f { display: flex; flex-direction: column; gap: 3px; font-size: 13px; min-width: 0; }
+.sc-f > span:first-child { color: var(--muted); font-size: 12.5px; }
+.sc-f input, .sc-f select, .sc-f textarea { font: inherit; font-size: 14px; }
+.sc-title { flex: 1 1 220px; }
+.sc-unit { display: flex; align-items: center; gap: 4px; }
+.sc-unit input { width: 76px; }
+.sc-gen { margin-top: 12px; border-top: 1px solid var(--border); padding-top: 10px; }
+.sc-gen > summary { cursor: pointer; font-weight: 600; }
+.sc-genrow { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin: 10px 0; }
+.sc-cats { display: flex; flex-direction: column; align-items: stretch; gap: 8px; margin: 10px 0; }
+.sc-cats > .link-btn { align-self: flex-start; }
+.sc-gen select[data-sc-g="mode"] { max-width: 360px; }
+.sc-cat { display: grid; grid-template-columns: minmax(0, 160px) 80px minmax(0, 1fr) auto; gap: 8px; align-items: start; }
+.sc-cat .sc-n input { width: 70px; }
+.sc-names textarea { width: 100%; min-height: 38px; resize: vertical; }
+.sc-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px 14px; margin: 10px 0; }
+.sc-sum { padding: 12px 16px; border-bottom: 1px solid var(--border); font-size: 14px; }
+.sc-table { display: flex; flex-direction: column; }
+.sc-tr { display: grid; grid-template-columns: 30px 70px minmax(0, 1fr) 70px 98px minmax(0, 1fr) 46px; gap: 6px; align-items: center; padding: 3px 12px; border-bottom: 1px solid var(--border); }
+.sc-th { font-size: 12px; color: var(--muted); padding-top: 8px; padding-bottom: 6px; }
+.sc-tr input { font: inherit; font-size: 13.5px; min-width: 0; width: 100%; }
+.sc-at { font-variant-numeric: tabular-nums; font-size: 13px; color: var(--muted); }
+.sc-no { font-size: 12px; text-align: right; }
+.sc-dur { text-align: right; font-variant-numeric: tabular-nums; }
+@media (hover: hover) { .sc-fixin.sc-nofix:not(:focus):not(:hover) { opacity: .35; } }
+.sc-rowbtns { display: flex; gap: 2px; justify-content: flex-end; }
+.sc-rowbtns .link-btn { font-size: 15px; padding: 2px 5px; }
+.sc-foot { padding: 10px 12px; }
+@media (max-width: 760px) {
+  .sc-cat { grid-template-columns: minmax(0, 1fr) 80px auto; }
+  .sc-cat .sc-names { grid-column: 1 / -1; grid-row: 2; }
+  .sc-tr { grid-template-columns: 26px minmax(0, 1fr) 64px 40px; padding: 6px 10px; }
+  .sc-th { display: none; }
+  .sc-tr .sc-at { grid-column: 2 / 4; grid-row: 1; }
+  .sc-tr [data-sc-s="text"] { grid-column: 2 / 4; grid-row: 2; }
+  .sc-tr .sc-dur { grid-column: 2; grid-row: 3; text-align: left; }
+  .sc-tr .sc-fixin { grid-column: 3; grid-row: 3; }
+  .sc-tr [data-sc-s="cue"] { grid-column: 2 / 4; grid-row: 4; }
+  .sc-tr .sc-rowbtns { grid-column: 4; grid-row: 1 / 3; flex-direction: column; align-items: flex-end; }
+  .sc-tr .sc-dur { width: 100%; }
+  .sc-tr .sc-fixin { width: 100%; }
+}
+/* Live */
+.sc-live { border: 1px solid var(--border); background: var(--surface); border-radius: var(--radius, 14px); padding: 16px 18px 12px; display: flex; flex-direction: column; gap: 8px; }
+.sc-top { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; font-size: 14px; }
+.sc-round { flex: 1 1 auto; min-width: 0; }
+.sc-lage { font-size: 15px; }
+.sc-lage.late { color: var(--danger); }
+.sc-lage.early { color: var(--ok); }
+.sc-kind { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-top: 6px; }
+.sc-cur { font-size: clamp(22px, 4.2vw, 40px); font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
+.sc-cue { font-size: clamp(15px, 2vw, 19px); color: var(--text); background: var(--accent-soft); border-radius: 8px; padding: 6px 10px; overflow-wrap: anywhere; }
+.sc-clock { font-size: clamp(64px, 16vw, 150px); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.sc-live.soon .sc-clock { color: var(--warn); }
+.sc-live.over .sc-clock { color: var(--danger); }
+.sc-live.paused .sc-clock { opacity: .45; }
+.sc-bar { width: 100%; height: 8px; accent-color: var(--accent); }
+.sc-live.over .sc-bar { accent-color: var(--danger); }
+.sc-next { display: flex; flex-direction: column; gap: 2px; border-top: 1px solid var(--border); padding-top: 8px; font-size: 17px; }
+.sc-next small { color: var(--muted); font-size: 12.5px; }
+.sc-fix { font-size: 14px; color: var(--muted); min-height: 1em; }
+.sc-fix.late { color: var(--danger); font-weight: 600; }
+.sc-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.sc-btns .btn { min-height: 48px; font-size: 15px; }
+.sc-btns .sc-go { flex: 1 1 200px; font-size: 19px; min-height: 60px; }
+.sc-live.done .sc-cur { color: var(--ok); }
+.sc-stop { margin: 2px 0 0; text-align: right; }
+.sc-live.busy .sc-btns, #sc-live.busy .sc-btns, #live.busy .sc-btns { opacity: .6; pointer-events: none; }
+@media (max-width: 600px) {
+  .sc-btns .sc-go { flex-basis: 100%; order: -1; min-height: 72px; }
+  .sc-btns .btn:not(.sc-go) { flex: 1 1 0; padding-left: 6px; padding-right: 6px; }
+  .sc-clock { font-size: 88px; }
+}
+.sc-start h3 { margin: 6px 0 2px; }
+.sc-btns .sc-go, .sc-start .sc-go { justify-content: center; text-align: center; }
+.sc-start .sc-go { width: 100%; min-height: 56px; font-size: 18px; margin-top: 10px; }
+.sc-preview { margin: 8px 0 0; padding-left: 20px; font-size: 14px; }
+.sc-page { max-width: 820px; }
+.sc-evname { margin: 4px 0 10px; font-size: 20px; }
+.sc-keys { margin-top: 10px; text-align: center; }
+@media (hover: none) { .sc-keys { display: none; } }
+
 @media print {
   body.print-day > *:not(#day-print) { display: none !important; }
   body.print-day { background: #fff; color: #000; }
@@ -1141,6 +1230,8 @@ body.privat #fs-role:not(.reveal) > legend::after { content: " · Beträge verbo
   #day-print .dp-plan td:first-child { width: 16mm; font-weight: 700; white-space: nowrap; }
   #day-print .dp-plan td:nth-child(2) { width: 6mm; font-size: 13pt; }
   #day-print .dp-plan td:last-child { width: 45mm; }
+  #day-print .sc-print td:nth-child(2) { width: 13mm; font-size: 11pt; }
+  #day-print .sc-print td:last-child { width: 60mm; }
   #day-print tr.prog td { color: #444; }
   #day-print tr { break-inside: avoid; }
   #day-print .dp-sheet { break-after: page; }
