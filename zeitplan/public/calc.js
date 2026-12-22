@@ -79,6 +79,7 @@
       { k: 'race', label: 'Zeit pro Race inkl. Wechsel', unit: 'min', min: 0.5, max: 10, step: 0.5, def: 1 },
       { k: 'stagePause', label: 'Pause zwischen den Phasen', unit: 'min', min: 0, max: 30, step: 0.5, def: 3 },
       { k: 'presAt', label: 'Präsentation', type: 'select', options: [['medal', 'vor den Medal Races'], ['semi', 'vor dem Halbfinale'], ['start', 'vor Rundenbeginn']], def: 'medal', hint: 'Speed B 4.5; Dauer unter „Zeiten rund um die Runde“' },
+      { k: 'finalOrder', label: 'Reihenfolge der Finals', type: 'select', options: [['cat', 'je Kategorie: kleines → großes Finale'], ['mixed', 'erst alle kleinen, dann alle großen Finals']], def: 'cat', show: (p, b) => +p.lanes === 2 && (!b || (b.mode === 'alt' && b.cats.length > 1)), hint: 'nur bei „abwechselnd“' },
     ],
   };
 
@@ -260,12 +261,20 @@
   function speedSim(groups, p, mode, pres) {
     const T = p.race, P = p.stagePause;
     const races = {}; // key gi:s → [{start,end}]
-    const presT = [];
+    const presT = [], phases = []; // phases: je Phase und Kategorie { gi, name, start, end }
     let t = 0, first = true;
-    const run = (gi, s) => {
-      const arr = [];
-      for (let j = 0; j < groups[gi].stages[s]; j++) { arr.push({ start: t, end: t + T }); t += T; }
-      races[gi + ':' + s] = arr;
+    const lanes2 = +p.lanes === 2;
+    // Race j..j2 einer Phase laufen lassen; im Speed-2-Finale ist Race 0 das kleine, Race 1 das große Finale
+    const run = (gi, s, j0, j1) => {
+      const g = groups[gi], last = s === g.stages.length - 1, arr = races[gi + ':' + s] || (races[gi + ':' + s] = []);
+      const from = j0 || 0, to = j1 === undefined ? g.stages[s] : j1;
+      const split = last && lanes2 && g.stages[s] === 2 && j1 === undefined;
+      for (let j = from; j < to; j++) {
+        arr.push({ start: t, end: t + T });
+        if (split) phases.push({ gi, name: j === 0 ? 'Kleines Finale' : 'Finale', start: t, end: t + T });
+        t += T;
+      }
+      if (!split) phases.push({ gi, name: last && lanes2 ? (from === 0 ? 'Kleines Finale' : 'Finale') : stageName(g.stages[s], last, p.lanes), start: t - (to - from) * T, end: t });
     };
     const pause = () => { if (!first) t += P; first = false; };
     const presIdx = (len) => (!pres ? -1 : Math.max(0, len - (pres.at === 'semi' ? 2 : 1)));
@@ -278,8 +287,11 @@
           const s = step - (maxS - g.stages.length);
           if (s < 0 || !g.stages[s]) return;
           if (!any) { pause(); if (step === presIdx(maxS)) doPres(); }
-          any = true; run(gi, s);
+          any = true;
+          // „erst alle kleinen, dann alle großen Finals“ (Speed 2): kleines Finale aller Kategorien, danach die großen
+          if (p.finalOrder === 'mixed' && lanes2 && step === maxS - 1 && g.stages[s] === 2) run(gi, s, 0, 1); else run(gi, s);
         });
+        if (p.finalOrder === 'mixed' && lanes2 && step === maxS - 1) groups.forEach((g, gi) => { const s = g.stages.length - 1; if (s >= 0 && g.stages[s] === 2 && races[gi + ':' + s] && races[gi + ':' + s].length === 1) run(gi, s, 1, 2); });
       }
     } else {
       groups.forEach((g, gi) => g.stages.forEach((k, s) => { pause(); if (s === presIdx(g.stages.length)) doPres(); run(gi, s); }));
@@ -297,7 +309,7 @@
       const all = g.stages.flatMap((k, s) => races[gi + ':' + s] || []);
       return all.length ? { s: Math.min(...all.map((x) => x.start)), e: Math.max(...all.map((x) => x.end)) } : { s: 0, e: 0 };
     });
-    return { dur: t, minRest, presT, cat };
+    return { dur: t, minRest, presT, cat, phases };
   }
 
   // Quali: Startfolge je Bahn um n/Bahnen (abgerundet) versetzt (Speed B 2.2, Fußnoten 29/30).
@@ -332,6 +344,7 @@
     let catTimes = null; // je Kategorie Beginn/Ende ab Start of Play (nur bei mehreren)
     const waves = []; // Besichtigung je Durchgang: { pre, cats, w }
     let presAt = []; // Zeiten (ab Start of Play) einer Präsentation mitten in der Runde (Speed-Finale)
+    let phases = null; // Speed-Finale: Phasen je Kategorie { gi, name, start, end } ab Start of Play
     const presDur = +b.org.pres > 0 ? +b.org.pres + (+b.org.presPause || 0) : 0;
     const midPres = fmt === 'sf' && presDur > 0 && p.presAt !== 'start';
 
@@ -343,15 +356,16 @@
       });
       const pr = midPres ? { at: p.presAt, dur: presDur } : null;
       if (mode === 'parallel') {
-        catTimes = [];
-        groups.forEach((g) => {
+        catTimes = []; phases = [];
+        groups.forEach((g, gi) => {
           const r = speedSim([g], p, 'seq', pr);
           comp = Math.max(comp, r.dur); catTimes.push(r.cat[0]);
+          r.phases.forEach((x) => phases.push({ ...x, gi }));
           r.presT.forEach((x) => { if (!presAt.includes(x)) presAt.push(x); });
           if (r.minRest !== null && (speedRest === null || r.minRest < speedRest)) speedRest = r.minRest;
         });
       } else {
-        const r = speedSim(groups, p, mode, pr); comp = r.dur; speedRest = r.minRest; presAt = r.presT; catTimes = r.cat;
+        const r = speedSim(groups, p, mode, pr); comp = r.dur; speedRest = r.minRest; presAt = r.presT; catTimes = r.cat; phases = r.phases;
       }
       f.push('Races × ' + num(p.race) + ' min + Pausen zwischen den Phasen je ' + num(p.stagePause) + ' min' + (midPres ? ' + Präsentation ' + num(presDur) + ' min ' + (p.presAt === 'semi' ? 'vor dem Halbfinale' : 'vor den Medal Races') + (presAt.length > 1 ? ' (' + presAt.length + '×)' : '') : '') + ' = ' + num(comp) + ' min' + (multi ? ' (' + MODES[mode] + ')' : ''));
       if (speedRest !== null) {
@@ -458,7 +472,7 @@
     if ((fmt === 'bi' || fmt === 'bcl' || fmt === 'bfl') && p.pauseSec < 15) warns.push(W('hint', 'Nach jedem Intervall sind 15 s Pause vorgesehen.', 'Boulder 4.4'));
     if (fmt === 'bfl' && flashSizes(p).length > 1 && p.recovery < 3) warns.push(W('err', 'Zwischen den Sets mindestens 3 Intervalle Erholung.', 'Boulder 4.7 C'));
 
-    return { dur: ceil(sop + comp), raw: sop + comp, insp, pres, pp, sop, comp, f, warns, flash: isFlash(fmt, p), demo: hasDemo(fmt, p), cat: catTimes, presAt, waves, inspGroup: INSP_GROUPS[b.inspGroup] ? b.inspGroup : 'cat', presOnce: b.presGroup === 'once' };
+    return { dur: ceil(sop + comp), raw: sop + comp, insp, pres, pp, sop, comp, f, warns, flash: isFlash(fmt, p), demo: hasDemo(fmt, p), cat: catTimes, presAt, phases, waves, inspGroup: INSP_GROUPS[b.inspGroup] ? b.inspGroup : 'cat', presOnce: b.presGroup === 'once' };
   }
 
   function roundTitle(b) {
@@ -542,8 +556,10 @@
         row.cat = null;
         if (rc.cat && b.cats.length > 1) {
           row.cat = b.cats.map((c, ci) => ({ name: c.name, start: sop + rc.cat[ci].s, end: sop + rc.cat[ci].e }));
-          if (row.catSplit) row.cat.forEach((c, ci) => row.sub.push({ t: c.start, end: c.end, text: (c.name || 'Kategorie ' + (ci + 1)) + ' klettert', kind: 'cat' }));
+          if (row.catSplit && !rc.phases) row.cat.forEach((c, ci) => row.sub.push({ t: c.start, end: c.end, text: (c.name || 'Kategorie ' + (ci + 1)) + ' klettert', kind: 'cat' }));
         }
+        // Speed-Finale: jede Phase je Kategorie als eigene Zeile (Achtelfinale – Damen, …, Kleines Finale, Finale)
+        if (rc.phases) rc.phases.forEach((ph) => row.sub.push({ t: sop + ph.start, end: sop + ph.end, text: ph.name + (b.cats.length > 1 ? ' – ' + (b.cats[ph.gi].name || 'Kategorie ' + (ph.gi + 1)) : ''), kind: 'phase' }));
         if (rc.sop) row.sub.push({ t: sop, text: 'Start of Play', kind: 'sop' });
         // Ergebnis + Einspruchsfrist je Kategorie-Ende (Kategorien mit gleichem Ende zusammen)
         const ends = new Map();
@@ -604,6 +620,7 @@
     dr.rows.forEach((r, k) => {
       if (r.kind === 'round') r.sub.filter((s) => s.kind === 'warm' || s.kind === 'iso' || s.kind === 'demo').forEach((s) => out.push({ t: s.t, dur: 0, text: s.text + ' (' + r.title + ')', o: k, d: 0 }));
       out.push({ t: r.start, dur: r.dur, text: r.title, fix: r.fixed, o: k, d: 1 });
+      r.sub.filter((s) => s.kind === 'phase').forEach((s) => out.push({ t: s.t, dur: s.end - s.t, text: s.text + ' (' + r.title + ')', o: k, d: 2 }));
       if (r.catSplit) r.sub.filter((s) => s.kind === 'cat').forEach((s) => out.push({ t: s.t, dur: s.end - s.t, text: s.text + ' (' + r.title + ')', o: k, d: 2 }));
       // Ergebnis + Einspruchsfrist nur, wenn Kategorien unterschiedlich enden (sonst = Ende der Runde)
       const ap = r.kind === 'round' ? r.sub.filter((s) => s.kind === 'appeal') : [];

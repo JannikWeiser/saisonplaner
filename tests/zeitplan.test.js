@@ -733,3 +733,33 @@ assert.ok(/data-k="fest"/.test(read('app.js')) && !/data-k="fixon"/.test(read('a
   const one = ZP.toPlanItems({ name: 'x', days: [{ date: '', start: '09:00', blocks: [round('lead', 'final', [{ name: 'Damen', n: 8 }])] }] }).days[0].items;
   assert.ok(!one.some((x) => /Ergebnis/.test(x.text)), 'eine Kategorie: keine eigene Ergebnis-Zeile');
 }
+
+// ---------- Speed-Finale: jede Phase als eigene Zeile, Reihenfolge der Finals wählbar
+{
+  const mk = (fo, mode) => { const b = round('sf', 'final', [{ name: 'W', n: 16 }, { name: 'M', n: 16 }]); b.mode = mode || 'alt'; if (fo) b.p.finalOrder = fo; b.fix = '14:00'; return b; };
+  const lines = (b) => ZP.computeDay(day([b])).rows[0].sub.filter((x) => x.kind === 'phase').map((x) => ZP.timeRange(x.t, x.end) + ' ' + x.text);
+  assert.strictEqual(mk().p.finalOrder, 'cat', 'Standard: je Kategorie kleines → großes Finale');
+  assert.deepStrictEqual(lines(mk()), ['14:00–14:08 Achtelfinale – W', '14:08–14:16 Achtelfinale – M', '14:19–14:23 Viertelfinale – W', '14:23–14:27 Viertelfinale – M',
+    '14:30–14:32 Halbfinale – W', '14:32–14:34 Halbfinale – M', '14:44–14:45 Kleines Finale – W', '14:45–14:46 Finale – W', '14:46–14:47 Kleines Finale – M', '14:47–14:48 Finale – M']);
+  assert.deepStrictEqual(lines(mk('mixed')).slice(6), ['14:44–14:45 Kleines Finale – W', '14:45–14:46 Kleines Finale – M', '14:46–14:47 Finale – W', '14:47–14:48 Finale – M']);
+  assert.strictEqual(ZP.roundCalc(mk('mixed')).comp, ZP.roundCalc(mk()).comp, 'gleiche Gesamtdauer');
+  // Ergebnis je Kategorie nach dem eigenen großen Finale
+  const ap = ZP.computeDay(day([mk('mixed')])).rows[0].sub.filter((x) => x.kind === 'appeal').map((x) => ZP.timeRange(x.t, x.end) + ' ' + x.text);
+  assert.deepStrictEqual(ap, ['14:47–14:49 Ergebnis + Einspruchsfrist – W', '14:48–14:50 Ergebnis + Einspruchsfrist – M']);
+  // Pause Halbfinale → Finale wird geprüft (Speed B 4.2 C): mit 0 min Phasenpause zu kurz
+  const tight = mk('mixed'); tight.p.stagePause = 0; tight.org.pres = 0;
+  assert.ok(has(ZP.roundCalc(tight).warns, 'Speed B 4.2 C', 'err'));
+  // Speed 4 und eine Kategorie: keine Auswahl; eine Kategorie ohne Namenszusatz, Speed 2 mit kleinem + großem Finale
+  const f = ZP.PARAMS.sf.find((x) => x.k === 'finalOrder');
+  assert.ok(f.show({ lanes: 2 }, mk()) && !f.show({ lanes: 4 }, mk()) && !f.show({ lanes: 2 }, mk(null, 'seq')) && !f.show({ lanes: 2 }, round('sf', 'final', [{ name: 'W', n: 8 }])));
+  const one = ZP.computeDay(day([round('sf', 'final', [{ name: 'Damen', n: 8 }])])).rows[0].sub.filter((x) => x.kind === 'phase').map((x) => x.text);
+  assert.deepStrictEqual(one, ['Viertelfinale', 'Halbfinale', 'Kleines Finale', 'Finale']);
+  const s4 = round('sf', 'final', [{ name: 'Damen', n: 16 }]); s4.p.lanes = 4;
+  assert.deepStrictEqual(ZP.computeDay(day([s4])).rows[0].sub.filter((x) => x.kind === 'phase').map((x) => x.text), ['Achtelfinale', 'Viertelfinale', 'Finale'], 'Speed 4: kein kleines Finale');
+  // „mixed“ bei „nacheinander“ ohne Wirkung; ungültige Werte → Standard
+  assert.deepStrictEqual(lines(mk('mixed', 'seq')), lines(mk('cat', 'seq')));
+  assert.strictEqual(ZP.sanitize({ days: [{ blocks: [Object.assign(mk(), { p: Object.assign(mk().p, { finalOrder: 'evil' }) })] }] }).days[0].blocks[0].p.finalOrder, 'cat');
+  // an den Planer gehen die Phasen mit
+  const it = ZP.toPlanItems({ name: 'x', days: [{ date: '', start: '09:00', blocks: [mk('mixed')] }] }).days[0].items.map((x) => x.text.split(' (')[0]);
+  assert.ok(it.includes('Kleines Finale – M') && it.includes('Achtelfinale – W'));
+}

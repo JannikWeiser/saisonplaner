@@ -67,6 +67,7 @@ Runde = Besichtigung + Präsentation + Pause nach Präsentation + Kletterteil. S
 - Races Speed 2: K.-o., nach dem Halbfinale kleines + großes Finale → 16/8/4 Races bei Quote 16/8/4.
 - Races Speed 4 (wie Abbildung 3/4 im Regelwerk): je Race 4, die besten 2 kommen weiter (je zwei Races speisen eines der nächsten Phase), ein Finallauf → Quote 16: 4 + 2 + 1 = 7, Quote 32: 8 + 4 + 2 + 1 = 15.
 - Dauer = Races × Zeit pro Race + Pause zwischen den Phasen (3 min) + Präsentation. Präsentation (5 + 2 min) standardmäßig **vor den Medal Races** (B 4.5), wählbar „vor dem Halbfinale“ oder „vor Rundenbeginn“. Der Ablauf wird simuliert, um die kürzeste Pause einer Person zwischen zwei Races zu finden. Bei „abwechselnd“ werden die Phasen vom Ende her ausgerichtet, damit alle Medal Races zusammen am Schluss liegen; eine gemeinsame Präsentation.
+- **Phasen als eigene Zeilen:** Achtelfinale, Viertelfinale, Halbfinale, Kleines Finale, Finale – bei mehreren Kategorien je Kategorie („Halbfinale – W“); gehen auch an den Planer. **Reihenfolge der Finals** (nur Speed 2, mehrere Kategorien, „abwechselnd“): *je Kategorie* kleines → großes Finale (Standard) oder *erst alle kleinen, dann alle großen Finals*. Die Pause Halbfinale → Finale wird wie alle Pausen nach B 4.2 C geprüft.
 
 ## Abgeleitete Zeiten je Runde (Unterzeilen)
 

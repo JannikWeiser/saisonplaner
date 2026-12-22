@@ -283,7 +283,7 @@
       }
       h += '</div>';
     }
-    h += '<div class="grid">' + ZP.PARAMS[b.fmt].filter((f) => !f.show || f.show(b.p)).map((f) => fieldHtml('data-p', f, b.p[f.k])).join('') + '</div>';
+    h += '<div class="grid">' + ZP.PARAMS[b.fmt].filter((f) => !f.show || f.show(b.p, b)).map((f) => fieldHtml('data-p', f, b.p[f.k])).join('') + '</div>';
     h += fixHtml(b);
     const oOpen = open.has('o:' + b.id);
     h += '<details class="org" data-org="' + esc(b.id) + '"' + (oOpen ? ' open' : '') + '><summary>Zeiten rund um die Runde <span class="muted small">Aufwärmen, Isolation, Präsentation, Einspruch</span></summary><div class="grid">' +
