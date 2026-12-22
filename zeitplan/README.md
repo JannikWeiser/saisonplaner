@@ -34,6 +34,7 @@ Tests: `tests/zeitplan.test.js` (läuft mit `node tests/run.js`). Lokal ansehen:
 - Beginnen Kategorien zu verschiedenen Zeiten (nacheinander oder auf weniger Bereichen), bekommt jede Kategorie **eigene Besichtigung/Präsentation** direkt vor ihrem Start und **eigene Zeiten für Aufwärmen, Isolation, Routendemo**; dazu eine Zeile „Herren klettert 11:32–12:52“ (auch im Text und im Planer-Export). Lead 4.5 und Jugend 20:00 werden **je Kategorie** geprüft.
 - **Eigene Vorgaben:** „Als meine Vorgabe merken“ speichert die Einstellungen einer Runde (nur Zahlen, keine Namen) für neue Runden mit gleichem Format und gleicher Runde (`zp:vorgaben`, wird wie ein Import geprüft). „Eigene Vorgabe löschen“ → wieder Regelwerk.
 - Rechts (mobil: Reiter „Zeitplan“) die Zeitleiste je Tag mit Unterzeilen und Warnungen.
+- Warnungen lassen sich mit ✕ ausblenden (in der Zeitleiste und am Punkt). Der Zeitplan merkt sich das (Feld `hide`, wird mit gespeichert, exportiert und im Saisonplaner abgelegt). Schlüssel = Punkt + Art der Warnung; Zahlen zählen nicht mit, damit eine Überschneidung nicht bei jeder Minute wieder erscheint. Am Punkt „Wieder anzeigen“, unter der Zeitleiste „Alle wieder anzeigen“. Ausgeblendete Warnungen erscheinen nicht im Ausdruck.
 
 ## Formeln
 

@@ -322,7 +322,7 @@
   function refresh() {
     last = ZP.compute(sch);
     $('#out-title').textContent = sch.name || 'Zeitplan';
-    $('#out').innerHTML = last.days.map((d, i) => ZP.dayHtml(d, i)).join('');
+    $('#out').innerHTML = last.days.map((d, i) => ZP.dayHtml(d, i, { dismiss: true })).join('') + hiddenNote();
     last.days.forEach((d, di) => d.rows.forEach((r) => {
       const host = document.querySelector('#days details.blk[data-day="' + di + '"][data-id="' + CSS.escape(r.block.id) + '"]');
       if (!host) return;
@@ -335,9 +335,34 @@
       const badge = set('badge', nAll ? '⚠ ' + nAll : '');
       if (badge) { badge.hidden = !nAll; badge.classList.toggle('hint', !nErr); badge.title = nAll ? nAll + ' Hinweis(e) zum Regelwerk' : ''; }
       const gapInfo = r.gap > 0 ? [{ lvl: 'info', msg: 'Lücke von ' + ZP.num(r.gap) + ' min zum Punkt davor.', ref: '' }] : [];
-      set('warns', gapInfo.concat(r.warns).map((w) => (w.lvl === 'info' ? '<li class="w-info">' + esc(w.msg) + '</li>' : ZP.warnHtml(w))).join(''));
+      const nHid = r.hiddenWarns.length;
+      set('warns', gapInfo.concat(r.warns).map((w) => (w.lvl === 'info' ? '<li class="w-info">' + esc(w.msg) + '</li>' : ZP.warnHtml(w, true))).join('') +
+        (nHid ? '<li class="w-hidden">' + nHid + (nHid === 1 ? ' Warnung' : ' Warnungen') + ' ausgeblendet <button type="button" class="btn ghost sm" data-unhide="' + esc(r.block.id) + '">Wieder anzeigen</button></li>' : ''));
       set('f', r.f.map((x) => '<li>' + esc(x) + '</li>').join(''));
     }));
+  }
+
+  // Weggeklickte Warnungen (gehören zum Zeitplan, werden mit ihm gespeichert)
+  function hiddenNote() {
+    const n = last.days.reduce((a, d) => a + d.hiddenWarns.length + d.rows.reduce((b, r) => b + r.hiddenWarns.length, 0), 0);
+    return n ? '<p class="muted small hidden-note no-print">' + n + (n === 1 ? ' Warnung' : ' Warnungen') + ' ausgeblendet. <button type="button" class="btn ghost sm" data-unhide="*">Alle wieder anzeigen</button></p>' : '';
+  }
+  function onHideClick(e) {
+    const h = e.target.closest('[data-hide],[data-unhide]');
+    if (!h) return;
+    e.preventDefault();
+    if (h.dataset.hide) {
+      const k = h.dataset.hide;
+      const list = (sch.hide || []).filter((x) => x !== k);
+      list.push(k);
+      sch.hide = list.slice(-ZP.LIMITS.hide);
+      toast('Warnung ausgeblendet. Unter dem Punkt wieder anzeigbar.');
+    } else {
+      const id = h.dataset.unhide;
+      const keep = (sch.hide || []).filter((x) => id !== '*' && x.split(':')[0] !== id);
+      if (keep.length) sch.hide = keep; else delete sch.hide;
+    }
+    save(); refresh();
   }
 
   // ---------- Eingaben
@@ -559,6 +584,8 @@
     days.addEventListener('input', onInput);
     days.addEventListener('change', onInput);
     days.addEventListener('click', onClick);
+    days.addEventListener('click', onHideClick);
+    $('#out').addEventListener('click', onHideClick);
     days.addEventListener('toggle', onToggle, true);
     bindTop();
     themeLabel();

@@ -5,7 +5,7 @@
   'use strict';
 
   // ---------- Grenzen (Import, Eingaben)
-  const LIMITS = { bytes: 200000, name: 80, text: 120, title: 80, cat: 30, days: 7, blocks: 60, cats: 8, n: 500 };
+  const LIMITS = { bytes: 200000, name: 80, text: 120, title: 80, cat: 30, days: 7, blocks: 60, cats: 8, n: 500, hide: 300 };
 
   const DISC = { lead: 'Lead', boulder: 'Bouldern', speed: 'Speed' };
   const PHASES = { quali: 'Qualifikation', semi: 'Halbfinale', final: 'Finale' };
@@ -433,8 +433,28 @@
   const normCat = (s) => String(s || '').trim().toLowerCase();
 
   // ---------- Ganzer Zeitplan
+  // Weggeklickte Warnungen: Schlüssel = Punkt + Art der Warnung (Zahlen zählen nicht mit, sonst käme sie bei jeder Minute wieder)
+  function warnKey(owner, w) {
+    const t = (w.ref || '') + '|' + String(w.msg || '').replace(/\d+(?:[.,:]\d+)*/g, '#');
+    let h = 0x811c9dc5;
+    for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+    return owner + ':' + h.toString(36);
+  }
+  const HIDE_RE = /^[a-z0-9]{1,24}:[a-z0-9]{1,8}$/;
   function compute(sch) {
-    return { name: sch.name, days: sch.days.map(computeDay) };
+    const hide = new Set(Array.isArray(sch.hide) ? sch.hide : []);
+    const split = (owner, list) => {
+      const shown = [], hidden = [];
+      for (const w of list) { w.key = warnKey(owner, w); (hide.has(w.key) ? hidden : shown).push(w); }
+      return [shown, hidden];
+    };
+    const days = sch.days.map((day, di) => {
+      const d = computeDay(day);
+      [d.warns, d.hiddenWarns] = split('tag' + di, d.warns);
+      d.rows.forEach((r) => { [r.warns, r.hiddenWarns] = split(r.block.id, r.warns); });
+      return d;
+    });
+    return { name: sch.name, days };
   }
   function computeDay(day) {
     const dayStart = toMin(day.start);
@@ -568,20 +588,22 @@
       })),
     };
   }
-  function warnHtml(w) {
-    return '<li class="w-' + (w.lvl === 'err' ? 'err' : 'hint') + '">' + esc(w.msg) + (w.ref ? ' <span class="ref">Regelwerk ' + esc(w.ref) + '</span>' : '') + '</li>';
+  function warnHtml(w, dismiss) {
+    const x = dismiss && w.key ? '<button type="button" class="w-x" data-hide="' + esc(w.key) + '" aria-label="Warnung ausblenden" title="Ausblenden">✕</button>' : '';
+    return '<li class="w-' + (w.lvl === 'err' ? 'err' : 'hint') + '"><span class="w-t">' + esc(w.msg) + (w.ref ? ' <span class="ref">Regelwerk ' + esc(w.ref) + '</span>' : '') + '</span>' + x + '</li>';
   }
   // Ergebnis-Zeitleiste eines Tages als HTML (auch für den Ausdruck); alles maskiert
-  function dayHtml(dr, idx) {
+  function dayHtml(dr, idx, opts) {
+    const dis = !!(opts && opts.dismiss);
     let h = '<section class="tl-day"><h3>' + esc(dr.label || 'Tag ' + (idx + 1)) + (dr.rows.length ? ' <span class="muted">' + esc(timeRange(dr.start, dr.end)) + '</span>' : '') + '</h3>';
-    if (dr.warns.length) h += '<ul class="warns">' + dr.warns.map(warnHtml).join('') + '</ul>';
+    if (dr.warns.length) h += '<ul class="warns">' + dr.warns.map((w) => warnHtml(w, dis)).join('') + '</ul>';
     if (!dr.rows.length) return h + '<p class="muted small">Noch keine Punkte.</p></section>';
     h += '<ol class="tl">';
     for (const r of dr.rows) {
       if (r.gap > 0) h += '<li class="tl-gap">Lücke ' + esc(num(r.gap)) + ' min</li>';
       h += '<li class="tl-row' + (r.kind === 'round' ? ' round' : '') + '"><span class="tl-t">' + esc(timeRange(r.start, r.end)) + (r.fixed ? ' <span class="fixmark" title="fester Beginn">fest</span>' : '') + '</span><div class="tl-body"><strong>' + esc(r.title) + '</strong>';
       if (r.sub.length) h += '<ul class="tl-sub">' + r.sub.map((s) => '<li><span>' + esc(timeRange(s.t, s.end)) + '</span> ' + esc(s.text) + '</li>').join('') + '</ul>';
-      if (r.warns.length) h += '<ul class="warns">' + r.warns.map(warnHtml).join('') + '</ul>';
+      if (r.warns.length) h += '<ul class="warns">' + r.warns.map((w) => warnHtml(w, dis)).join('') + '</ul>';
       h += '</div></li>';
     }
     return h + '</ol></section>';
@@ -643,6 +665,8 @@
     }));
     if (!days.length) throw new Error('Der Zeitplan enthält keinen Tag.');
     const out = { id: ID_RE.test(o.id || '') ? o.id : uid(), name: str(o.name, LIMITS.name) || 'Importierter Zeitplan', days };
+    const hide = Array.isArray(o.hide) ? [...new Set(o.hide.filter((k) => typeof k === 'string' && HIDE_RE.test(k)))].slice(-LIMITS.hide) : [];
+    if (hide.length) out.hide = hide; // weggeklickte Warnungen
     if (/^[A-Za-z0-9_-]{1,64}$/.test(o.eventId || '')) out.eventId = o.eventId; // Verknüpfung mit einer Veranstaltung im Saisonplaner
     return out;
   }
@@ -674,7 +698,7 @@
     esc, toMin, hhmm, num, dateLabel, timeRange, uid, isYouth,
     defaults, orgDefaults, newRound, newItem, newDay, newSchedule, example, isFlash,
     leadCalc, rotCalc, flashCalc, flashStag, flashSizes, speedQuota, speedStages, speedSim, speedQualiRest, defMode, defPhase, roundCalc, roundTitle,
-    compute, computeDay, dayLines, toText, toPlanItems, dayHtml, warnHtml,
+    compute, computeDay, warnKey, dayLines, toText, toPlanItems, dayHtml, warnHtml,
     sanitize, parseImport, exportJson, applyOwn, ownKey, hasDemo,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

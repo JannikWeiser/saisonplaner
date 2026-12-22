@@ -513,3 +513,40 @@ for (const n of [1, 2, 7, 13, 40]) {
   const z2 = ZP.sanitize({ days: [{ blocks: [{ kind: 'round', fmt: 'bfl', phase: 'quali', cats: [{ name: 'A', n: 20 }], p: { boulders: 5, sets: 2 } }] }] });
   assert.strictEqual(z2.days[0].blocks[0].p.boulders, 5);
 }
+
+// ---------- Warnungen wegklicken (Schlüssel je Punkt und Art, im Zeitplan gespeichert)
+{
+  const z = ZP.newSchedule('Test');
+  const a = ZP.newItem('Eins', 60), b = ZP.newItem('Zwei', 30, '09:30'); // Zwei beginnt fest 09:30 → Überschneidung 30 min
+  z.days[0].blocks.push(a, b);
+  let res = ZP.compute(z);
+  const w = res.days[0].rows[1].warns.find((x) => /Überschneidung/.test(x.msg));
+  assert.ok(w && /^[a-z0-9]+:[a-z0-9]+$/.test(w.key) && w.key.startsWith(b.id + ':'), 'Warnung hat Schlüssel des Punkts');
+  z.hide = [w.key];
+  res = ZP.compute(z);
+  assert.ok(!res.days[0].rows[1].warns.some((x) => /Überschneidung/.test(x.msg)), 'ausgeblendet');
+  assert.strictEqual(res.days[0].rows[1].hiddenWarns.length, 1, 'zählt als ausgeblendet');
+  assert.ok(!ZP.dayHtml(res.days[0], 0).includes('Überschneidung'), 'nicht in Zeitleiste/Ausdruck');
+  b.fix = '09:20'; // andere Minutenzahl, gleiche Art → bleibt ausgeblendet
+  assert.strictEqual(ZP.compute(z).days[0].rows[1].hiddenWarns.length, 1, 'Zahlen ändern den Schlüssel nicht');
+  delete z.hide;
+  const html = ZP.dayHtml(ZP.compute(z).days[0], 0, { dismiss: true });
+  assert.ok(html.includes('data-hide="' + w.key + '"'), 'Knopf zum Ausblenden');
+  assert.ok(!ZP.dayHtml(ZP.compute(z).days[0], 0).includes('data-hide'), 'ohne Option kein Knopf (Ausdruck)');
+  assert.notStrictEqual(ZP.warnKey('abcd', { msg: 'A', ref: '' }), ZP.warnKey('abcd', { msg: 'B', ref: '' }), 'verschiedene Warnungen, verschiedene Schlüssel');
+  assert.strictEqual(ZP.warnKey('abcd', { msg: 'Lücke 5 min', ref: 'x' }), ZP.warnKey('abcd', { msg: 'Lücke 25,5 min', ref: 'x' }));
+}
+// Schlüssel werden beim Laden/Import geprüft und begrenzt
+{
+  const base = { days: [{ blocks: [] }] };
+  assert.ok(!('hide' in ZP.sanitize(base)), 'leer → kein Feld');
+  const z = ZP.sanitize({ ...base, hide: ['abcd1234:1x2y', 'abcd1234:1x2y', '<img>:x', 'tag0:abc', 42, 'a'.repeat(30) + ':x'] });
+  assert.deepStrictEqual(z.hide, ['abcd1234:1x2y', 'tag0:abc'], 'nur gültige, ohne Dubletten');
+  const many = Array.from({ length: 400 }, (x, i) => 'k' + i + ':a');
+  const zm = ZP.sanitize({ ...base, hide: many });
+  assert.strictEqual(zm.hide.length, ZP.LIMITS.hide); assert.strictEqual(zm.hide[zm.hide.length - 1], 'k399:a', 'neueste bleiben');
+  assert.ok(ZP.parseImport(ZP.exportJson({ id: 'abcd1234', name: 'x', days: [{ date: '', start: '09:00', blocks: [] }], hide: ['tag0:abc'] })).hide.includes('tag0:abc'), 'Export/Import behält sie');
+}
+const appSrc = read('app.js');
+assert.ok(/data-hide="' \+ esc\(w\.key\)/.test(read('calc.js')), 'Schlüssel maskiert');
+assert.ok(/data-unhide="' \+ esc\(r\.block\.id\)/.test(appSrc), 'Punkt-ID maskiert');
