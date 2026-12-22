@@ -73,7 +73,19 @@ assert.ok(!core.printHtml('__DATA__', db, 2026, false).includes('"bahn"'));
 // Kalender kompakt: nur Name & Ort
 const k = core.buildIcs(db, 'kompakt');
 assert.ok(k.includes('SUMMARY:DM Lead\r\n') && k.includes('LOCATION:Hamburg'));
-assert.ok(k.includes('DTSTART;TZID=Europe/Berlin:20261029T080000') && k.includes('DTEND;TZID=Europe/Berlin:20261101T200000'), 'kompakt: Anreise 8 Uhr bis Ende letzter Tag');
+assert.ok(k.includes('DTSTART;VALUE=DATE:20261029\r\n') && k.includes('DTEND;VALUE=DATE:20261102\r\n'), 'kompakt: ganztägig von der Anreise bis einschließlich letzter Tag');
+assert.ok(!k.includes('TZID') && !k.includes('VTIMEZONE'), 'kompakt: keine Uhrzeiten');
+assert.ok(core.buildIcs(db, 'voll').includes('DTSTART;TZID=Europe/Berlin:'), 'ausführlich behält Uhrzeiten');
+{ // Google kompakt ganztägig; eigenes Zimmer über den letzten Tag hinaus → bis einschließlich Check-out-Tag
+  const ki = core.calendarItems(db, 'kompakt');
+  assert.ok(ki.length && ki.every((it) => !it.time), 'kompakt ohne Uhrzeit');
+  const gb = (await core.Google.body(ki.find((it) => it.summary === 'DM Lead'))).body;
+  assert.deepEqual([gb.start, gb.end], [{ date: '2026-10-29' }, { date: '2026-11-02' }], 'Google kompakt ganztägig');
+  const db2 = JSON.parse(JSON.stringify(db));
+  db2.events[0].hotel = { status: 'self', room: 'EZ', from: '2026-10-29', to: '2026-11-02' };
+  const h = core.buildIcs(core.normalizeDb(db2), 'kompakt');
+  assert.ok(h.includes('DTSTART;VALUE=DATE:20261029\r\n') && h.includes('DTEND;VALUE=DATE:20261103\r\n'), 'kompakt: bis einschließlich Check-out-Tag');
+}
 for (const bad of ['DESCRIPTION', 'Jurypräsident', 'BLOCKGRUND', 'Kontakt-XY', 'Aufbau']) assert.ok(!k.includes(bad), 'kompakt enthält ' + bad);
 assert.equal((k.match(/BEGIN:VEVENT/g) || []).length, 5, 'je Event ein Eintrag');
 const v = core.buildIcs(db);

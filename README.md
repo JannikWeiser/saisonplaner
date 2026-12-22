@@ -256,7 +256,7 @@ Einstellungen → Daten → Backup-Passwort setzen. Danach schickt der Cloud-Pla
 
 ## Kalender: zwei Versionen, Apple Kalender
 - **Ausführlich**: jeder Tag ein Termin mit Uhrzeit, Halle, Hotel, Checklisten-Termine, Blocker (wenn eingestellt). Keine Namen oder Kontaktdaten anderer Personen (Ansprechpartner, Team).
-- **Nur Name & Ort**: ein durchgehender Termin je Event, nur Eventname und Stadt. Beginn: Anreisetag (Vortag oder früherer Check-in des eigenen Zimmers) um 8:00, sonst Beginn des ersten Tags. Ende: Ende des letzten Tags; geht das eigene Zimmer über den letzten Tag hinaus, Check-out-Tag 12:00. Gut auch zum Teilen mit Familie.
+- **Nur Name & Ort**: ein mehrtägiger **Ganztagstermin** je Event, ohne Uhrzeiten, nur Eventname und Stadt. Er reicht vom Anreisetag (Vortag oder früherer Check-in des eigenen Zimmers) bis einschließlich zum letzten Tag; geht das eigene Zimmer über den letzten Tag hinaus, bis einschließlich zum Check-out-Tag. Gut auch zum Teilen mit Familie. Die ausführliche Fassung behält die Uhrzeiten je Tag.
 
 Wo: Google (Einstellungen → Google Kalender → „Nur Name & Ort“), Kalenderdatei (Export) und **Apple-Kalender-Abo** (Einstellungen → Kalender, nur in der Cloud). Das Abo liegt auf dem Teilen-Worker unter einem geheimen Link und braucht zusätzlich Benutzername `planer` und ein zufälliges Passwort (HTTP Basic). Das Passwort wird nur beim Einrichten angezeigt und nur als Hash gespeichert; „Neues Passwort“ macht das alte sofort ungültig, „Abschalten“ löscht den Link. Nach 10 falschen Passwörtern ist das Abo 15 Minuten gesperrt. Preise, Notizen und Reisekosten sind nie enthalten.
 

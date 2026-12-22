@@ -867,7 +867,7 @@ function renderSettings() {
 
 // ---------- Kalender-Abo (Apple Kalender)
 const FEED_INFO = {
-  kompakt: ['Nur Name & Ort', 'ein durchgehender Termin je Event: Anreisetag ab 8 Uhr bis Ende des letzten Tags (mit Hotel bis Check-out 12 Uhr), sonst nichts – gut auch zum Teilen mit Familie'],
+  kompakt: ['Nur Name & Ort', 'ein mehrtägiger Ganztagstermin je Event, vom Anreisetag bis zum letzten Tag (mit Hotel bis zum Check-out-Tag), ohne Uhrzeiten, sonst nichts – gut auch zum Teilen mit Familie'],
   voll: ['Ausführlich', 'jeder Tag mit Uhrzeit, Halle und Hotel (wie Google), ohne Namen'],
 };
 function renderFeeds() {

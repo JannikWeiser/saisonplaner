@@ -600,19 +600,18 @@ function calendarItems(db, variant) {
     if (ev.status === 'angefragt' && !s.calendar.angefragt) continue;
     if (ev.status === 'info' && !s.calendar.info) continue;
     if (variant === 'kompakt') {
-      // Nur Name und Ort: ein durchgehender Termin von der Anreise bis zum letzten Tag, sonst nichts.
-      // Anreisetag (Vortag oder früherer Check-in) ab 08:00; bleibt das eigene Zimmer über den letzten Tag hinaus,
-      // endet der Termin am Check-out-Tag um 12:00, sonst mit dem Ende des letzten Tags.
-      const days = Lib.calendarDays(ev, s), first = days[0], last = days[days.length - 1];
-      const mr = ev.status === 'info' ? null : Lib.myRoom(ev);
-      let start = first.date, time = first.kind === 'anreise' ? '08:00' : first.from;
-      let endDate = last.date, endT = last.to;
-      if (mr && mr.from && mr.to && mr.from < start) { start = mr.from; time = '08:00'; }
-      if (mr && mr.from && mr.to && mr.to > endDate) { endDate = mr.to; endT = '12:00'; }
+      // Nur Name und Ort: ein mehrtägiger Ganztagstermin von der Anreise bis zum letzten Tag, ohne Uhrzeiten, sonst nichts.
+      // Beginnt am Anreisetag (Vortag oder früherer Check-in); bleibt das eigene Zimmer über den letzten Tag hinaus,
+      // reicht er bis zum Check-out-Tag.
+      const days = Lib.calendarDays(ev, s), mr = ev.status === 'info' ? null : Lib.myRoom(ev);
+      let start = days[0].date, endDate = days[days.length - 1].date;
+      if (mr && mr.from && mr.to && mr.from < start) start = mr.from;
+      if (mr && mr.from && mr.to && mr.to > endDate) endDate = mr.to;
+      // rev + 2: neue SEQUENCE, damit abonnierte Kalender die frühere Fassung mit Uhrzeit ersetzen
       out.push({
-        pid: ev.id + 'k', rev: (ev.rev || 0) + 1, updated: ev.updated, summary: ev.name,
+        pid: ev.id + 'k', rev: (ev.rev || 0) + 2, updated: ev.updated, summary: ev.name,
         location: ev.location || (ev.venue && ev.venue.address) || '', description: '',
-        start, time, endDate, endTime: endT, endExclusive: Lib.addDays(endDate, 1),
+        start, endExclusive: Lib.addDays(endDate, 1),
         transparent: ev.status === 'info', tentative: ev.status === 'angefragt',
       });
       continue;
