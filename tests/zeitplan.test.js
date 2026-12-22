@@ -608,3 +608,32 @@ for (const n of [1, 2, 9, 33]) {
   }
   assert.strictEqual(ZP.flashStag(n, size, sets, rec, r), lastFin, n + ' Personen');
 }
+
+// ---------- Startzeit und „fest“ getrennt: Startzeit ohne fest rückt im Planer mit, fest bleibt stehen
+{
+  const z = ZP.newSchedule('Start');
+  z.days[0].start = '08:00';
+  const a = ZP.newItem('Begrüßung', 30), b = ZP.newItem('Pause', 20, '09:00'), c = ZP.newItem('Siegerehrung', 30, '10:00');
+  b.soft = true; // Startzeit eingetragen, nicht fest
+  z.days[0].blocks.push(a, b, c);
+  const d = ZP.compute(z).days[0];
+  assert.deepStrictEqual(d.rows.map((r) => ZP.timeRange(r.start, r.end)), ['08:00–08:30', '09:00–09:20', '10:00–10:30'], 'Startzeit gilt auch ohne fest');
+  assert.deepStrictEqual(d.rows.map((r) => [r.timed, r.fixed]), [[false, false], [true, false], [true, true]]);
+  assert.strictEqual(d.rows[1].gap, 30, 'Lücke davor wird angezeigt');
+  const plan = ZP.toPlanItems(z).days[0].items;
+  assert.ok(!('fix' in plan.find((x) => x.text === 'Pause')), 'Startzeit ohne fest → im Planer nicht 🔒');
+  assert.strictEqual(plan.find((x) => x.text === 'Siegerehrung').fix, true, 'fest → im Planer 🔒');
+  const html = ZP.dayHtml(d, 0);
+  assert.ok(html.includes('>Start</span>') && html.includes('>fest</span>'), 'Zeitleiste zeigt Start bzw. fest');
+  // Überschneidung auch bei Startzeit ohne fest
+  b.fix = '08:20';
+  assert.ok(ZP.compute(z).days[0].rows[1].warns.some((w) => /Überschneidung 10 min/.test(w.msg)));
+  // Speichern/Import: soft nur zusammen mit einer Startzeit, alte Zeitpläne (fix ohne soft) bleiben fest
+  const s = ZP.sanitize({ days: [{ blocks: [{ kind: 'item', text: 'A', dur: 10, fix: '09:00', soft: true }, { kind: 'item', text: 'B', dur: 10, fix: '', soft: true }, { kind: 'item', text: 'C', dur: 10, fix: '11:00' }, { kind: 'item', text: 'D', dur: 10, fix: '12:00', soft: 'ja' }] }] });
+  assert.deepStrictEqual(s.days[0].blocks.map((x) => x.soft === true), [true, false, false, false]);
+  assert.ok(ZP.compute(s).days[0].rows[2].fixed, 'alte feste Uhrzeit bleibt fest');
+  const r = ZP.sanitize({ days: [{ blocks: [Object.assign(ZP.newRound('bfl', 'quali'), { fix: '13:00', soft: true })] }] });
+  assert.strictEqual(r.days[0].blocks[0].soft, true, 'auch bei Runden');
+}
+assert.ok(/data-k="fix" value="' \+ esc\(b\.fix\)/.test(read('app.js')), 'Startzeit-Feld immer da, Wert maskiert');
+assert.ok(/data-k="fest"/.test(read('app.js')) && !/data-k="fixon"/.test(read('app.js')), 'eigener Haken „fest“');

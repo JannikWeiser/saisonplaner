@@ -480,7 +480,8 @@
         }
       }
       const end = start + dur;
-      const row = { i, kind: b.kind, title: rc ? roundTitle(b) : (b.text || '').trim() || 'Programmpunkt', start, end, dur, fixed: fix !== null, gap, warns, sub: [], f: rc ? rc.f : [], block: b };
+      // fix = eingetragene Startzeit; fest (🔒, bleibt im Planer beim Verschieben stehen) nur ohne soft
+      const row = { i, kind: b.kind, title: rc ? roundTitle(b) : (b.text || '').trim() || 'Programmpunkt', start, end, dur, fixed: fix !== null && !b.soft, timed: fix !== null, gap, warns, sub: [], f: rc ? rc.f : [], block: b };
       if (rc) {
         const sop = start + rc.sop, o = b.org;
         row.sop = sop;
@@ -606,7 +607,7 @@
     h += '<ol class="tl">';
     for (const r of dr.rows) {
       if (r.gap > 0) h += '<li class="tl-gap">Lücke ' + esc(num(r.gap)) + ' min</li>';
-      h += '<li class="tl-row' + (r.kind === 'round' ? ' round' : '') + '"><span class="tl-t">' + esc(timeRange(r.start, r.end)) + (r.fixed ? ' <span class="fixmark" title="fester Beginn">fest</span>' : '') + '</span><div class="tl-body"><strong>' + esc(r.title) + '</strong>';
+      h += '<li class="tl-row' + (r.kind === 'round' ? ' round' : '') + '"><span class="tl-t">' + esc(timeRange(r.start, r.end)) + (r.fixed ? ' <span class="fixmark" title="fester Beginn: bleibt beim Verschieben im Planer stehen">fest</span>' : r.timed ? ' <span class="fixmark soft" title="eingetragene Startzeit, nicht fest">Start</span>' : '') + '</span><div class="tl-body"><strong>' + esc(r.title) + '</strong>';
       if (r.sub.length) h += '<ul class="tl-sub">' + r.sub.map((s) => '<li><span>' + esc(timeRange(s.t, s.end)) + '</span> ' + esc(s.text) + '</li>').join('') + '</ul>';
       if (r.warns.length) h += '<ul class="warns">' + r.warns.map((w) => warnHtml(w, dis)).join('') + '</ul>';
       h += '</div></li>';
@@ -627,7 +628,8 @@
     if (!b || typeof b !== 'object') return null;
     const fix = TIME_RE.test(b.fix || '') ? b.fix : '';
     const id = ID_RE.test(b.id || '') ? b.id : uid();
-    if (b.kind === 'item') return { id, kind: 'item', text: str(b.text, LIMITS.text) || 'Programmpunkt', dur: clampNum(b.dur, { min: 0, max: 720, step: 1, def: 30 }), fix };
+    const soft = fix && b.soft === true ? { soft: true } : {}; // Startzeit ohne „fest“
+    if (b.kind === 'item') return { id, kind: 'item', text: str(b.text, LIMITS.text) || 'Programmpunkt', dur: clampNum(b.dur, { min: 0, max: 720, step: 1, def: 30 }), fix, ...soft };
     if (b.kind !== 'round' || !FORMATS[b.fmt]) return null;
     const phase = PHASES[b.phase] ? b.phase : defPhase(b.fmt);
     const def = defaults(b.fmt, phase);
@@ -648,7 +650,7 @@
     const cats = (Array.isArray(b.cats) ? b.cats : []).slice(0, LIMITS.cats).filter((c) => c && typeof c === 'object')
       .map((c) => ({ name: str(c.name, LIMITS.cat), n: clampNum(c.n, { min: 0, max: LIMITS.n, step: 1, def: 0 }) }));
     const mode = MODES[b.mode] && (b.mode !== 'alt' || ALT_OK[b.fmt]) ? b.mode : defMode(b.fmt);
-    return { id, kind: 'round', fmt: b.fmt, phase, title: str(b.title, LIMITS.title), cats, mode, tracks: clampNum(b.tracks == null ? 0 : b.tracks, { min: 0, max: LIMITS.cats, step: 1, def: 0 }), p, org, fix };
+    return { id, kind: 'round', fmt: b.fmt, phase, title: str(b.title, LIMITS.title), cats, mode, tracks: clampNum(b.tracks == null ? 0 : b.tracks, { min: 0, max: LIMITS.cats, step: 1, def: 0 }), p, org, fix, ...soft };
   }
   // Eigene Vorgaben (vom Nutzer gespeichert) auf eine neue Runde legen – geprüft wie ein Import
   const ownKey = (fmt, phase) => fmt + '|' + phase;

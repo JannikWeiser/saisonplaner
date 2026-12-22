@@ -241,8 +241,9 @@
 
   function fixHtml(b) {
     const on = !!b.fix;
-    return '<div class="fix-row"><label class="check"><input type="checkbox" data-k="fixon"' + (on ? ' checked' : '') + '> feste Uhrzeit</label>' +
-      (on ? '<input type="time" data-k="fix" value="' + esc(b.fix) + '" aria-label="Feste Uhrzeit">' : '<span class="muted small">sonst direkt im Anschluss</span>') + '</div>';
+    return '<div class="fix-row"><label class="field fix-time"><span>Beginn</span><input type="time" data-k="fix" value="' + esc(b.fix) + '"></label>' +
+      '<label class="check' + (on ? '' : ' is-off') + '" title="Fester Punkt: bleibt beim Verschieben im Planer stehen (🔒)"><input type="checkbox" data-k="fest"' + (on && !b.soft ? ' checked' : '') + (on ? '' : ' disabled') + '> fest</label>' +
+      '<span class="muted small">' + (on ? (b.soft ? 'beginnt um diese Uhrzeit, rückt beim Verschieben mit' : 'bleibt beim Verschieben stehen') : 'leer = direkt im Anschluss') + '</span></div>';
   }
   const blockTools = (di, bi, n) => '<div class="blk-tools">' +
     '<button type="button" class="btn ghost sm" data-act="up"' + (bi === 0 ? ' disabled' : '') + ' aria-label="Nach oben">↑</button>' +
@@ -327,7 +328,7 @@
       const host = document.querySelector('#days details.blk[data-day="' + di + '"][data-id="' + CSS.escape(r.block.id) + '"]');
       if (!host) return;
       const set = (k, html) => { const el = host.querySelector('[data-out="' + k + '"]'); if (el) el.innerHTML = html; return el; };
-      set('time', esc(ZP.timeRange(r.start, r.end)) + (r.fixed ? ' <span class="fixmark">fest</span>' : ''));
+      set('time', esc(ZP.timeRange(r.start, r.end)) + (r.fixed ? ' <span class="fixmark">fest</span>' : r.timed ? ' <span class="fixmark soft">Start</span>' : ''));
       set('name', esc(r.title));
       set('dur', esc(fmtMin(r.dur)));
       const nErr = r.warns.filter((w) => w.lvl === 'err').length;
@@ -398,7 +399,7 @@
         const fmt = k === 'fmt' ? el.value : b.fmt;
         const phase = k === 'phase' ? el.value : (k === 'fmt' ? null : b.phase);
         const nb = makeRound(fmt, phase, b.cats);
-        nb.id = b.id; nb.fix = b.fix; nb.title = b.title;
+        nb.id = b.id; nb.fix = b.fix; if (b.soft) nb.soft = true; nb.title = b.title;
         if (b.cats.length > 1 && (b.mode !== 'alt' || ZP.ALT_OK[fmt])) nb.mode = k === 'fmt' ? nb.mode : b.mode;
         ctx.day.blocks[ctx.bi] = nb;
         rebuild = true;
@@ -407,11 +408,22 @@
       else if (k === 'title') b.title = el.value.slice(0, ZP.LIMITS.title);
       else if (k === 'text') b.text = el.value.slice(0, ZP.LIMITS.text);
       else if (k === 'dur') { const n = clampTo(el.value, ITEM_DUR); if (n !== null) b.dur = n; if (isChange) el.value = b.dur; }
-      else if (k === 'fixon') {
-        const row = last && last.days[sch.days.indexOf(ctx.day)].rows[ctx.bi];
-        b.fix = el.checked ? ZP.hhmm(row ? Math.round(row.start / 5) * 5 : 600) : '';
-        rebuild = true;
-      } else if (k === 'fix') { if (/^\d{2}:\d{2}$/.test(el.value)) b.fix = el.value; else if (isChange) el.value = b.fix; }
+      else if (k === 'fest') { if (!b.fix) return; if (el.checked) delete b.soft; else b.soft = true; rebuild = true; }
+      else if (k === 'fix') {
+        // Startzeit: neu eingetragen = nicht fest; leer (beim Verlassen) = wieder direkt im Anschluss.
+        // Kein Neuaufbau (Fokus im Zeitfeld bleibt), nur Haken und Hinweis daneben anpassen.
+        if (/^\d{2}:\d{2}$/.test(el.value)) { if (!b.fix) b.soft = true; b.fix = el.value; }
+        else if (!el.value && isChange) { b.fix = ''; delete b.soft; }
+        else return;
+        const row = el.closest('.fix-row');
+        if (row) {
+          const tmp = document.createElement('div');
+          tmp.innerHTML = fixHtml(b);
+          const fresh = tmp.firstChild;
+          row.querySelector('.check').replaceWith(fresh.querySelector('.check'));
+          row.querySelector('.muted').replaceWith(fresh.querySelector('.muted'));
+        }
+      }
     } else if (el.dataset.p) {
       const f = paramDef(b, el.dataset.p);
       if (!f) return;
@@ -472,7 +484,7 @@
       const bl = ctx.day.blocks;
       if (act === 'up' && ctx.bi > 0) bl.splice(ctx.bi - 1, 0, bl.splice(ctx.bi, 1)[0]);
       else if (act === 'down' && ctx.bi < bl.length - 1) bl.splice(ctx.bi + 1, 0, bl.splice(ctx.bi, 1)[0]);
-      else if (act === 'dup' && bl.length < ZP.LIMITS.blocks) { const c = JSON.parse(JSON.stringify(ctx.b)); c.id = ZP.uid(); c.fix = ''; bl.splice(ctx.bi + 1, 0, c); open.add('b:' + c.id); }
+      else if (act === 'dup' && bl.length < ZP.LIMITS.blocks) { const c = JSON.parse(JSON.stringify(ctx.b)); c.id = ZP.uid(); c.fix = ''; delete c.soft; bl.splice(ctx.bi + 1, 0, c); open.add('b:' + c.id); }
       else if (act === 'del') { bl.splice(ctx.bi, 1); toast('Punkt entfernt.'); }
       else if (act === 'own-save' || act === 'own-del') {
         const o = readOwn();

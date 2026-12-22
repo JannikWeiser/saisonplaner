@@ -28,7 +28,7 @@ Tests: `tests/zeitplan.test.js` (läuft mit `node tests/run.js`). Lokal ansehen:
 
 - Kopfzeile: gespeicherte Zeitpläne wählen, **+ Neu**, **Als Text kopieren**, **Drucken**, **Mehr** (Duplizieren, Exportieren, Importieren, Für den Planer exportieren, Beispiel, Darstellung, Löschen mit Rückfrage).
 - Ein Zeitplan hat **Tage** (Datum, Beginn). Je Tag laufen **Blöcke** nacheinander: **Runden** (Dauer wird berechnet) oder **Programmpunkte** (Text + Dauer, z. B. Technical Meeting, Siegerehrung).
-- Jeder Block kann eine **feste Uhrzeit** haben. Dann zeigt der Rechner die **Lücke** oder **Überschneidung** zum Block davor.
+- Jeder Block hat ein Feld **Beginn** (leer = direkt im Anschluss). Mit eingetragener Uhrzeit beginnt er genau dann; der Rechner zeigt die **Lücke** oder **Überschneidung** zum Block davor (Kennzeichen „Start“). Daneben der Haken **fest**: nur feste Punkte gehen mit `"fix": true` in den Planer und bleiben dort beim Verschieben stehen (🔒); eine Startzeit ohne „fest“ rückt mit. Gespeichert als `fix` (Uhrzeit) und `soft: true` (= nicht fest); alte Zeitpläne ohne `soft` bleiben fest. Neu eingetragene Uhrzeiten sind zunächst nicht fest.
 - Runde aufklappen: Format, Runde, Kategorien mit Starterzahl, Vorgaben (alle änderbar), „Zeiten rund um die Runde“ und **So gerechnet**.
 - Mehrere Kategorien in einer Runde: *gleichzeitig* (eigene Routen/Wände/Bahnen → längste zählt), *nacheinander* (Summe) oder *abwechselnd an einer Wand* (nur World-Series-Finale und Speed-Finale). Ab 3 Kategorien bei „gleichzeitig“: **auf k Bereichen** – die Kategorien laufen in der Reihenfolge der Liste, jede auf dem Bereich, der zuerst frei wird.
 - Beginnen Kategorien zu verschiedenen Zeiten (nacheinander oder auf weniger Bereichen), bekommt jede Kategorie **eigene Besichtigung/Präsentation** direkt vor ihrem Start und **eigene Zeiten für Aufwärmen, Isolation, Routendemo**; dazu eine Zeile „Herren klettert 11:32–12:52“ (auch im Text und im Planer-Export). Lead 4.5 und Jugend 20:00 werden **je Kategorie** geprüft.
@@ -96,7 +96,7 @@ Runde = Besichtigung + Präsentation + Pause nach Präsentation + Kletterteil. S
 | Bouldern: Pause nach dem Intervall < 15 s | Hinweis | Boulder 4.4 |
 | Flash mit Sets: < 3 Erholungsintervalle | Fehler | Boulder 4.7 C |
 | Einspruchsfrist kürzer als 5 min (Finale 2 min) | Hinweis | Lead 9.2 / Boulder 9.1 |
-| Feste Uhrzeit überschneidet den Block davor | Fehler | – |
+| Eingetragener Beginn (fest oder nicht) überschneidet den Block davor | Fehler | – |
 | Tag geht über Mitternacht | Fehler | – |
 
 ## Annahmen (wo das Regelwerk schweigt)

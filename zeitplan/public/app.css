@@ -163,7 +163,13 @@ select { padding-right: 6px; }
 .cats > .btn { align-self: flex-start; }
 .blk-body > .field { margin-bottom: 12px; max-width: 360px; }
 .fix-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; min-height: 38px; margin-bottom: 10px; }
-.fix-row input[type=time] { width: 120px; }
+.fix-row { align-items: flex-end; }
+.fix-row .fix-time { margin: 0; }
+.fix-row input[type=time] { width: 130px; }
+.fix-row .check { min-height: 38px; }
+.fix-row .check.is-off { opacity: .5; cursor: default; }
+.fix-row .muted { min-height: 38px; display: inline-flex; align-items: center; }
+.fixmark.soft { background: var(--surface-2); color: var(--muted); }
 
 .org { border: 1px solid var(--border); border-radius: var(--radius-sm); margin: 4px 0 12px; background: var(--surface-2); }
 .org > summary { padding: 8px 12px; cursor: pointer; font-weight: 600; font-size: 13.5px; }
@@ -274,4 +280,5 @@ select { padding-right: 6px; }
   .warns li::before { content: "⚠ "; }
   .w-x, .no-print, .warns li.w-hidden { display: none !important; }
   .fixmark { border: .5pt solid #000; background: none; color: #000; }
+  .fixmark.soft { border-style: dashed; }
 }
