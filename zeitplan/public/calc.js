@@ -58,8 +58,8 @@
       INSP_MODE, INSP_PER, INSP_ALL,
     ],
     bfl: [
-      { k: 'perSet', label: 'Boulder je Set', unit: '', min: 1, max: 8, step: 1, def: 3 },
-      { k: 'sets', label: 'Sets', unit: '', min: 1, max: 3, step: 1, def: 2 },
+      { k: 'boulders', label: 'Boulder gesamt', unit: '', min: 1, max: 12, step: 1, def: 6, hint: 'FLASH 4–6 (Boulder Tabelle 3), DJC 2 × 3. Aufteilung möglichst gleich: 5 Boulder in 2 Sets = 3 + 2' },
+      { k: 'sets', label: 'Sets', unit: '', min: 1, max: 3, step: 1, def: 2, hint: 'Feld wird in gleich große Gruppen geteilt, jede beginnt an einem anderen Set' },
       { k: 'interval', label: 'Intervall', unit: 'min', min: 1, max: 10, step: 0.5, def: 4, hint: '4 oder 5 min fix' },
       { k: 'pauseSec', label: 'Pause nach jedem Intervall', unit: 's', min: 0, max: 120, step: 5, def: 15 },
       { k: 'recovery', label: 'Erholung zwischen den Sets', unit: 'Intervalle', min: 0, max: 10, step: 1, def: 3, hint: 'Boulder 4.7 C: mindestens 3' },
@@ -176,8 +176,18 @@
   // Flash, Sets gleichzeitig und versetzt: Gruppe g beginnt an Set g und wechselt dann weiter.
   // Je Set betritt pro Rotation höchstens eine Person Boulder 1 und klettert die Boulder des Sets nacheinander;
   // nach einem Set mindestens „recovery“ Rotationen Pause (Boulder 4.7 C). Ergebnis: Zahl der Rotationen.
+  // Boulder je Set: möglichst gleich, größere Sets zuerst (5 in 2 → [3, 2]); alte Zeitpläne mit „Boulder je Set“
+  function flashSizes(p) {
+    const sets = Math.max(1, Math.round(+p.sets) || 1);
+    const total = p.boulders != null ? Math.round(+p.boulders) || 0 : (Math.round(+p.perSet) || 0) * sets;
+    const base = Math.floor(total / sets), extra = total % sets;
+    return Array.from({ length: sets }, (x, i) => base + (i < extra ? 1 : 0)).filter((k) => k > 0);
+  }
+  // B: Boulder je Set (Zahl, alle gleich) oder Liste je Set (z. B. [3, 2])
   function flashStag(n, B, sets, rec) {
     if (n <= 0) return 0;
+    const size = Array.isArray(B) ? B : new Array(sets).fill(B);
+    sets = size.length;
     const ready = new Array(n).fill(1);
     const next = new Array(sets).fill(1);
     const group = (a) => Math.floor(a * sets / n);
@@ -188,7 +198,7 @@
         const set = (group(a) + j) % sets;
         const entry = Math.max(next[set], ready[a]);
         next[set] = entry + 1;
-        const fin = entry + B - 1;
+        const fin = entry + size[set] - 1;
         ready[a] = fin + rec + 1;
         last = Math.max(last, fin);
       }
@@ -196,17 +206,16 @@
     return last;
   }
   function flashCalc(n, p) {
-    if (p.setMode !== 'seq' && p.sets > 1) {
-      const rot = flashStag(n, p.perSet, p.sets, p.recovery);
-      const slot = p.interval + p.pauseSec / 60;
+    const sizes = flashSizes(p), sets = sizes.length, slot = p.interval + p.pauseSec / 60;
+    const txt = sets > 1 ? sets + ' Sets (' + sizes.join(' + ') + ' Boulder)' : '1 Set (' + (sizes[0] || 0) + ' Boulder)';
+    if (p.setMode !== 'seq' && sets > 1) {
+      const rot = flashStag(n, sizes, sets, p.recovery);
       const dur = rot * slot;
-      return { dur, f: [p.sets + ' Sets gleichzeitig, Gruppen versetzt, je ' + p.perSet + ' Boulder, ' + p.recovery + ' Intervalle Erholung: ' + rot + ' Rotationen', rot + ' × (' + num(p.interval) + ' min + ' + num(p.pauseSec) + ' s) = ' + num(dur) + ' min'] };
+      return { dur, f: [txt + ' gleichzeitig, Feld in ' + sets + ' gleich große Gruppen versetzt, ' + p.recovery + ' Intervalle Erholung: ' + rot + ' Rotationen', rot + ' × (' + num(p.interval) + ' min + ' + num(p.pauseSec) + ' s) = ' + num(dur) + ' min'] };
     }
-    const per = n > 0 ? n + p.perSet - 1 : 0;
-    const rot = p.sets * per + p.recovery * (p.sets - 1);
-    const slot = p.interval + p.pauseSec / 60;
-    const dur = n > 0 ? rot * slot : 0;
-    return { dur, f: ['Rotationen ≈ ' + p.sets + ' × (' + n + ' + ' + p.perSet + ' − 1) + ' + p.recovery + ' × (' + p.sets + ' − 1) = ' + rot, rot + ' × (' + num(p.interval) + ' min + ' + num(p.pauseSec) + ' s) = ' + num(dur) + ' min (Näherung)'] };
+    const rot = n > 0 ? sizes.reduce((a, k) => a + n + k - 1, 0) + p.recovery * (sets - 1) : 0;
+    const dur = rot * slot;
+    return { dur, f: ['Rotationen ≈ ' + sizes.map((k) => '(' + n + ' + ' + k + ' − 1)').join(' + ') + (sets > 1 ? ' + ' + p.recovery + ' × ' + (sets - 1) : '') + ' = ' + rot + ' · ' + txt, rot + ' × (' + num(p.interval) + ' min + ' + num(p.pauseSec) + ' s) = ' + num(dur) + ' min' + (sets > 1 ? ' (Näherung)' : '')] };
   }
   const inspOf = (fmt, p) => {
     if (fmt === 'bws' || fmt === 'bcl') return p.inspMode === 'all' ? p.inspAll : p.inspPer * p.boulders;
@@ -389,7 +398,7 @@
     if (insp) f.unshift('Besichtigung ' + inspText(fmt, p));
     if (pres && !midPres) f.push('Präsentation ' + num(pres) + ' min + Pause ' + num(pp) + ' min vor dem ersten Versuch');
     if (fmt === 'bws' || fmt === 'bcl') f.push('Planungs-Höchstwert: Intervalle enden früher, wenn alle fertig sind.');
-    if (fmt === 'bfl' && (p.setMode === 'seq' || p.sets < 2)) f.push('Näherung: Sets laufen nacheinander, dazwischen die Erholungsintervalle.');
+    if (fmt === 'bfl' && p.setMode === 'seq' && flashSizes(p).length > 1) f.push('Näherung: Sets laufen nacheinander, dazwischen die Erholungsintervalle.');
 
     // Regel-Checks, die nur die Runde betreffen
     const o = b.org;
@@ -410,7 +419,7 @@
       }
     }
     if ((fmt === 'bi' || fmt === 'bcl' || fmt === 'bfl') && p.pauseSec < 15) warns.push(W('hint', 'Nach jedem Intervall sind 15 s Pause vorgesehen.', 'Boulder 4.4'));
-    if (fmt === 'bfl' && p.sets > 1 && p.recovery < 3) warns.push(W('err', 'Zwischen den Sets mindestens 3 Intervalle Erholung.', 'Boulder 4.7 C'));
+    if (fmt === 'bfl' && flashSizes(p).length > 1 && p.recovery < 3) warns.push(W('err', 'Zwischen den Sets mindestens 3 Intervalle Erholung.', 'Boulder 4.7 C'));
 
     return { dur: ceil(sop + comp), raw: sop + comp, insp, pres, pp, sop, comp, f, warns, flash: isFlash(fmt, p), demo: hasDemo(fmt, p), cat: catTimes, presAt };
   }
@@ -596,7 +605,8 @@
     const phase = PHASES[b.phase] ? b.phase : defPhase(b.fmt);
     const def = defaults(b.fmt, phase);
     const p = {};
-    const src = b.p && typeof b.p === 'object' ? b.p : {};
+    let src = b.p && typeof b.p === 'object' ? b.p : {};
+    if (b.fmt === 'bfl' && src.boulders == null && src.perSet != null) src = { ...src, boulders: (+src.perSet || 0) * (+src.sets || 1) }; // alte Zeitpläne: Boulder je Set × Sets
     for (const f of PARAMS[b.fmt]) {
       if (f.type === 'select') { const ok = f.options.map((o) => String(o[0])); const val = String(src[f.k]); p[f.k] = ok.includes(val) ? (typeof f.options[0][0] === 'number' ? +val : val) : def[f.k]; }
       else p[f.k] = src[f.k] == null ? def[f.k] : clampNum(src[f.k], { ...f, def: def[f.k] });
@@ -663,7 +673,7 @@
     LIMITS, DISC, PHASES, FORMATS, MODES, ALT_OK, PARAMS, ORG,
     esc, toMin, hhmm, num, dateLabel, timeRange, uid, isYouth,
     defaults, orgDefaults, newRound, newItem, newDay, newSchedule, example, isFlash,
-    leadCalc, rotCalc, flashCalc, flashStag, speedQuota, speedStages, speedSim, speedQualiRest, defMode, defPhase, roundCalc, roundTitle,
+    leadCalc, rotCalc, flashCalc, flashStag, flashSizes, speedQuota, speedStages, speedSim, speedQualiRest, defMode, defPhase, roundCalc, roundTitle,
     compute, computeDay, dayLines, toText, toPlanItems, dayHtml, warnHtml,
     sanitize, parseImport, exportJson, applyOwn, ownKey, hasDemo,
   };

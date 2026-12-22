@@ -461,3 +461,55 @@ assert.ok(/res = await fetchFn\('\/api' \+ path,/.test(read('sync.js')), 'nur ei
 assert.ok(/redirect: 'error'/.test(read('sync.js')) && /credentials: 'same-origin'/.test(read('sync.js')), 'keine Umleitungen, keine fremden Cookies');
 assert.ok(!/@import|url\(\s*['"]?https?:/i.test(read('app.css')), 'CSS ohne fremde Quellen');
 
+
+// ---------- Flash mit ungleich großen Sets (z. B. 5 Boulder = 3 + 2), Feld in gleich große Hälften
+assert.deepStrictEqual(ZP.flashSizes({ boulders: 5, sets: 2 }), [3, 2], '5 Boulder in 2 Sets → 3 + 2');
+assert.deepStrictEqual(ZP.flashSizes({ boulders: 6, sets: 2 }), [3, 3]);
+assert.deepStrictEqual(ZP.flashSizes({ boulders: 4, sets: 2 }), [2, 2]);
+assert.deepStrictEqual(ZP.flashSizes({ boulders: 7, sets: 3 }), [3, 2, 2]);
+assert.deepStrictEqual(ZP.flashSizes({ boulders: 5, sets: 1 }), [5], 'ein Set: alle nacheinander');
+assert.deepStrictEqual(ZP.flashSizes({ boulders: 2, sets: 3 }), [1, 1], 'mehr Sets als Boulder: leere Sets fallen weg');
+assert.deepStrictEqual(ZP.flashSizes({ perSet: 3, sets: 2 }), [3, 3], 'alte Angabe „Boulder je Set“');
+assert.strictEqual(ZP.flashStag(40, [3, 2], 2, 3), 42, '40 Personen, 3 + 2: zuletzt fertig in Rotation 42');
+assert.strictEqual(ZP.flashStag(10, [3, 2], 2, 3), 12);
+assert.strictEqual(ZP.flashStag(40, [3, 3], 2, 3), ZP.flashStag(40, 3, 2, 3), 'Liste und Zahl gleichwertig');
+assert.strictEqual(ZP.flashStag(2, [3, 2], 2, 3), 8, 'Person 1: 1–3, 3 Pause, Einstieg 7, fertig 8; Person 2: 1–2, Einstieg 6, fertig 8');
+// nachgespielt mit 3 + 2: kein Boulder doppelt belegt, jede Person jedes Set genau einmal, 3 Intervalle Erholung, gleich große Hälften
+for (const n of [1, 2, 7, 13, 40]) {
+  const size = [3, 2], sets = 2, rec = 3;
+  const ready = new Array(n).fill(1), next = new Array(sets).fill(1), used = new Set(), seen = Array.from({ length: n }, () => []);
+  let lastFin = 0;
+  for (let j = 0; j < sets; j++) {
+    for (const a of Array.from({ length: n }, (x, i) => i).sort((x, y) => ready[x] - ready[y] || x - y)) {
+      const set = (Math.floor(a * sets / n) + j) % sets, entry = Math.max(next[set], ready[a]);
+      next[set] = entry + 1;
+      for (let k = 0; k < size[set]; k++) { const key = set + '|' + k + '|' + (entry + k); assert.ok(!used.has(key), 'Boulder doppelt belegt'); used.add(key); }
+      if (seen[a].length) assert.ok(entry - seen[a][seen[a].length - 1].fin - 1 >= rec, 'Erholung');
+      seen[a].push({ set, fin: entry + size[set] - 1 }); ready[a] = entry + size[set] + rec; lastFin = Math.max(lastFin, entry + size[set] - 1);
+    }
+  }
+  assert.ok(seen.every((x) => new Set(x.map((y) => y.set)).size === sets));
+  const firstSet = seen.map((x) => x[0].set);
+  assert.ok(Math.abs(firstSet.filter((s) => s === 0).length - firstSet.filter((s) => s === 1).length) <= 1, 'Feld in gleich große Hälften');
+  assert.strictEqual(ZP.flashStag(n, size, sets, rec), lastFin, n + ' Personen');
+}
+{
+  const r = ZP.flashCalc(40, { boulders: 5, sets: 2, interval: 4, pauseSec: 15, recovery: 3, setMode: 'stag' });
+  assert.strictEqual(r.dur, 42 * 4.25);
+  assert.ok(r.f.join(' ').includes('3 + 2'), 'Rechenweg nennt die Aufteilung');
+  assert.strictEqual(ZP.flashCalc(40, { boulders: 5, sets: 2, interval: 4, pauseSec: 15, recovery: 3, setMode: 'seq' }).dur, (42 + 41 + 3) * 4.25, 'nacheinander: (40+3−1) + (40+2−1) + 3');
+  assert.strictEqual(ZP.flashCalc(20, { boulders: 5, sets: 1, interval: 4, pauseSec: 15, recovery: 3, setMode: 'stag' }).dur, 24 * 4.25, 'ein Set: n + 5 − 1');
+  const one = ZP.roundCalc(round('bfl', 'quali', [{ name: 'U14', n: 20 }], { boulders: 5, sets: 1 }));
+  assert.ok(!refs(one.warns).includes('Boulder 4.7 C'), 'ein Set: keine Erholungs-Warnung');
+  assert.ok(refs(ZP.roundCalc(round('bfl', 'quali', [{ name: 'U14', n: 20 }], { boulders: 5, sets: 2, recovery: 2 })).warns).includes('Boulder 4.7 C'), '2 Sets, 2 Intervalle: Warnung');
+  assert.strictEqual(ZP.defaults('bfl', 'quali').boulders, 6, 'Vorgabe 6 Boulder (DJC 2 × 3)');
+  assert.ok(!('perSet' in ZP.defaults('bfl', 'quali')));
+}
+// alte gespeicherte Zeitpläne mit „Boulder je Set“ bleiben gleich
+{
+  const z = ZP.sanitize({ days: [{ blocks: [{ kind: 'round', fmt: 'bfl', phase: 'quali', cats: [{ name: 'A', n: 20 }], p: { perSet: 2, sets: 3 } }] }] });
+  const p = z.days[0].blocks[0].p;
+  assert.strictEqual(p.boulders, 6); assert.strictEqual(p.sets, 3); assert.ok(!('perSet' in p));
+  const z2 = ZP.sanitize({ days: [{ blocks: [{ kind: 'round', fmt: 'bfl', phase: 'quali', cats: [{ name: 'A', n: 20 }], p: { boulders: 5, sets: 2 } }] }] });
+  assert.strictEqual(z2.days[0].blocks[0].p.boulders, 5);
+}

@@ -55,7 +55,8 @@ Runde = Besichtigung + Präsentation + Pause nach Präsentation + Kletterteil. S
 - Classic: wie Intervall mit 4 min (Höchstwert).
 
 **Bouldern Flash / JAM**
-- Flash, s Sets à B Boulder, **versetzt** (Standard, Regelwerk „zufällig/versetzt“): alle Sets laufen gleichzeitig, Gruppe g beginnt an Set g. Je Set betritt pro Rotation eine Person Boulder 1; nach einem Set mindestens 3 Intervalle Erholung (4.7 C). Wird Rotation für Rotation nachgespielt. Beispiel 40 Personen, 2 × 3 Boulder, 4 min + 15 s → 42 Rotationen ≈ 179 min.
+- Flash: Boulder gesamt und Zahl der Sets; Aufteilung möglichst gleich, größere Sets zuerst (5 Boulder in 2 Sets = 3 + 2, 6 = 3 + 3, 4 = 2 + 2; 1 Set = alle nacheinander). Das Feld wird in gleich große Gruppen geteilt, auch bei ungleichen Sets. Alte Zeitpläne mit „Boulder je Set“ werden beim Laden umgerechnet.
+- Flash, **versetzt** (Standard, Regelwerk „zufällig/versetzt“): alle Sets laufen gleichzeitig, Gruppe g beginnt an Set g. Je Set betritt pro Rotation eine Person Boulder 1; nach einem Set mindestens 3 Intervalle Erholung (4.7 C). Wird Rotation für Rotation nachgespielt. Beispiel 40 Personen, 2 × 3 Boulder, 4 min + 15 s → 42 Rotationen ≈ 179 min. Mit 3 + 2 Bouldern ebenfalls 42 Rotationen (das kleine Set ist früher frei, die Gruppe wartet auf Boulder 1 des großen Sets).
 - Flash **nacheinander** (wählbar): Rotationen ≈ s × (n + B − 1) + 3 × (s − 1) – **Näherung** (bei 40 Personen 87 Rotationen).
 - JAM: Gesamtdauer wird direkt eingegeben.
 
