@@ -226,15 +226,17 @@ d = ZP.computeDay(day([Object.assign(round('lead', 'final', [{ name: 'Damen', n:
 const sub = Object.fromEntries(d.rows[0].sub.map((s) => [s.kind, ZP.timeRange(s.t, s.end)]));
 assert.deepStrictEqual(sub, { warm: '14:43', iso: '15:43', insp: '16:00–16:06', pres: '16:06–16:11', sop: '16:13', appeal: '17:17–17:19' });
 assert.strictEqual(ZP.timeRange(d.rows[0].start, d.rows[0].end), '16:00–17:17');
-// Flash: Routendemo spätestens 60 min vor Start of Play, keine Isolation
+// Flash: keine Isolation; keine Zeile „Routendemo spätestens“ (vom Nutzer am 22.12.2026 gestrichen)
 d = ZP.computeDay(day([Object.assign(round('lead', 'quali', [{ name: 'Damen', n: 20 }]), { fix: '10:00' })]));
-assert.ok(d.rows[0].sub.some((s) => s.kind === 'demo' && ZP.hhmm(s.t) === '09:00'));
+assert.ok(!d.rows[0].sub.some((s) => s.kind === 'demo' || /Routendemo/.test(s.text)), 'Lead-Flash: keine Routendemo-Zeile');
 assert.ok(!d.rows[0].sub.some((s) => s.kind === 'iso'));
 assert.ok(ZP.computeDay(day([ZP.newItem('Party', 120, '23:00')])).warns.length, 'über Mitternacht');
 
-// Routendemo 60 min vorher: Lead-Flash und Boulder-Flash, nicht beim JAM
+// Keine Routendemo-Zeile mehr – weder Lead noch Bouldern (Flash, JAM, On Sight)
 const demoOf = (blk) => ZP.computeDay(day([Object.assign(blk, { fix: '10:00' })])).rows[0].sub.filter((x) => x.kind === 'demo').map((x) => ZP.hhmm(x.t));
-assert.deepStrictEqual(demoOf(round('bfl', 'quali', [{ name: 'U14 w', n: 20 }])), ['09:00'], 'Boulder Flash');
+assert.deepStrictEqual(demoOf(round('bfl', 'quali', [{ name: 'U14 w', n: 20 }])), [], 'Boulder Flash: keine Routendemo-Zeile');
+assert.deepStrictEqual(demoOf(round('lead', 'quali', [{ name: 'Damen', n: 20 }])), [], 'Lead Flash: keine Routendemo-Zeile');
+assert.ok(ZP.hasDemo('bfl', ZP.defaults('bfl', 'quali')), 'Flash bleibt Flash (Isolation entfällt weiter)');
 assert.deepStrictEqual(demoOf(round('bjam', 'quali', [{ name: 'U14 w', n: 20 }])), [], 'JAM: keine Routendemo');
 assert.deepStrictEqual(demoOf(round('lead', 'final', [{ name: 'Damen', n: 8 }])), [], 'On Sight: keine Routendemo');
 
@@ -283,7 +285,8 @@ assert.strictEqual(pi.days.length, 1);
 assert.deepStrictEqual(Object.keys(pi.days[0]).sort(), ['date', 'items', 'start']);
 assert.deepStrictEqual(pi.days[0].items[0], { t: '08:00', dur: 30, text: 'Technical Meeting', fix: true });
 assert.ok(pi.days[0].items.every((it) => /^\d{2}:\d{2}$/.test(it.t) && Number.isInteger(it.dur) && typeof it.text === 'string' && Object.keys(it).every((k) => ['t', 'dur', 'text', 'fix'].includes(k))));
-assert.ok(pi.days[0].items.some((it) => it.text.startsWith('Routendemo spätestens')));
+assert.ok(!pi.days[0].items.some((it) => /Routendemo/.test(it.text)), 'Planer-Export ohne Routendemo-Zeile');
+assert.ok(pi.days[0].items.some((it) => it.text.startsWith('Aufwärmbereich öffnet')), 'übrige Unterzeilen bleiben');
 const times = pi.days[0].items.map((it) => it.t);
 assert.deepStrictEqual(times, times.slice().sort(), 'chronologisch');
 

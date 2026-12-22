@@ -31,7 +31,7 @@ Tests: `tests/zeitplan.test.js` (läuft mit `node tests/run.js`). Lokal ansehen:
 - Jeder Block hat ein Feld **Beginn** (leer = direkt im Anschluss). Mit eingetragener Uhrzeit beginnt er genau dann; der Rechner zeigt die **Lücke** oder **Überschneidung** zum Block davor (Kennzeichen „Start“). Daneben der Haken **fest**: nur feste Punkte gehen mit `"fix": true` in den Planer und bleiben dort beim Verschieben stehen (🔒); eine Startzeit ohne „fest“ rückt mit. Gespeichert als `fix` (Uhrzeit) und `soft: true` (= nicht fest); alte Zeitpläne ohne `soft` bleiben fest. Neu eingetragene Uhrzeiten sind zunächst nicht fest.
 - Runde aufklappen: Format, Runde, Kategorien mit Starterzahl, Vorgaben (alle änderbar), „Zeiten rund um die Runde“ und **So gerechnet**.
 - Mehrere Kategorien in einer Runde: *gleichzeitig* (eigene Routen/Wände/Bahnen → längste zählt), *nacheinander* (Summe) oder *abwechselnd an einer Wand* (nur World-Series-Finale und Speed-Finale). Ab 3 Kategorien bei „gleichzeitig“: **auf k Bereichen** – die Kategorien laufen in der Reihenfolge der Liste, jede auf dem Bereich, der zuerst frei wird.
-- Beginnen Kategorien zu verschiedenen Zeiten (nacheinander oder auf weniger Bereichen), bekommt jede Kategorie **eigene Besichtigung/Präsentation** direkt vor ihrem Start und **eigene Zeiten für Aufwärmen, Isolation, Routendemo**; dazu eine Zeile „Herren klettert 11:32–12:52“ (auch im Text und im Planer-Export). Lead 4.5 und Jugend 20:00 werden **je Kategorie** geprüft.
+- Beginnen Kategorien zu verschiedenen Zeiten (nacheinander oder auf weniger Bereichen), bekommt jede Kategorie **eigene Besichtigung/Präsentation** direkt vor ihrem Start und **eigene Zeiten für Aufwärmen und Isolation**; dazu eine Zeile „Herren klettert 11:32–12:52“ (auch im Text und im Planer-Export). Lead 4.5 und Jugend 20:00 werden **je Kategorie** geprüft.
 - **Eigene Vorgaben:** „Als meine Vorgabe merken“ speichert die Einstellungen einer Runde (nur Zahlen, keine Namen) für neue Runden mit gleichem Format und gleicher Runde (`zp:vorgaben`, wird wie ein Import geprüft). „Eigene Vorgabe löschen“ → wieder Regelwerk.
 - Rechts (mobil: Reiter „Zeitplan“) die Zeitleiste je Tag mit Unterzeilen und Warnungen.
 - Warnungen lassen sich mit ✕ ausblenden (in der Zeitleiste und am Punkt). Der Zeitplan merkt sich das (Feld `hide`, wird mit gespeichert, exportiert und im Saisonplaner abgelegt). Schlüssel = Punkt + Art der Warnung; Zahlen zählen nicht mit, damit eine Überschneidung nicht bei jeder Minute wieder erscheint. Am Punkt „Wieder anzeigen“, unter der Zeitleiste „Alle wieder anzeigen“. Ausgeblendete Warnungen erscheinen nicht im Ausdruck.
@@ -71,7 +71,7 @@ Runde = Besichtigung + Präsentation + Pause nach Präsentation + Kletterteil. S
 ## Abgeleitete Zeiten je Runde (Unterzeilen)
 
 - Aufwärmbereich öffnet: Start of Play − 90 min (einstellbar)
-- Routendemo spätestens: Start of Play − 60 min (Flash: Lead mit Besichtigung 0, Boulder Flash; nicht beim JAM)
+- Keine eigene Zeile „Routendemo spätestens“ (bewusst gestrichen, 22.12.2026). Bei Flash entfällt weiterhin die Isolation.
 - Isolationszone schließt: Start of Play − 30 min (abschaltbar, z. B. Flash, Speed)
 - Besichtigung, Präsentation (Finale 5 min) + mindestens 2 min Pause, Start of Play
 - Ergebnis + Einspruchsfrist: 5 min, im Finale 2 min
@@ -138,7 +138,7 @@ Deploy: `cd worker && npm run zeitplan:deploy` (führt vorher alle Tests aus).
   "items": [ { "t": "08:00", "dur": 30, "text": "Technical Meeting", "fix": true } ] } ] }
 ```
 
-Enthält je Tag alle Blöcke und zusätzlich (Dauer 0) „Aufwärmbereich öffnet“, „Routendemo spätestens“ und „Isolationszone schließt“, chronologisch.
+Enthält je Tag alle Blöcke und zusätzlich (Dauer 0) „Aufwärmbereich öffnet“ und „Isolationszone schließt“, chronologisch.
 
 ## Import
 

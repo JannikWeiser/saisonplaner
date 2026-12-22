@@ -136,7 +136,7 @@
   }
 
   const isFlash = (fmt, p) => fmt === 'bfl' || fmt === 'bjam' || (fmt === 'lead' && +p.insp === 0);
-  // Routendemo 60 min vorher (Lead 4.7, Boulder 4.7 A) – beim JAM nicht
+  // Flash mit Routendemo (Lead 4.7, Boulder 4.7 A) – beim JAM nicht. Keine eigene Zeile „Routendemo spätestens“ mehr (Wunsch 22.12.2026)
   const hasDemo = (fmt, p) => fmt === 'bfl' || (fmt === 'lead' && +p.insp === 0);
 
   // ---------- Lead
@@ -492,7 +492,6 @@
         pre.forEach((x) => {
           const sfx = x.name ? ' – ' + x.name : '';
           row.sub.push({ t: x.t - o.warm, text: 'Aufwärmbereich öffnet' + sfx, kind: 'warm' });
-          if (rc.demo) row.sub.push({ t: x.t - 60, text: 'Routendemo spätestens' + sfx, kind: 'demo' });
           if (o.iso !== null) row.sub.push({ t: x.t - o.iso, text: 'Isolationszone schließt' + sfx, kind: 'iso' });
         });
         if (rc.insp) row.sub.push({ t: start, end: start + rc.insp, text: 'Besichtigung', kind: 'insp' });
