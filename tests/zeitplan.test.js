@@ -341,13 +341,14 @@ assert.strictEqual(rd0.mode, 'parallel', '„abwechselnd“ gibt es bei Lead nic
 const many = { days: [{ blocks: Array.from({ length: 100 }, () => ({ kind: 'item', text: 'a', dur: 1 })) }] };
 assert.strictEqual(ZP.parseImport(JSON.stringify(many)).days[0].blocks.length, ZP.LIMITS.blocks, 'Blöcke begrenzt');
 
-// ---------- Vorlaufzeiten je Kategorie (nacheinander): eigenes Aufwärmen/Iso je Kategorie, auch im Text und Planer-Export
+// ---------- Vorlaufzeiten (nacheinander): Isolationszone öffnet/schließt nur EINMAL je Runde (Wunsch 22.12.2026), Besichtigung je Kategorie, auch im Text und Planer-Export
 {
   const b2 = Object.assign(round('lead', 'semi', [{ name: 'Damen', n: 10 }, { name: 'Herren', n: 10 }]), { fix: '10:00', mode: 'seq' });
   const dd = ZP.computeDay(day([b2]));
   const subs = dd.rows[0].sub.map((x) => ZP.hhmm(x.t) + ' ' + x.text);
-  assert.ok(subs.includes('08:36 Aufwärmbereich öffnet – Damen') && subs.includes('10:02 Aufwärmbereich öffnet – Herren'), 'Aufwärmen je Kategorie (ab eigenem Start of Play)');
-  assert.ok(subs.includes('09:36 Isolationszone schließt – Damen') && subs.includes('11:02 Isolationszone schließt – Herren'), 'Iso je Kategorie');
+  assert.ok(subs.includes('08:36 Isolationszone öffnet') && subs.includes('09:36 Isolationszone schließt'), 'Halbfinale: Iso öffnet/schließt ab erstem Start of Play');
+  assert.strictEqual(dd.rows[0].sub.filter((x) => x.kind === 'warm' || x.kind === 'iso').length, 2, 'nur ein Paar je Runde');
+  assert.ok(!subs.some((x) => /Aufwärmbereich|– Herren$/.test(x) && /öffnet|schließt/.test(x)), 'keine Zeiten je Kategorie');
   assert.ok(subs.includes('11:26 Besichtigung – Herren'), 'eigene Besichtigung');
   const lines = ZP.dayLines(dd).map((x) => ZP.hhmm(x.t) + ' ' + x.text);
   assert.ok(lines.includes('11:32 Herren klettert (Halbfinale Lead – Damen, Herren)'), 'Kategorie-Zeile im Export');
@@ -640,3 +641,50 @@ for (const n of [1, 2, 9, 33]) {
 }
 assert.ok(/data-k="fix" value="' \+ esc\(b\.fix\)/.test(read('app.js')), 'Startzeit-Feld immer da, Wert maskiert');
 assert.ok(/data-k="fest"/.test(read('app.js')) && !/data-k="fixon"/.test(read('app.js')), 'eigener Haken „fest“');
+
+// ---------- Je Runde EIN Paar: Qualifikation „Aufwärmbereich öffnet“ (keine Iso), Halbfinale/Finale Isolationszone öffnet/schließt
+{
+  const subsOf = (b) => ZP.computeDay(day([Object.assign(b, { fix: '10:00' })])).rows[0].sub.filter((x) => x.kind === 'warm' || x.kind === 'iso').map((x) => ZP.hhmm(x.t) + ' ' + x.text);
+  const q = round('lead', 'quali', [{ name: 'Damen', n: 20 }, { name: 'Herren', n: 20 }], { insp: 6 });
+  assert.strictEqual(q.org.iso, null, 'Quali: keine Iso als Vorgabe');
+  q.org.iso = 30; // auch wenn gespeichert: in der Quali keine Iso-Zeile
+  assert.deepStrictEqual(subsOf(q), ['08:36 Aufwärmbereich öffnet']);
+  assert.ok(!refs(ZP.roundCalc(Object.assign(q, { org: Object.assign(q.org, { iso: 5 }) })).warns).includes('6.4 B'), 'Quali: keine Iso-Prüfung');
+  const fi = round('bcl', 'final', [{ name: 'Damen', n: 6 }, { name: 'Herren', n: 6 }], {}, { pres: 0 });
+  fi.mode = 'seq';
+  const s = subsOf(fi);
+  assert.strictEqual(s.length, 2, 'Finale nacheinander: trotzdem nur ein Paar');
+  assert.ok(/ Isolationszone öffnet$/.test(s[0]) && / Isolationszone schließt$/.test(s[1]));
+  assert.strictEqual(ZP.newRound('lead', 'semi').org.iso, 30, 'Halbfinale: Iso 30 min');
+  assert.strictEqual(ZP.newRound('sf', 'final').org.iso, null, 'Speed: keine Iso');
+  const wf = ZP.roundCalc(Object.assign(round('lead', 'final', [{ name: 'Damen', n: 8 }], {}, { warm: 50 }))).warns.find((w) => w.ref === '6.4 A');
+  assert.ok(/^Isolationszone öffnet nur 50 min/.test(wf.msg), 'Finale: Prüfung nennt Isolationszone');
+}
+// ---------- Besichtigung bei 4 Kategorien auf 2 Bereichen: je Kategorie / je Durchgang / gemeinsam vorab
+{
+  const mk = (ig) => { const b = round('lead', 'semi', [{ name: 'U14 w', n: 10 }, { name: 'U14 m', n: 12 }, { name: 'U16 w', n: 8 }, { name: 'U16 m', n: 10 }]); b.tracks = 2; b.fix = '10:00'; if (ig) b.inspGroup = ig; return b; };
+  const subs = (b) => ZP.computeDay(day([b])).rows[0].sub.map((x) => ZP.timeRange(x.t, x.end) + ' ' + x.text);
+  // je Kategorie (Standard): wer später beginnt, besichtigt direkt vorher
+  let rc = ZP.roundCalc(mk());
+  assert.deepStrictEqual(rc.cat.map((c) => c.s), [0, 0, 86, 102]);
+  assert.ok(subs(mk()).includes('11:26–11:32 Besichtigung – U16 w') && subs(mk()).includes('11:42–11:48 Besichtigung – U16 m'));
+  // je Durchgang: Durchgang 2 wartet, bis Durchgang 1 ganz fertig ist, dann gemeinsame Besichtigung
+  rc = ZP.roundCalc(mk('wave'));
+  assert.deepStrictEqual(rc.cat.map((c) => c.s), [0, 0, 102, 102], 'Durchgang 2 startet gemeinsam');
+  assert.deepStrictEqual(rc.waves, [{ pre: 96, cats: [2, 3], w: 2 }]);
+  const sw = subs(mk('wave'));
+  assert.ok(sw.includes('10:00–10:06 Besichtigung – Durchgang 1') && sw.includes('11:42–11:48 Besichtigung – Durchgang 2 (U16 w, U16 m)'));
+  assert.strictEqual(sw.filter((x) => /Besichtigung/.test(x)).length, 2, 'genau eine Besichtigung je Durchgang');
+  // gemeinsam vorab: nur eine Besichtigung am Anfang, danach sofort weiter
+  rc = ZP.roundCalc(mk('all'));
+  assert.deepStrictEqual(rc.cat.map((c) => c.s), [0, 0, 80, 96], 'ohne eigene Besichtigung');
+  assert.strictEqual(rc.comp, 176);
+  const sa = subs(mk('all'));
+  assert.deepStrictEqual(sa.filter((x) => /Besichtigung/.test(x)), ['10:00–10:06 Besichtigung – alle Kategorien']);
+  // Präsentation bleibt je Kategorie bzw. Durchgang
+  const fin = (ig) => { const b = round('bcl', 'final', [{ name: 'A', n: 6 }, { name: 'B', n: 6 }, { name: 'C', n: 6 }]); b.tracks = 2; b.inspGroup = ig; return b; };
+  assert.ok(ZP.roundCalc(fin('all')).cat[2].pre !== null, 'gemeinsame Besichtigung: Präsentation trotzdem vor späterer Kategorie');
+  // gespeichert nur, wenn nicht Standard; Unsinn fällt weg
+  const z = ZP.sanitize({ days: [{ blocks: [Object.assign(mk('wave')), Object.assign(mk('all')), Object.assign(mk('x')), mk()] }] });
+  assert.deepStrictEqual(z.days[0].blocks.map((b) => b.inspGroup), ['wave', 'all', undefined, undefined]);
+}

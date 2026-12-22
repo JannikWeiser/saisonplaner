@@ -269,6 +269,13 @@
           Array.from({ length: b.cats.length - 2 }, (x, i) => i + 2).map((k) => '<option value="' + k + '"' + (+b.tracks === k ? ' selected' : '') + '>' + k + ' Bereichen</option>').join('') +
           '</select><small>Wände/Routen/Bahnen; Kategorien laufen in der Reihenfolge der Liste</small></label>';
       }
+      // Besichtigung, wenn nicht alle Kategorien gleichzeitig beginnen
+      const waves = b.mode === 'parallel' && +b.tracks > 1 && +b.tracks < b.cats.length;
+      if ((ZP.inspOf(b.fmt, b.p) || 0) > 0 && b.fmt !== 'sf' && (b.mode === 'seq' || waves)) {
+        const cur = ZP.INSP_GROUPS[b.inspGroup] && (b.inspGroup !== 'wave' || waves) ? b.inspGroup : 'cat';
+        h += '<label class="field wide"><span>Besichtigung</span><select data-k="inspGroup">' + optList(ZP.INSP_GROUPS, cur, (k) => k !== 'wave' || waves) + '</select>' +
+          '<small>' + (cur === 'all' ? 'Alle besichtigen am Anfang gemeinsam, spätere Kategorien starten ohne eigene Besichtigung.' : cur === 'wave' ? 'Ein Durchgang beginnt, wenn der vorige ganz fertig ist.' : 'Wer später beginnt, besichtigt direkt vor dem eigenen Start.') + '</small></label>';
+      }
       h += '</div>';
     }
     h += '<div class="grid">' + ZP.PARAMS[b.fmt].filter((f) => !f.show || f.show(b.p)).map((f) => fieldHtml('data-p', f, b.p[f.k])).join('') + '</div>';
@@ -276,7 +283,9 @@
     const oOpen = open.has('o:' + b.id);
     h += '<details class="org" data-org="' + esc(b.id) + '"' + (oOpen ? ' open' : '') + '><summary>Zeiten rund um die Runde <span class="muted small">Aufwärmen, Isolation, Präsentation, Einspruch</span></summary><div class="grid">' +
       ZP.ORG.map((f) => {
+        if (f.k === 'warm') return fieldHtml('data-o', Object.assign({}, f, { label: ZP.openText(b.fmt, b.phase) }), b.org.warm);
         if (f.k === 'iso') {
+          if (!ZP.hasIso(b.fmt, b.phase)) return '<div class="field"><span class="muted small">Isolationszone: ' + (b.phase === 'quali' ? 'in der Qualifikation keine' : 'beim Speed keine') + '</span></div>';
           const on = b.org.iso !== null;
           return '<div class="field"><label class="check"><input type="checkbox" data-iso="1"' + (on ? ' checked' : '') + '> Isolationszone</label>' +
             (on ? fieldHtml('data-o', Object.assign({}, f, { label: 'schließt' }), b.org.iso) : '<small>keine (z. B. Flash, Speed)</small>') + '</div>';
@@ -399,12 +408,13 @@
         const fmt = k === 'fmt' ? el.value : b.fmt;
         const phase = k === 'phase' ? el.value : (k === 'fmt' ? null : b.phase);
         const nb = makeRound(fmt, phase, b.cats);
-        nb.id = b.id; nb.fix = b.fix; if (b.soft) nb.soft = true; nb.title = b.title;
+        nb.id = b.id; nb.fix = b.fix; if (b.soft) nb.soft = true; if (b.inspGroup) nb.inspGroup = b.inspGroup; nb.title = b.title;
         if (b.cats.length > 1 && (b.mode !== 'alt' || ZP.ALT_OK[fmt])) nb.mode = k === 'fmt' ? nb.mode : b.mode;
         ctx.day.blocks[ctx.bi] = nb;
         rebuild = true;
       } else if (k === 'mode') { if (ZP.MODES[el.value]) b.mode = el.value; rebuild = true; }
-      else if (k === 'tracks') { const n = clampTo(el.value, { min: 0, max: ZP.LIMITS.cats, step: 1 }); if (n !== null) b.tracks = n; }
+      else if (k === 'inspGroup') { if (el.value === 'cat') delete b.inspGroup; else if (ZP.INSP_GROUPS[el.value]) b.inspGroup = el.value; rebuild = true; }
+      else if (k === 'tracks') { const n = clampTo(el.value, { min: 0, max: ZP.LIMITS.cats, step: 1 }); if (n !== null) b.tracks = n; rebuild = true; }
       else if (k === 'title') b.title = el.value.slice(0, ZP.LIMITS.title);
       else if (k === 'text') b.text = el.value.slice(0, ZP.LIMITS.text);
       else if (k === 'dur') { const n = clampTo(el.value, ITEM_DUR); if (n !== null) b.dur = n; if (isChange) el.value = b.dur; }
@@ -437,7 +447,7 @@
       } else {
         const n = clampTo(el.value, f);
         if (n !== null) b.p[f.k] = n;
-        if (isChange) el.value = b.p[f.k];
+        if (isChange) { el.value = b.p[f.k]; if (/^insp/.test(f.k)) rebuild = true; } // Besichtigung an/aus → Auswahl ein-/ausblenden
       }
     } else if (el.dataset.o) {
       const f = orgDef(el.dataset.o);

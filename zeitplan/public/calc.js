@@ -82,8 +82,13 @@
     ],
   };
 
+  // Isolation nur im Halbfinale und Finale (Speed ohne); in der Qualifikation nur „Aufwärmbereich öffnet“
+  const hasIso = (fmt, phase) => phase !== 'quali' && FORMATS[fmt].disc !== 'speed';
+  const openText = (fmt, phase) => (hasIso(fmt, phase) ? 'Isolationszone öffnet' : 'Aufwärmbereich öffnet');
+  // Besichtigung bei mehreren Kategorien, die nicht alle gleichzeitig beginnen
+  const INSP_GROUPS = { cat: 'je Kategorie (direkt vor ihrem Start)', wave: 'je Durchgang (gemeinsam für die, die zusammen starten)', all: 'gemeinsam vorab (einmal für alle)' };
   const ORG = [
-    { k: 'warm', label: 'Aufwärmbereich öffnet', unit: 'min vor Start', min: 0, max: 300, step: 5, def: 90, hint: '6.4 A: 90 min, nie später als 60' },
+    { k: 'warm', label: 'Aufwärmbereich öffnet', labelIso: 'Isolationszone öffnet', unit: 'min vor Start', min: 0, max: 300, step: 5, def: 90, hint: '6.4 A: 90 min, nie später als 60' },
     { k: 'iso', label: 'Isolationszone schließt', unit: 'min vor Start', min: 0, max: 300, step: 5, def: 30, optional: true, hint: 'leer = keine Isolation (Flash/Speed). 6.4 B: spätestens 30 min vorher' },
     { k: 'pres', label: 'Präsentation', unit: 'min', min: 0, max: 30, step: 1, def: 5, hint: '0 = keine Präsentation' },
     { k: 'presPause', label: 'Pause nach Präsentation', unit: 'min', min: 0, max: 30, step: 0.5, def: 2, hint: '6.4 C: mindestens 2 min' },
@@ -118,7 +123,7 @@
   }
   function orgDefaults(fmt, phase, p) {
     const final = phase === 'final';
-    const iso = isFlash(fmt, p || defaults(fmt, phase)) || FORMATS[fmt].disc === 'speed' ? null : 30;
+    const iso = hasIso(fmt, phase) ? 30 : null;
     return { warm: 90, iso, pres: final ? 5 : 0, presPause: 2, appeal: final ? 2 : 5 };
   }
   const defPhase = (fmt) => (fmt === 'sf' || fmt === 'bws' || fmt === 'bcl' ? 'final' : 'quali');
@@ -324,6 +329,7 @@
     const per = [];
     let speedRest = null;
     let catTimes = null; // je Kategorie Beginn/Ende ab Start of Play (nur bei mehreren)
+    const waves = []; // Besichtigung je Durchgang: { pre, cats, w }
     let presAt = []; // Zeiten (ab Start of Play) einer Präsentation mitten in der Runde (Speed-Finale)
     const presDur = +b.org.pres > 0 ? +b.org.pres + (+b.org.presPause || 0) : 0;
     const midPres = fmt === 'sf' && presDur > 0 && p.presAt !== 'start';
@@ -381,19 +387,43 @@
       }
       // Kategorien verteilen: nacheinander, alle gleichzeitig oder auf k Bereiche (in der eingegebenen Reihenfolge)
       const k = mode === 'parallel' ? (+b.tracks > 0 ? Math.min(+b.tracks, per.length) : per.length) : 1;
-      // Wer später beginnt, bekommt vorher eigene Besichtigung / Präsentation (Zeiten ab Start of Play der ersten Kategorie)
-      const preCat = (inspOf(fmt, p) || 0) + (+b.org.pres > 0 ? +b.org.pres + (+b.org.presPause || 0) : 0);
-      const free = new Array(k).fill(0);
-      catTimes = per.map((d) => {
-        const i = free.indexOf(Math.min(...free));
-        const f0 = free[i];
-        const s0 = f0 > 0 ? f0 + preCat : 0;
-        free[i] = s0 + d;
-        return { s: s0, e: s0 + d, pre: f0 > 0 && preCat > 0 ? f0 : null };
-      });
-      comp = Math.max(0, ...free);
-      const extra = catTimes.filter((c) => c.pre !== null).length;
-      if (multi) f.push((k === 1 ? 'nacheinander: Summe' : k === per.length ? 'gleichzeitig: längste Kategorie' : 'auf ' + k + ' Bereiche verteilt (in der Reihenfolge der Liste)') + (extra ? ' + ' + extra + ' × ' + num(preCat) + ' min eigene Besichtigung/Präsentation' : '') + ' = ' + num(comp) + ' min');
+      // Wer später beginnt, bekommt vorher Besichtigung / Präsentation (Zeiten ab Start of Play der ersten Kategorie).
+      // Besichtigung: je Kategorie (Standard), je Durchgang (k Kategorien zusammen) oder gemeinsam vorab (dann nur Präsentation).
+      const inspC = inspOf(fmt, p) || 0;
+      const presC = +b.org.pres > 0 ? +b.org.pres + (+b.org.presPause || 0) : 0;
+      const ig = INSP_GROUPS[b.inspGroup] ? b.inspGroup : 'cat';
+      if (ig === 'wave' && k > 1 && k < per.length) {
+        const preW = inspC + presC;
+        catTimes = new Array(per.length);
+        let t = 0;
+        for (let w = 0; w * k < per.length; w++) {
+          const idx = [];
+          for (let i = w * k; i < Math.min(per.length, w * k + k); i++) idx.push(i);
+          let s0 = t;
+          if (w > 0 && preW > 0) { waves.push({ pre: t, cats: idx, w: w + 1 }); s0 = t + preW; }
+          idx.forEach((i) => { catTimes[i] = { s: s0, e: s0 + per[i], pre: null }; });
+          t = Math.max(...idx.map((i) => catTimes[i].e));
+        }
+        comp = t;
+        f.push('in Durchgängen zu je ' + k + ' Kategorien (Reihenfolge der Liste), ein Durchgang beginnt, wenn der vorige fertig ist' + (waves.length ? ' + ' + waves.length + ' × ' + num(preW) + ' min Besichtigung/Präsentation je Durchgang' : '') + ' = ' + num(comp) + ' min');
+      } else {
+        const ownInsp = ig !== 'all';
+        const preCat = (ownInsp ? inspC : 0) + presC;
+        const free = new Array(k).fill(0);
+        catTimes = per.map((d) => {
+          const i = free.indexOf(Math.min(...free));
+          const f0 = free[i];
+          const s0 = f0 > 0 ? f0 + preCat : 0;
+          free[i] = s0 + d;
+          const c = { s: s0, e: s0 + d, pre: f0 > 0 && preCat > 0 ? f0 : null };
+          if (!ownInsp) c.insp = false; // Besichtigung gemeinsam vorab
+          return c;
+        });
+        comp = Math.max(0, ...free);
+        const extra = catTimes.filter((c) => c.pre !== null).length;
+        const what = ownInsp ? (presC ? 'eigene Besichtigung/Präsentation' : 'eigene Besichtigung') : 'eigene Präsentation (Besichtigung gemeinsam vorab)';
+        if (multi) f.push((k === 1 ? 'nacheinander: Summe' : k === per.length ? 'gleichzeitig: längste Kategorie' : 'auf ' + k + ' Bereiche verteilt (in der Reihenfolge der Liste)') + (extra ? ' + ' + extra + ' × ' + num(preCat) + ' min ' + what : '') + ' = ' + num(comp) + ' min');
+      }
     }
 
     const insp = inspOf(fmt, p) || 0;
@@ -407,9 +437,10 @@
 
     // Regel-Checks, die nur die Runde betreffen
     const o = b.org;
-    if (o.warm < 60) warns.push(W('err', 'Aufwärmbereich öffnet nur ' + num(o.warm) + ' min vor dem Start – nie später als 60 min vorher.', '6.4 A'));
-    else if (o.warm < 90) warns.push(W('hint', 'Aufwärmbereich sollte 90 min vor dem Start öffnen (jetzt ' + num(o.warm) + ' min).', '6.4 A'));
-    if (o.iso !== null && o.iso < 30) warns.push(W('err', 'Isolationszone schließt nur ' + num(o.iso) + ' min vor dem Start – spätestens 30 min vorher.', '6.4 B'));
+    const opn = openText(fmt, b.phase);
+    if (o.warm < 60) warns.push(W('err', opn + ' nur ' + num(o.warm) + ' min vor dem Start – nie später als 60 min vorher.', '6.4 A'));
+    else if (o.warm < 90) warns.push(W('hint', opn.replace(' öffnet', '') + ' sollte 90 min vor dem Start öffnen (jetzt ' + num(o.warm) + ' min).', '6.4 A'));
+    if (hasIso(fmt, b.phase) && o.iso !== null && o.iso < 30) warns.push(W('err', 'Isolationszone schließt nur ' + num(o.iso) + ' min vor dem Start – spätestens 30 min vorher.', '6.4 B'));
     if (b.phase === 'final' && !pres) warns.push(W('hint', 'Vor dem Finale sollte eine Präsentation der Finalist:innen stattfinden.', FORMATS[fmt].disc === 'lead' ? 'Lead 4.6' : FORMATS[fmt].disc === 'speed' ? 'Speed B 4.5' : 'Boulder 4.8'));
     if (pres && pp < 2) warns.push(W('err', 'Nach der Präsentation nur ' + num(pp) + ' min bis zum ersten Versuch – mindestens 2 min.', '6.4 C'));
     const appealMin = b.phase === 'final' ? 2 : 5;
@@ -426,7 +457,7 @@
     if ((fmt === 'bi' || fmt === 'bcl' || fmt === 'bfl') && p.pauseSec < 15) warns.push(W('hint', 'Nach jedem Intervall sind 15 s Pause vorgesehen.', 'Boulder 4.4'));
     if (fmt === 'bfl' && flashSizes(p).length > 1 && p.recovery < 3) warns.push(W('err', 'Zwischen den Sets mindestens 3 Intervalle Erholung.', 'Boulder 4.7 C'));
 
-    return { dur: ceil(sop + comp), raw: sop + comp, insp, pres, pp, sop, comp, f, warns, flash: isFlash(fmt, p), demo: hasDemo(fmt, p), cat: catTimes, presAt };
+    return { dur: ceil(sop + comp), raw: sop + comp, insp, pres, pp, sop, comp, f, warns, flash: isFlash(fmt, p), demo: hasDemo(fmt, p), cat: catTimes, presAt, waves, inspGroup: INSP_GROUPS[b.inspGroup] ? b.inspGroup : 'cat' };
   }
 
   function roundTitle(b) {
@@ -488,20 +519,23 @@
         // Kategorien mit eigenem Beginn (nacheinander / weniger Bereiche als Kategorien) bekommen eigene Vorlaufzeiten
         const starts = rc.cat && b.cats.length > 1 ? b.cats.map((c, ci) => ({ name: c.name || 'Kategorie ' + (ci + 1), t: sop + rc.cat[ci].s })) : [];
         row.catSplit = new Set(starts.map((x) => Math.round(x.t))).size > 1;
-        const pre = row.catSplit ? starts : [{ name: '', t: sop }];
-        pre.forEach((x) => {
-          const sfx = x.name ? ' – ' + x.name : '';
-          row.sub.push({ t: x.t - o.warm, text: 'Aufwärmbereich öffnet' + sfx, kind: 'warm' });
-          if (o.iso !== null) row.sub.push({ t: x.t - o.iso, text: 'Isolationszone schließt' + sfx, kind: 'iso' });
-        });
-        if (rc.insp) row.sub.push({ t: start, end: start + rc.insp, text: 'Besichtigung', kind: 'insp' });
+        // je Runde einmal (vor dem ersten Start of Play): Qualifikation „Aufwärmbereich öffnet“, Halbfinale/Finale Isolationszone öffnet/schließt
+        row.sub.push({ t: sop - o.warm, text: openText(b.fmt, b.phase), kind: 'warm' });
+        if (hasIso(b.fmt, b.phase) && o.iso !== null) row.sub.push({ t: sop - o.iso, text: 'Isolationszone schließt', kind: 'iso' });
+        if (rc.insp) row.sub.push({ t: start, end: start + rc.insp, text: 'Besichtigung' + (row.catSplit && rc.inspGroup === 'all' ? ' – alle Kategorien' : row.catSplit && rc.waves.length ? ' – Durchgang 1' : ''), kind: 'insp' });
         if (rc.pres && !rc.presAt.length) row.sub.push({ t: start + rc.insp, end: start + rc.insp + rc.pres, text: 'Präsentation', kind: 'pres' });
         rc.presAt.forEach((x) => row.sub.push({ t: sop + x, end: sop + x + rc.pres, text: 'Präsentation', kind: 'pres' }));
+        rc.waves.forEach((wv) => {
+          const nm = ' – Durchgang ' + wv.w + ' (' + wv.cats.map((ci) => b.cats[ci].name || 'Kategorie ' + (ci + 1)).join(', ') + ')';
+          let t0 = sop + wv.pre;
+          if (rc.insp) { row.sub.push({ t: t0, end: t0 + rc.insp, text: 'Besichtigung' + nm, kind: 'insp' }); t0 += rc.insp; }
+          if (rc.pres) row.sub.push({ t: t0, end: t0 + rc.pres, text: 'Präsentation' + nm, kind: 'pres' });
+        });
         if (rc.cat && b.cats.length > 1) rc.cat.forEach((c, ci) => {
           if (c.pre === null || c.pre === undefined) return;
           const nm = ' – ' + (b.cats[ci].name || 'Kategorie ' + (ci + 1));
           let t0 = sop + c.pre;
-          if (rc.insp) { row.sub.push({ t: t0, end: t0 + rc.insp, text: 'Besichtigung' + nm, kind: 'insp' }); t0 += rc.insp; }
+          if (rc.insp && c.insp !== false) { row.sub.push({ t: t0, end: t0 + rc.insp, text: 'Besichtigung' + nm, kind: 'insp' }); t0 += rc.insp; }
           if (rc.pres) row.sub.push({ t: t0, end: t0 + rc.pres, text: 'Präsentation' + nm, kind: 'pres' });
         });
         row.cat = null;
@@ -649,7 +683,7 @@
     const cats = (Array.isArray(b.cats) ? b.cats : []).slice(0, LIMITS.cats).filter((c) => c && typeof c === 'object')
       .map((c) => ({ name: str(c.name, LIMITS.cat), n: clampNum(c.n, { min: 0, max: LIMITS.n, step: 1, def: 0 }) }));
     const mode = MODES[b.mode] && (b.mode !== 'alt' || ALT_OK[b.fmt]) ? b.mode : defMode(b.fmt);
-    return { id, kind: 'round', fmt: b.fmt, phase, title: str(b.title, LIMITS.title), cats, mode, tracks: clampNum(b.tracks == null ? 0 : b.tracks, { min: 0, max: LIMITS.cats, step: 1, def: 0 }), p, org, fix, ...soft };
+    return { id, kind: 'round', fmt: b.fmt, phase, title: str(b.title, LIMITS.title), cats, mode, tracks: clampNum(b.tracks == null ? 0 : b.tracks, { min: 0, max: LIMITS.cats, step: 1, def: 0 }), p, org, fix, ...soft, ...(b.inspGroup === 'all' || b.inspGroup === 'wave' ? { inspGroup: b.inspGroup } : {}) };
   }
   // Eigene Vorgaben (vom Nutzer gespeichert) auf eine neue Runde legen – geprüft wie ein Import
   const ownKey = (fmt, phase) => fmt + '|' + phase;
@@ -700,7 +734,7 @@
   }
 
   const api = {
-    LIMITS, DISC, PHASES, FORMATS, MODES, ALT_OK, PARAMS, ORG,
+    LIMITS, DISC, PHASES, FORMATS, MODES, ALT_OK, PARAMS, ORG, INSP_GROUPS, hasIso, openText, inspOf,
     esc, toMin, hhmm, num, dateLabel, timeRange, uid, isYouth,
     defaults, orgDefaults, newRound, newItem, newDay, newSchedule, example, isFlash,
     leadCalc, rotCalc, flashCalc, flashStag, flashSizes, speedQuota, speedStages, speedSim, speedQualiRest, defMode, defPhase, roundCalc, roundTitle,
