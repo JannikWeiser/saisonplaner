@@ -114,9 +114,10 @@ function scRoundHtml(ev, r) {
   <section class="card sc-steps">
     <div class="sc-sum" id="sc-sum"></div>
     ${r.steps.length ? `<div class="sc-table" role="table" aria-label="Schritte">
-      <div class="sc-tr sc-th" role="row"><span>#</span><span>Plan</span><span>Schritt</span><span>Dauer</span><span>🔒 fest um</span><span>Hinweis</span><span></span></div>
+      <div class="sc-tr sc-th" role="row"><span>#</span><span>Plan</span><span>Thema</span><span>Schritt</span><span>Dauer</span><span>🔒 fest um</span><span>Hinweis</span><span></span></div>
       ${r.steps.map((s, i) => `<div class="sc-tr" role="row" data-i="${i}">
         <span class="muted sc-no">${i + 1}</span><span class="sc-at" data-sc-at="${i}"></span>
+        <select class="sc-kindsel sc-k-${esc(s.kind)}" data-sc-s="kind" data-i="${i}" aria-label="Thema">${Object.entries(L.SHOW_KIND).map(([k, v]) => `<option value="${k}" ${s.kind === k ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select>
         <input data-sc-s="text" data-i="${i}" maxlength="${L.SHOW_LIM.text}" value="${esc(s.text)}" aria-label="Schritt ${i + 1}">
         <input class="sc-dur" data-sc-s="sec" data-i="${i}" value="${L.showDur(s.sec)}" inputmode="numeric" aria-label="Dauer (m:ss)">
         <input type="time" class="sc-fixin ${s.fix ? '' : 'sc-nofix'}" data-sc-s="fix" data-i="${i}" value="${esc(s.fix || '')}" aria-label="Fest um (Uhrzeit)">
@@ -355,6 +356,13 @@ function scBind() {
         s.sec = v; t.value = L.showDur(v);
       } else if (k === 'fix') { if (t.value) s.fix = t.value; else delete s.fix; t.classList.toggle('sc-nofix', !t.value); }
       else if (k === 'cue') { if (t.value.trim()) s.cue = t.value.trim(); else delete s.cue; }
+      else if (k === 'kind') {
+        // Text war nur der Name des alten Themas (oder neu) → neuen Namen übernehmen
+        const old = L.SHOW_KIND[s.kind] || '';
+        if (!s.text || s.text === old || s.text === 'Neuer Schritt' || s.text === 'Punkt') { s.text = L.SHOW_KIND[t.value] || s.text; const ti = t.parentNode.querySelector('[data-sc-s="text"]'); if (ti) ti.value = s.text; }
+        s.kind = L.SHOW_KIND[t.value] ? t.value : 'item';
+        t.className = 'sc-kindsel sc-k-' + s.kind;
+      }
       else s.text = t.value.trim() || 'Punkt';
       scChanged(false);
     }

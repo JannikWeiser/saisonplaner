@@ -76,6 +76,9 @@ const s0 = big.rounds[0].steps[0];
 assert.deepStrictEqual(Object.keys(s0).sort(), ['id', 'kind', 'sec', 'text']);
 assert.ok(s0.text.length === L.SHOW_LIM.text && s0.sec === L.SHOW_LIM.sec && s0.kind === 'item');
 assert.strictEqual(L.showClean(null), null);
+// Thema je Schritt wählbar (Besichtigung, Reinigung, Siegerehrung …); Unbekanntes → Sonstiges
+assert.deepStrictEqual(L.showClean({ rounds: [{ steps: [{ kind: 'insp' }, { kind: 'clean' }, { kind: 'ceremony' }, { kind: 'toString' }] }] }).rounds[0].steps.map((x) => x.kind), ['insp', 'clean', 'ceremony', 'item']);
+assert.ok(['Besichtigung', 'Präsentation', 'Klettern', 'Wechsel', 'Reinigung', 'Ergebnis', 'Siegerehrung'].every((t) => Object.values(L.SHOW_KIND).includes(t)));
 
 // ---------- Planzeiten: fester Punkt wartet bis zur Uhrzeit
 const round = { id: 'abcd1234', date: '2027-05-01', start: '18:00', steps: [{ id: 'a1a1', sec: 600, text: 'A' }, { id: 'b1b1', sec: 60, text: 'B', fix: '18:30' }, { id: 'c1c1', sec: 60, text: 'C' }] };

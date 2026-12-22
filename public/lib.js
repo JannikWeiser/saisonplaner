@@ -1169,7 +1169,7 @@ ${team.length ? `<h2>Team</h2><table class="dp-team"><tbody>${team.map((m) => `<
      ev.show = { rev, rounds: [{ id, title, date, start, gen, steps: [{ id, kind, text, sec, fix?, cue? }] }] }
      Live-Stand liegt getrennt (Server-Speicher), damit „Weiter“ nie mit dem Bearbeiten in Konflikt gerät. */
   const SHOW_FMT = { lead: 'Lead-Finale', bws: 'Boulder-Finale (World Series)', bcl: 'Boulder – Rotation (Intervall/Classic)', sf: 'Speed-Finale (K.-o.)', free: 'Leer – selbst eintragen' };
-  const SHOW_KIND = { insp: 'Besichtigung', pres: 'Präsentation', pause: 'Pause', intro: 'Vorstellung', climb: 'Klettern', change: 'Wechsel', race: 'Lauf', result: 'Ergebnis', item: 'Punkt' };
+  const SHOW_KIND = { insp: 'Besichtigung', pres: 'Präsentation', intro: 'Vorstellung', climb: 'Klettern', race: 'Lauf', change: 'Wechsel', clean: 'Reinigung', pause: 'Pause', result: 'Ergebnis', ceremony: 'Siegerehrung', item: 'Sonstiges' };
   const SHOW_LIM = { rounds: 8, steps: 400, total: 1200, text: 120, cue: 300, sec: 7200, cats: 4, n: 64, name: 60 };
   const SHOW_DEF = {
     lead: { climb: 6, change: 2, intro: 0, insp: 6, pres: 5, presPause: 2, appeal: 2, mode: 'parallel' },

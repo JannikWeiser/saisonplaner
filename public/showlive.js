@@ -69,7 +69,7 @@
           <div class="sc-top"><span class="sc-round">${esc(r.title)} · <span data-sc-pos>${v.done ? 'beendet' : `Schritt ${v.idx + 1} von ${v.n}`}</span></span>
             <b class="sc-lage" data-sc-lage></b><span class="muted small" data-sc-end></span></div>
           ${v.done ? '<div class="sc-cur">Runde beendet</div>' : `
-          <div class="sc-kind">${esc(s.text.toLowerCase() === (L.SHOW_KIND[s.kind] || '').toLowerCase() ? '' : L.SHOW_KIND[s.kind] || 'Punkt')}${s.fix ? ` · 🔒 ${esc(s.fix)}` : ''}${v.paused ? ' · <b>Pause</b>' : ''}</div>
+          <div class="sc-kind">${esc(s.kind === 'item' || s.text.toLowerCase() === (L.SHOW_KIND[s.kind] || '').toLowerCase() ? '' : L.SHOW_KIND[s.kind] || '')}${s.fix ? ` · 🔒 ${esc(s.fix)}` : ''}${v.paused ? ' · <b>Pause</b>' : ''}</div>
           <div class="sc-cur">${esc(s.text)}</div>
           ${s.cue ? `<div class="sc-cue">${esc(s.cue)}</div>` : ''}
           <div class="sc-clock" data-sc-clock></div>

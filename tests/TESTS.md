@@ -108,3 +108,4 @@ Sie laufen **automatisch vor jedem Deploy** (`cd worker && npm run deploy`). Sch
 | 2026-12-22 | `showcaller.test.js` (neu) | Showcaller mit Generator, Live-Stand und Bedien-Link | Wunsch Inhaber: Showcaller getrennt vom Tagesablauf, in Planer und Clon, Bedien-Link für eine andere Person |
 | 2026-12-22 | `zeitplanapi.test.js` (erweitert) | Runden mit Eingaben für den Showcaller (`zeitplanRounds`): gleicher Beginn wie im Rechner, nur verknüpfte, Kennung geprüft, Clon kommt nicht dran | Nur Ergänzung |
 | 2026-12-22 | `run.js` | Syntaxprüfung auch für `showlive.js`, `showcaller.js`, `teilen/show.js` | Nur Ergänzung |
+| 2026-12-22 | `showcaller.test.js` (erweitert) | Thema je Schritt wählbar (u. a. Reinigung, Siegerehrung), Unbekanntes wird „Sonstiges“ | Wunsch Inhaber: Besichtigung usw. als Thema, nur Ergänzung |

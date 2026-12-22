@@ -203,7 +203,7 @@ Das **„?“** oben rechts (und in jedem Fenster, Taste **?**) schaltet den Hil
 
 Getrennt vom Tagesablauf: Im Tagesablauf bleibt z. B. „18:00 Lead Finale“ eine Zeile, der Showcaller zerlegt die Runde in Schritte. Öffnen: Tagesübersicht → „Showcaller“ oder im Ablauf „Showcaller →“ (Adresse `#show?e=<Event>`). Gibt es im eigenen Planer und im Clon.
 
-- **Runden:** je Event bis zu 8 Runden (Titel, Tag, Beginn), je Runde bis zu 400 Schritte (insgesamt 1.200). Schritt = Text, Dauer (m:ss), optional „🔒 fest um“ (Uhrzeit, bis zu der gewartet wird) und ein Hinweis (Ansage, wer wo klettert). Schritte einfügen, löschen, Sekunden ändern; gespeichert wird automatisch (eigener Stand, kein Konflikt mit dem Event-Formular).
+- **Runden:** je Event bis zu 8 Runden (Titel, Tag, Beginn), je Runde bis zu 400 Schritte (insgesamt 1.200). Schritt = Thema (Besichtigung, Präsentation, Vorstellung, Klettern, Lauf, Wechsel, Reinigung, Pause, Ergebnis, Siegerehrung, Sonstiges – farbig markiert, im Live-Bildschirm über dem Schritt), Text, Dauer (m:ss), optional „🔒 fest um“ (Uhrzeit, bis zu der gewartet wird) und ein Hinweis (Ansage, wer wo klettert). Schritte einfügen, löschen, Sekunden ändern; gespeichert wird automatisch (eigener Stand, kein Konflikt mit dem Event-Formular).
 - **Generator:** Format, Kategorien mit Anzahl und optional Namen in Startreihenfolge, Zeiten (vorbelegt nach Regelwerk 27.1), bei mehreren Kategorien gleichzeitig/abwechselnd/nacheinander.
   - *Lead-Finale:* Besichtigung → Präsentation → Pause → je Startplatz Klettern + Wechsel → Ergebnis & Einspruchsfrist.
   - *Boulder World Series:* Besichtigung (2 min je Boulder oder gesamt) → je Boulder jede Person nacheinander, Damen/Herren abwechselnd.
