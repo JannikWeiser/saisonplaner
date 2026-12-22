@@ -276,6 +276,11 @@
         h += '<label class="field wide"><span>Besichtigung</span><select data-k="inspGroup">' + optList(ZP.INSP_GROUPS, cur, (k) => k !== 'wave' || waves) + '</select>' +
           '<small>' + (cur === 'all' ? 'Alle besichtigen am Anfang gemeinsam, spätere Kategorien starten ohne eigene Besichtigung.' : cur === 'wave' ? 'Ein Durchgang beginnt, wenn der vorige ganz fertig ist.' : 'Wer später beginnt, besichtigt direkt vor dem eigenen Start.') + '</small></label>';
       }
+      if (+b.org.pres > 0 && b.fmt !== 'sf' && (b.mode === 'seq' || waves)) {
+        const cp = b.presGroup === 'once' ? 'once' : 'each';
+        h += '<label class="field wide"><span>Präsentation</span><select data-k="presGroup">' + optList(ZP.PRES_GROUPS, cp) + '</select>' +
+          '<small>' + (cp === 'once' ? 'Eine Präsentation für alle am Anfang; spätere Kategorien starten direkt.' : 'Vor jedem späteren Start eine eigene Präsentation.') + '</small></label>';
+      }
       h += '</div>';
     }
     h += '<div class="grid">' + ZP.PARAMS[b.fmt].filter((f) => !f.show || f.show(b.p)).map((f) => fieldHtml('data-p', f, b.p[f.k])).join('') + '</div>';
@@ -408,11 +413,12 @@
         const fmt = k === 'fmt' ? el.value : b.fmt;
         const phase = k === 'phase' ? el.value : (k === 'fmt' ? null : b.phase);
         const nb = makeRound(fmt, phase, b.cats);
-        nb.id = b.id; nb.fix = b.fix; if (b.soft) nb.soft = true; if (b.inspGroup) nb.inspGroup = b.inspGroup; nb.title = b.title;
+        nb.id = b.id; nb.fix = b.fix; if (b.soft) nb.soft = true; if (b.inspGroup) nb.inspGroup = b.inspGroup; if (b.presGroup) nb.presGroup = b.presGroup; nb.title = b.title;
         if (b.cats.length > 1 && (b.mode !== 'alt' || ZP.ALT_OK[fmt])) nb.mode = k === 'fmt' ? nb.mode : b.mode;
         ctx.day.blocks[ctx.bi] = nb;
         rebuild = true;
       } else if (k === 'mode') { if (ZP.MODES[el.value]) b.mode = el.value; rebuild = true; }
+      else if (k === 'presGroup') { if (el.value === 'once') b.presGroup = 'once'; else delete b.presGroup; rebuild = true; }
       else if (k === 'inspGroup') { if (el.value === 'cat') delete b.inspGroup; else if (ZP.INSP_GROUPS[el.value]) b.inspGroup = el.value; rebuild = true; }
       else if (k === 'tracks') { const n = clampTo(el.value, { min: 0, max: ZP.LIMITS.cats, step: 1 }); if (n !== null) b.tracks = n; rebuild = true; }
       else if (k === 'title') b.title = el.value.slice(0, ZP.LIMITS.title);

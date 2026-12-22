@@ -86,6 +86,7 @@
   const hasIso = (fmt, phase) => phase !== 'quali' && FORMATS[fmt].disc !== 'speed';
   const openText = (fmt, phase) => (hasIso(fmt, phase) ? 'Isolationszone öffnet' : 'Aufwärmbereich öffnet');
   // Besichtigung bei mehreren Kategorien, die nicht alle gleichzeitig beginnen
+  const PRES_GROUPS = { each: 'vor jedem späteren Start', once: 'nur einmal am Anfang (für alle)' };
   const INSP_GROUPS = { cat: 'je Kategorie (direkt vor ihrem Start)', wave: 'je Durchgang (gemeinsam für die, die zusammen starten)', all: 'gemeinsam vorab (einmal für alle)' };
   const ORG = [
     { k: 'warm', label: 'Aufwärmbereich öffnet', labelIso: 'Isolationszone öffnet', unit: 'min vor Start', min: 0, max: 300, step: 5, def: 90, hint: '6.4 A: 90 min, nie später als 60' },
@@ -390,7 +391,7 @@
       // Wer später beginnt, bekommt vorher Besichtigung / Präsentation (Zeiten ab Start of Play der ersten Kategorie).
       // Besichtigung: je Kategorie (Standard), je Durchgang (k Kategorien zusammen) oder gemeinsam vorab (dann nur Präsentation).
       const inspC = inspOf(fmt, p) || 0;
-      const presC = +b.org.pres > 0 ? +b.org.pres + (+b.org.presPause || 0) : 0;
+      const presC = +b.org.pres > 0 && b.presGroup !== 'once' ? +b.org.pres + (+b.org.presPause || 0) : 0; // „nur einmal“: spätere Starts ohne Präsentation
       const ig = INSP_GROUPS[b.inspGroup] ? b.inspGroup : 'cat';
       if (ig === 'wave' && k > 1 && k < per.length) {
         const preW = inspC + presC;
@@ -457,7 +458,7 @@
     if ((fmt === 'bi' || fmt === 'bcl' || fmt === 'bfl') && p.pauseSec < 15) warns.push(W('hint', 'Nach jedem Intervall sind 15 s Pause vorgesehen.', 'Boulder 4.4'));
     if (fmt === 'bfl' && flashSizes(p).length > 1 && p.recovery < 3) warns.push(W('err', 'Zwischen den Sets mindestens 3 Intervalle Erholung.', 'Boulder 4.7 C'));
 
-    return { dur: ceil(sop + comp), raw: sop + comp, insp, pres, pp, sop, comp, f, warns, flash: isFlash(fmt, p), demo: hasDemo(fmt, p), cat: catTimes, presAt, waves, inspGroup: INSP_GROUPS[b.inspGroup] ? b.inspGroup : 'cat' };
+    return { dur: ceil(sop + comp), raw: sop + comp, insp, pres, pp, sop, comp, f, warns, flash: isFlash(fmt, p), demo: hasDemo(fmt, p), cat: catTimes, presAt, waves, inspGroup: INSP_GROUPS[b.inspGroup] ? b.inspGroup : 'cat', presOnce: b.presGroup === 'once' };
   }
 
   function roundTitle(b) {
@@ -523,20 +524,20 @@
         row.sub.push({ t: sop - o.warm, text: openText(b.fmt, b.phase), kind: 'warm' });
         if (hasIso(b.fmt, b.phase) && o.iso !== null) row.sub.push({ t: sop - o.iso, text: 'Isolationszone schließt', kind: 'iso' });
         if (rc.insp) row.sub.push({ t: start, end: start + rc.insp, text: 'Besichtigung' + (row.catSplit && rc.inspGroup === 'all' ? ' – alle Kategorien' : row.catSplit && rc.waves.length ? ' – Durchgang 1' : ''), kind: 'insp' });
-        if (rc.pres && !rc.presAt.length) row.sub.push({ t: start + rc.insp, end: start + rc.insp + rc.pres, text: 'Präsentation', kind: 'pres' });
+        if (rc.pres && !rc.presAt.length) row.sub.push({ t: start + rc.insp, end: start + rc.insp + rc.pres, text: 'Präsentation' + (row.catSplit && rc.presOnce ? ' – alle Kategorien' : ''), kind: 'pres' });
         rc.presAt.forEach((x) => row.sub.push({ t: sop + x, end: sop + x + rc.pres, text: 'Präsentation', kind: 'pres' }));
         rc.waves.forEach((wv) => {
           const nm = ' – Durchgang ' + wv.w + ' (' + wv.cats.map((ci) => b.cats[ci].name || 'Kategorie ' + (ci + 1)).join(', ') + ')';
           let t0 = sop + wv.pre;
           if (rc.insp) { row.sub.push({ t: t0, end: t0 + rc.insp, text: 'Besichtigung' + nm, kind: 'insp' }); t0 += rc.insp; }
-          if (rc.pres) row.sub.push({ t: t0, end: t0 + rc.pres, text: 'Präsentation' + nm, kind: 'pres' });
+          if (rc.pres && !rc.presOnce) row.sub.push({ t: t0, end: t0 + rc.pres, text: 'Präsentation' + nm, kind: 'pres' });
         });
         if (rc.cat && b.cats.length > 1) rc.cat.forEach((c, ci) => {
           if (c.pre === null || c.pre === undefined) return;
           const nm = ' – ' + (b.cats[ci].name || 'Kategorie ' + (ci + 1));
           let t0 = sop + c.pre;
           if (rc.insp && c.insp !== false) { row.sub.push({ t: t0, end: t0 + rc.insp, text: 'Besichtigung' + nm, kind: 'insp' }); t0 += rc.insp; }
-          if (rc.pres) row.sub.push({ t: t0, end: t0 + rc.pres, text: 'Präsentation' + nm, kind: 'pres' });
+          if (rc.pres && !rc.presOnce) row.sub.push({ t: t0, end: t0 + rc.pres, text: 'Präsentation' + nm, kind: 'pres' });
         });
         row.cat = null;
         if (rc.cat && b.cats.length > 1) {
@@ -544,8 +545,15 @@
           if (row.catSplit) row.cat.forEach((c, ci) => row.sub.push({ t: c.start, end: c.end, text: (c.name || 'Kategorie ' + (ci + 1)) + ' klettert', kind: 'cat' }));
         }
         if (rc.sop) row.sub.push({ t: sop, text: 'Start of Play', kind: 'sop' });
-        row.sub.push({ t: end, end: end + o.appeal, text: 'Ergebnis + Einspruchsfrist', kind: 'appeal' });
-        row.sub.sort((a, b2) => a.t - b2.t);
+        // Ergebnis + Einspruchsfrist je Kategorie-Ende (Kategorien mit gleichem Ende zusammen)
+        const ends = new Map();
+        (row.cat || [{ name: '', end }]).forEach((c, ci) => {
+          const k = Math.round(c.end);
+          if (!ends.has(k)) ends.set(k, { t: c.end, names: [] });
+          ends.get(k).names.push(c.name || 'Kategorie ' + (ci + 1));
+        });
+        ends.forEach((g) => row.sub.push({ t: g.t, end: g.t + o.appeal, text: 'Ergebnis + Einspruchsfrist' + (ends.size > 1 ? ' – ' + g.names.join(', ') : ''), kind: 'appeal' }));
+        row.sub.sort((a, b2) => a.t - b2.t || (a.kind === 'appeal' ? -1 : 0) - (b2.kind === 'appeal' ? -1 : 0)); // bei gleicher Zeit erst Ergebnis, dann nächster Start
         row.results = end + o.appeal;
       }
       rows.push(row);
@@ -683,7 +691,7 @@
     const cats = (Array.isArray(b.cats) ? b.cats : []).slice(0, LIMITS.cats).filter((c) => c && typeof c === 'object')
       .map((c) => ({ name: str(c.name, LIMITS.cat), n: clampNum(c.n, { min: 0, max: LIMITS.n, step: 1, def: 0 }) }));
     const mode = MODES[b.mode] && (b.mode !== 'alt' || ALT_OK[b.fmt]) ? b.mode : defMode(b.fmt);
-    return { id, kind: 'round', fmt: b.fmt, phase, title: str(b.title, LIMITS.title), cats, mode, tracks: clampNum(b.tracks == null ? 0 : b.tracks, { min: 0, max: LIMITS.cats, step: 1, def: 0 }), p, org, fix, ...soft, ...(b.inspGroup === 'all' || b.inspGroup === 'wave' ? { inspGroup: b.inspGroup } : {}) };
+    return { id, kind: 'round', fmt: b.fmt, phase, title: str(b.title, LIMITS.title), cats, mode, tracks: clampNum(b.tracks == null ? 0 : b.tracks, { min: 0, max: LIMITS.cats, step: 1, def: 0 }), p, org, fix, ...soft, ...(b.inspGroup === 'all' || b.inspGroup === 'wave' ? { inspGroup: b.inspGroup } : {}), ...(b.presGroup === 'once' ? { presGroup: 'once' } : {}) };
   }
   // Eigene Vorgaben (vom Nutzer gespeichert) auf eine neue Runde legen – geprüft wie ein Import
   const ownKey = (fmt, phase) => fmt + '|' + phase;
@@ -734,7 +742,7 @@
   }
 
   const api = {
-    LIMITS, DISC, PHASES, FORMATS, MODES, ALT_OK, PARAMS, ORG, INSP_GROUPS, hasIso, openText, inspOf,
+    LIMITS, DISC, PHASES, FORMATS, MODES, ALT_OK, PARAMS, ORG, INSP_GROUPS, PRES_GROUPS, hasIso, openText, inspOf,
     esc, toMin, hhmm, num, dateLabel, timeRange, uid, isYouth,
     defaults, orgDefaults, newRound, newItem, newDay, newSchedule, example, isFlash,
     leadCalc, rotCalc, flashCalc, flashStag, flashSizes, speedQuota, speedStages, speedSim, speedQualiRest, defMode, defPhase, roundCalc, roundTitle,

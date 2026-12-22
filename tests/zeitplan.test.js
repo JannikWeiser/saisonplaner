@@ -688,3 +688,36 @@ assert.ok(/data-k="fest"/.test(read('app.js')) && !/data-k="fixon"/.test(read('a
   const z = ZP.sanitize({ days: [{ blocks: [Object.assign(mk('wave')), Object.assign(mk('all')), Object.assign(mk('x')), mk()] }] });
   assert.deepStrictEqual(z.days[0].blocks.map((b) => b.inspGroup), ['wave', 'all', undefined, undefined]);
 }
+
+// ---------- Finale mit 4 Kategorien auf 2 Bereichen (Screenshot-Fall): Präsentation nur einmal, Ergebnis je Kategorie
+{
+  const mk = (once) => {
+    const b = round('lead', 'final', [{ name: 'U15 W', n: 8 }, { name: 'U15 M', n: 8 }, { name: 'U17 W', n: 8 }, { name: 'U17 M', n: 8 }], { insp: 0 }, { pres: 8, presPause: 2 });
+    b.tracks = 2; b.fix = '16:20'; if (once) b.presGroup = 'once';
+    return b;
+  };
+  const subs = (b) => ZP.computeDay(day([b])).rows[0].sub.map((x) => ZP.timeRange(x.t, x.end) + ' ' + x.text);
+  // vor jedem späteren Start (Standard, wie bisher)
+  const e = subs(mk());
+  assert.strictEqual(e.filter((x) => /Präsentation/.test(x)).length, 3, 'Anfang + je U17-Kategorie');
+  // nur einmal: U17 startet direkt nach U15, eine Präsentation
+  const rc = ZP.roundCalc(mk(true));
+  assert.strictEqual(rc.cat[2].s, rc.cat[0].e, 'U17 W startet direkt nach U15 W');
+  assert.strictEqual(rc.cat[2].pre, null);
+  const o = subs(mk(true));
+  assert.deepStrictEqual(o.filter((x) => /Präsentation/.test(x)).map((x) => x.split(' ').slice(1).join(' ')), ['Präsentation – alle Kategorien']);
+  assert.ok(rc.comp < ZP.roundCalc(mk()).comp, 'kürzer als mit zweiter Präsentation');
+  // Ergebnis + Einspruchsfrist je Kategorie-Ende, gleiche Enden zusammengefasst
+  const ap = o.filter((x) => /Ergebnis/.test(x));
+  assert.strictEqual(ap.length, 2);
+  assert.ok(/ Ergebnis \+ Einspruchsfrist – U15 W, U15 M$/.test(ap[0]) && / Ergebnis \+ Einspruchsfrist – U17 W, U17 M$/.test(ap[1]));
+  const d = ZP.computeDay(day([mk(true)])).rows[0];
+  const u15end = d.cat[0].end;
+  assert.ok(d.sub.some((x) => x.kind === 'appeal' && x.t === u15end && x.end === u15end + 2), 'U15: Ergebnis direkt nach eigenem Ende');
+  // eine Kategorie bzw. gleiches Ende: wie bisher eine Zeile ohne Namen
+  const single = ZP.computeDay(day([Object.assign(round('lead', 'final', [{ name: 'Damen', n: 8 }, { name: 'Herren', n: 8 }]), { fix: '16:00' })])).rows[0].sub.filter((x) => x.kind === 'appeal');
+  assert.deepStrictEqual(single.map((x) => x.text), ['Ergebnis + Einspruchsfrist']);
+  // gespeichert nur „once“
+  const z = ZP.sanitize({ days: [{ blocks: [mk(true), Object.assign(mk(), { presGroup: 'x' })] }] });
+  assert.deepStrictEqual(z.days[0].blocks.map((b) => b.presGroup), ['once', undefined]);
+}
