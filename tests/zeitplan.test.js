@@ -550,3 +550,61 @@ for (const n of [1, 2, 7, 13, 40]) {
 const appSrc = read('app.js');
 assert.ok(/data-hide="' \+ esc\(w\.key\)/.test(read('calc.js')), 'Schlüssel maskiert');
 assert.ok(/data-unhide="' \+ esc\(r\.block\.id\)/.test(appSrc), 'Punkt-ID maskiert');
+
+// ---------- Flash mit Ruheintervall nach jedem Boulder (abgeglichen mit einer echten Running Order:
+// 33 Startende, 6 Boulder in 2 Sets à 3, 4 min + 15 s; B1 in Rotation k, B2 in k + 2, B3 in k + 4;
+// Set 1 nimmt 1…33 der Reihe nach, Set 2 beginnt mit der zweiten Hälfte und nimmt danach die erste)
+assert.strictEqual(ZP.defaults('bfl', 'quali').rest, 1, 'Vorgabe: 1 Ruheintervall nach jedem Boulder');
+assert.strictEqual(ZP.flashStag(33, 3, 2, 3, 1), 37, 'Running Order: letzte Rotation 37');
+assert.strictEqual(ZP.flashStag(33, 3, 2, 3), 35, 'ohne Ruheintervall 2 Rotationen kürzer');
+{
+  const n = 33, B = 3, r = 1, step = 1 + r, s = Math.floor(n / 2);
+  const q1 = Array.from({ length: n }, (x, i) => i + 1);
+  const q2 = q1.slice(s - 1).concat(q1.slice(0, s - 1)); // 16…33, dann 1…15
+  const at = new Map(); // Person → belegte Rotationen
+  let lastRot = 0;
+  const seen = {};
+  [q1, q2].forEach((q, set) => q.forEach((who, i) => {
+    const entry = i + 1;
+    for (let k = 0; k < B; k++) {
+      const rot = entry + k * step;
+      const l = at.get(who) || [];
+      assert.ok(!l.includes(rot), 'niemand an zwei Bouldern gleichzeitig');
+      l.push(rot); at.set(who, l); lastRot = Math.max(lastRot, rot);
+    }
+    (seen[who] = seen[who] || []).push({ start: entry, end: entry + (B - 1) * step });
+  }));
+  for (const w of Object.keys(seen)) {
+    const [a, b] = seen[w].sort((x, y) => x.start - y.start);
+    assert.ok(b.start - a.end - 1 >= 3, 'Erholung ≥ 3 Intervalle (Person ' + w + ')');
+  }
+  assert.strictEqual(lastRot, 37);
+  assert.strictEqual(ZP.flashStag(n, B, 2, 3, r), lastRot, 'Rechner = Running Order');
+  const c = ZP.flashCalc(n, { boulders: 6, sets: 2, interval: 4, pauseSec: 15, recovery: 3, rest: 1, setMode: 'stag' });
+  assert.strictEqual(c.dur, 37 * 4.25, '37 × 4:15 = 157,25 min → Start 09:00, letzte Rotation 11:33–11:37');
+  assert.ok(c.f[0].includes('1 Ruheintervall'), 'Rechenweg nennt das Ruheintervall');
+}
+// Ruheintervall auch bei ungleichen Sets, einem Set und „nacheinander“
+assert.strictEqual(ZP.flashStag(2, [3, 2], 2, 3, 1), 11, 'P1: 1, 3, 5 · Erholung 6–8 · 9, 11; P2: 1, 3 · Erholung 4–6 · 7, 9, 11');
+assert.strictEqual(ZP.flashCalc(20, { boulders: 5, sets: 1, interval: 4, pauseSec: 15, recovery: 3, rest: 1, setMode: 'stag' }).dur, (20 + 4 * 2) * 4.25, 'ein Set: n + (B − 1) × 2');
+assert.strictEqual(ZP.flashCalc(40, { boulders: 6, sets: 2, interval: 4, pauseSec: 15, recovery: 3, rest: 1, setMode: 'seq' }).dur, ((40 + 4) * 2 + 3) * 4.25);
+// nachgespielt mit Ruheintervall und 3 + 2: kein Boulder doppelt belegt, niemand doppelt, Erholung eingehalten
+for (const n of [1, 2, 9, 33]) {
+  const size = [3, 2], sets = 2, rec = 3, r = 1, step = 2;
+  const ready = new Array(n).fill(1), next = new Array(sets).fill(1), used = new Set(), busy = new Set();
+  let lastFin = 0;
+  for (let j = 0; j < sets; j++) {
+    for (const a of Array.from({ length: n }, (x, i) => i).sort((x, y) => ready[x] - ready[y] || x - y)) {
+      const set = (Math.floor(a * sets / n) + j) % sets, entry = Math.max(next[set], ready[a]);
+      next[set] = entry + 1;
+      for (let k = 0; k < size[set]; k++) {
+        const t = entry + k * step;
+        const key = set + '|' + k + '|' + t; assert.ok(!used.has(key), 'Boulder doppelt belegt'); used.add(key);
+        assert.ok(!busy.has(a + '|' + t), 'Person doppelt'); busy.add(a + '|' + t);
+      }
+      const fin = entry + (size[set] - 1) * step;
+      ready[a] = fin + rec + 1; lastFin = Math.max(lastFin, fin);
+    }
+  }
+  assert.strictEqual(ZP.flashStag(n, size, sets, rec, r), lastFin, n + ' Personen');
+}

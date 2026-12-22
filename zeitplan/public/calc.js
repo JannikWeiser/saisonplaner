@@ -62,6 +62,7 @@
       { k: 'sets', label: 'Sets', unit: '', min: 1, max: 3, step: 1, def: 2, hint: 'Feld wird in gleich große Gruppen geteilt, jede beginnt an einem anderen Set' },
       { k: 'interval', label: 'Intervall', unit: 'min', min: 1, max: 10, step: 0.5, def: 4, hint: '4 oder 5 min fix' },
       { k: 'pauseSec', label: 'Pause nach jedem Intervall', unit: 's', min: 0, max: 120, step: 5, def: 15 },
+      { k: 'rest', label: 'Ruheintervall nach jedem Boulder', unit: '', min: 0, max: 5, step: 1, def: 1, hint: '1 = B1, Pause, B2, Pause, B3 – in der Pause klettert schon die nächste Person' },
       { k: 'recovery', label: 'Erholung zwischen den Sets', unit: 'Intervalle', min: 0, max: 10, step: 1, def: 3, hint: 'Boulder 4.7 C: mindestens 3' },
       { k: 'setMode', label: 'Ablauf der Sets', type: 'select', options: [['stag', 'versetzt'], ['seq', 'nacheinander']], def: 'stag', hint: 'Regelwerk: Startreihenfolge zufällig/versetzt – jede Gruppe beginnt an einem anderen Set' },
     ],
@@ -184,7 +185,9 @@
     return Array.from({ length: sets }, (x, i) => base + (i < extra ? 1 : 0)).filter((k) => k > 0);
   }
   // B: Boulder je Set (Zahl, alle gleich) oder Liste je Set (z. B. [3, 2])
-  function flashStag(n, B, sets, rec) {
+  // r: Ruheintervalle nach jedem Boulder (Boulder k des Sets in Rotation Einstieg + k × (1 + r))
+  function flashStag(n, B, sets, rec, r) {
+    const step = 1 + (+r > 0 ? +r : 0);
     if (n <= 0) return 0;
     const size = Array.isArray(B) ? B : new Array(sets).fill(B);
     sets = size.length;
@@ -198,7 +201,7 @@
         const set = (group(a) + j) % sets;
         const entry = Math.max(next[set], ready[a]);
         next[set] = entry + 1;
-        const fin = entry + size[set] - 1;
+        const fin = entry + (size[set] - 1) * step;
         ready[a] = fin + rec + 1;
         last = Math.max(last, fin);
       }
@@ -207,15 +210,17 @@
   }
   function flashCalc(n, p) {
     const sizes = flashSizes(p), sets = sizes.length, slot = p.interval + p.pauseSec / 60;
+    const r = +p.rest > 0 ? +p.rest : 0, step = 1 + r;
+    const restTxt = r ? ', nach jedem Boulder ' + r + ' Ruheintervall' + (r > 1 ? 'e' : '') : '';
     const txt = sets > 1 ? sets + ' Sets (' + sizes.join(' + ') + ' Boulder)' : '1 Set (' + (sizes[0] || 0) + ' Boulder)';
     if (p.setMode !== 'seq' && sets > 1) {
-      const rot = flashStag(n, sizes, sets, p.recovery);
+      const rot = flashStag(n, sizes, sets, p.recovery, r);
       const dur = rot * slot;
-      return { dur, f: [txt + ' gleichzeitig, Feld in ' + sets + ' gleich große Gruppen versetzt, ' + p.recovery + ' Intervalle Erholung: ' + rot + ' Rotationen', rot + ' × (' + num(p.interval) + ' min + ' + num(p.pauseSec) + ' s) = ' + num(dur) + ' min'] };
+      return { dur, f: [txt + ' gleichzeitig, Feld in ' + sets + ' gleich große Gruppen versetzt' + restTxt + ', ' + p.recovery + ' Intervalle Erholung zwischen den Sets: ' + rot + ' Rotationen', rot + ' × (' + num(p.interval) + ' min + ' + num(p.pauseSec) + ' s) = ' + num(dur) + ' min'] };
     }
-    const rot = n > 0 ? sizes.reduce((a, k) => a + n + k - 1, 0) + p.recovery * (sets - 1) : 0;
+    const rot = n > 0 ? sizes.reduce((a, k) => a + n + (k - 1) * step, 0) + p.recovery * (sets - 1) : 0;
     const dur = rot * slot;
-    return { dur, f: ['Rotationen ≈ ' + sizes.map((k) => '(' + n + ' + ' + k + ' − 1)').join(' + ') + (sets > 1 ? ' + ' + p.recovery + ' × ' + (sets - 1) : '') + ' = ' + rot + ' · ' + txt, rot + ' × (' + num(p.interval) + ' min + ' + num(p.pauseSec) + ' s) = ' + num(dur) + ' min' + (sets > 1 ? ' (Näherung)' : '')] };
+    return { dur, f: ['Rotationen ' + (sets > 1 ? '≈ ' : '= ') + sizes.map((k) => '(' + n + ' + (' + k + ' − 1) × ' + step + ')').join(' + ') + (sets > 1 ? ' + ' + p.recovery + ' × ' + (sets - 1) : '') + ' = ' + rot + ' · ' + txt, rot + ' × (' + num(p.interval) + ' min + ' + num(p.pauseSec) + ' s) = ' + num(dur) + ' min' + (sets > 1 ? ' (Näherung)' : '')] };
   }
   const inspOf = (fmt, p) => {
     if (fmt === 'bws' || fmt === 'bcl') return p.inspMode === 'all' ? p.inspAll : p.inspPer * p.boulders;
