@@ -124,6 +124,7 @@ Deploy: `cd worker && npm run zeitplan:deploy` (führt vorher alle Tests aus).
 
 - Beim Start fragt der Rechner `GET /api/me`. Antwort `{ planer: true }` → Saisonplaner-Modus; sonst (oder 404, z. B. lokal) → nur im Browser. Oben steht jeweils: „Im Saisonplaner gespeichert“, „Speichert …“, „Nur lokal gespeichert“ (Server nicht erreichbar, wird erneut versucht) oder „Nur in diesem Browser“.
 - Im Saisonplaner-Modus wird jede Änderung nach 0,8 s hochgeladen (`PUT /api/zeitplaene/<id>` mit `{ zeitplan, eventId, base }`). `base` = Stand, auf dem die Änderung beruht; ist der Server weiter (anderes Gerät) → 409 → Rückfrage „deine Fassung speichern“ oder „andere Fassung laden“.
+- Ein neuer Browser legt beim ersten Öffnen das Beispiel an. Liegen im Saisonplaner schon Zeitpläne und ist das Beispiel unverändert, wird es nicht hochgeladen, sondern verworfen, und der zuletzt geänderte Zeitplan öffnet sich (`ZPSync.dropAutoExample`). So entsteht nicht je Gerät eine Kopie.
 - Offline-Änderungen bleiben in `zp:dirty` und gehen beim nächsten Verbinden hoch. `zp:srv` merkt sich den Server-Stand je Zeitplan; was dort gelöscht wurde, verschwindet auch lokal (außer bei eigenen ungespeicherten Änderungen).
 - Feld „Veranstaltung im Saisonplaner“: Auswahl aus `GET /api/events`; die Verknüpfung (`eventId`) wird nicht mit „Exportieren“ weitergegeben, nicht dupliziert und nicht importiert.
 - Link aus dem Planer: `zeitplan.comptools.cloud/#<id>` öffnet genau diesen Zeitplan.

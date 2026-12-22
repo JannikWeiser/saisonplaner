@@ -20,6 +20,7 @@
   let last = null; // letztes Rechenergebnis
   const open = new Set(); // aufgeklappte Blöcke ('b:<id>') und Organisationsteile ('o:<id>')
   let saveTimer = null;
+  let autoEx = null; // { id, json } des beim ersten Öffnen von selbst angelegten Beispiels
 
   // ---------- Speicher
   const lsGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
@@ -144,6 +145,17 @@
       lsDel(KEY.sch(id)); setSrv(id, null);
       writeList(readList().filter((x) => x.id !== id));
     }
+    // unverändertes Start-Beispiel nicht hochladen, wenn es im Saisonplaner schon Zeitpläne gibt
+    if (autoEx) {
+      if (saveTimer) saveNow();
+      const ae = ZPSync.dropAutoExample(rc.upload, autoEx.id, JSON.stringify(loadSchedule(autoEx.id)) === autoEx.json, list.length);
+      if (ae.drop) {
+        lsDel(KEY.sch(autoEx.id)); setDirty(autoEx.id, false);
+        writeList(readList().filter((x) => x.id !== autoEx.id));
+        if (sch && sch.id === autoEx.id) sch = null;
+      }
+      rc.upload = ae.upload; autoEx = null;
+    }
     rc.upload.forEach((id) => setDirty(id, true));
     for (const x of list) {
       if (dirtySet().has(x.id)) continue; // lokale Änderung gewinnt nicht automatisch – Abgleich beim Hochladen (409)
@@ -155,6 +167,7 @@
     // Link aus dem Saisonplaner: zeitplan.comptools.cloud/#<id>
     const want = (location.hash || '').slice(1);
     if (/^[a-z0-9]{4,24}$/.test(want) && byId.has(want) && (!sch || sch.id !== want)) await openSchedule(want);
+    else if (!sch) await openSchedule(list.slice().sort((a, b) => (a.updated < b.updated ? 1 : -1))[0].id); // Start-Beispiel verworfen → zuletzt geänderten öffnen
     renderSelect(); renderEditor(); renderEvent();
     if (dirtySet().size) flushPush(); else setSync('ok', 'Im Saisonplaner gespeichert');
   }
@@ -621,7 +634,7 @@
     const cur = /^[a-z0-9]{4,24}$/.test(hashId) && loadSchedule(hashId) ? hashId : lsGet(KEY.cur);
     const list = readList().sort((a, b) => b.updated - a.updated);
     sch = (cur && loadSchedule(cur)) || list.map((x) => loadSchedule(x.id)).find(Boolean) || null;
-    if (sch) lsSet(KEY.cur, sch.id); else { sch = ZP.example(); saveNow(); }
+    if (sch) lsSet(KEY.cur, sch.id); else { sch = ZP.example(); saveNow(); autoEx = { id: sch.id, json: JSON.stringify(loadSchedule(sch.id)) }; } // von selbst angelegt
     renderSelect();
     renderEditor();
     remote.api = ZPSync.createApi(window.fetch.bind(window), ZP);

@@ -428,6 +428,13 @@ const S = require(path.join(dir, 'sync.js'));
   assert.deepStrictEqual(S.cleanMe({ planer: 'true' }), { planer: false }, 'nur echtes true');
   // Abgleich: neu → hochladen; war schon auf dem Server und ist dort weg → anderswo gelöscht
   assert.deepStrictEqual(S.reconcile(['a1b2', 'c3d4', 'e5f6'], ['a1b2'], ['a1b2', 'c3d4']), { upload: ['e5f6'], removedElsewhere: ['c3d4'] });
+  // Start-Beispiel eines neuen Browsers: nur hochladen, wenn es im Saisonplaner noch nichts gibt oder es geändert wurde
+  assert.deepStrictEqual(S.dropAutoExample(['ex01', 'own1'], 'ex01', true, 2), { drop: true, upload: ['own1'] }, 'unverändert + Server hat Zeitpläne → nicht hochladen');
+  assert.deepStrictEqual(S.dropAutoExample(['ex01'], 'ex01', false, 2), { drop: false, upload: ['ex01'] }, 'geändert → hochladen');
+  assert.deepStrictEqual(S.dropAutoExample(['ex01'], 'ex01', true, 0), { drop: false, upload: ['ex01'] }, 'Server leer → hochladen');
+  assert.deepStrictEqual(S.dropAutoExample(['own1'], null, true, 2), { drop: false, upload: ['own1'] }, 'kein Start-Beispiel');
+  const appSrc = require('fs').readFileSync(require('path').join(__dirname, '../zeitplan/public/app.js'), 'utf8');
+  assert.ok(/ZPSync\.dropAutoExample\(rc\.upload/.test(appSrc) && appSrc.indexOf('dropAutoExample') < appSrc.indexOf('rc.upload.forEach((id) => setDirty(id, true))'), 'vor dem Hochladen angewendet');
   console.log('test_zeitplan ok');
 })().catch((e) => { console.error(e); process.exit(1); });
 

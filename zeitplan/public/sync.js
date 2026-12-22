@@ -98,7 +98,14 @@
     return { upload, removedElsewhere };
   }
 
-  const api = { createApi, cleanMe, cleanList, cleanEvents, cleanDoc, reconcile, ApiError, EVENT_RE };
+  // Beispiel, das ein neuer Browser beim ersten Öffnen von selbst anlegt: nicht hochladen, wenn im Saisonplaner
+  // schon Zeitpläne liegen und es unverändert ist (sonst entsteht je Gerät/Browser eine Kopie).
+  function dropAutoExample(upload, autoId, untouched, serverCount) {
+    const drop = !!autoId && untouched && serverCount > 0 && upload.includes(autoId);
+    return { drop, upload: drop ? upload.filter((id) => id !== autoId) : upload };
+  }
+
+  const api = { createApi, cleanMe, cleanList, cleanEvents, cleanDoc, reconcile, dropAutoExample, ApiError, EVENT_RE };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ZPSync = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
